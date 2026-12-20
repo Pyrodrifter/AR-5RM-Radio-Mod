@@ -1,16 +1,6 @@
 # UV5-RM-MOD
-This repo contains new firmware for Baofeng UV5-RM radios adding new apps including texting. CAUTION: CHIRP will no longer work so use the included apps to program channels and categories
 
-Custom firmware and add-on apps for the Baofeng UV-5RM, built on the open-source
-[bf-5rh-firmware-open](https://github.com/sophiel-meow/bf-5rh-firmware-open). The main addition
-is `TEXT`: short text messages between two radios, with delivery confirmation and no phone,
-internet or extra hardware.
-
-> **Flashing can't be undone.** No copy of the factory firmware is known for this hardware, so
-> there's no way back to stock, and CHIRP stops working with the radio. A bad flash could brick
-> it. This has only been run on two radios, so use it at your own risk.
-
-**Last updated: December 20, 2026.** See [What's new](#whats-new) for the changes.
+**Last updated: December 20, 2026**
 
 ## What's new
 
@@ -39,6 +29,17 @@ internet or extra hardware.
 
 **Updating a radio that already has this firmware:** do steps 2 to 4 of [Install](#install). Step 4 only
 rewrites the apps that changed (`SETTINGS` and `TEXT`), and your channels and settings stay.
+
+This repo contains new firmware for Baofeng UV5-RM radios adding new apps including texting. CAUTION: CHIRP will no longer work so use the included apps to program channels and categories
+
+Custom firmware and add-on apps for the Baofeng UV-5RM, built on the open-source
+[bf-5rh-firmware-open](https://github.com/sophiel-meow/bf-5rh-firmware-open). The main addition
+is `TEXT`: short text messages between two radios, with delivery confirmation and no phone,
+internet or extra hardware.
+
+> **Flashing can't be undone.** No copy of the factory firmware is known for this hardware, so
+> there's no way back to stock, and CHIRP stops working with the radio. A bad flash could brick
+> it. This has only been run on two radios, so use it at your own risk.
 
 ## What it adds
 
