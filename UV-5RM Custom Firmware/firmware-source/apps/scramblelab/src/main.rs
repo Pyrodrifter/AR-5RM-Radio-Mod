@@ -11,6 +11,7 @@
 
 use bf5rh_abi::{Api, AppEvent, AppResult};
 
+#[cfg(target_os = "none")]
 mod bus {
     use core::ptr::{read_volatile, write_volatile};
 
@@ -94,6 +95,16 @@ mod bus {
         set(A, SDA, false);
         set(A, SCK, false);
         data
+    }
+}
+
+#[cfg(not(target_os = "none"))]
+mod bus {
+    pub fn write(addr: u8, value: u16) {
+        crate::sim_rf_write(addr, value);
+    }
+    pub fn read(addr: u8) -> u16 {
+        crate::sim_rf_read(addr)
     }
 }
 
