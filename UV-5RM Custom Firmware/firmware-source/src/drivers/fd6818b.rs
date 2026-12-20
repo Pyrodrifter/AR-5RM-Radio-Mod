@@ -28,7 +28,14 @@ const STATE_RX_ON: u16 = 0xBFF1; // 1 0 1111 1 11111 0001
 const STATE_TX_ON: u16 = 0xC1FE; // 1 1 0000 0 11111 1110
 
 const BANDWIDTH_WIDE: u16 = 0x3028;
-const BANDWIDTH_NARROW: u16 = 0x4048;
+/// Narrow (12.5 kHz): RF filter step 2 in bits 14:12. It was 4, wider than
+/// wide's 3, and a strong signal 12.5 kHz away came through (GitHub #14).
+/// Step 2 is the RF filter UV-5RM-Kestrel uses for its narrowest mode.
+const BANDWIDTH_NARROW: u16 = 0x2048;
+/// The BK4829's stock AM preset: RF filter 3.5 kHz (3.0 kHz on weak
+/// signals), +6 dB after the demodulator. The FM wide filter (7 kHz) let in
+/// noise around AM's 3 kHz audio. From UV-5RM-Kestrel (GitHub #15).
+const BANDWIDTH_AM: u16 = 0x345C;
 
 const REG_SOFT_RESET: u8 = 0x00;
 const REG_POWER: u8 = 0x37;
@@ -49,8 +56,18 @@ const RXAGC_6_FM: u16 = 0x2AB2;
 const RXAGC_5_FM: u16 = 0x0019;
 #[cfg(feature = "ar5rm-nrf")]
 const RXAGC_6_FM: u16 = 0x2A38;
+// AR-5RM (FD6818, ID 4819): AM keeps the FM AGC, as before. The BK4829 AM
+// path below isn't verified on this chip.
+#[cfg(feature = "ar5rm-nrf")]
 const RXAGC_5_AM: u16 = RXAGC_5_FM;
+#[cfg(feature = "ar5rm-nrf")]
 const RXAGC_6_AM: u16 = RXAGC_6_FM;
+// AM: the AGC acts earlier and may take the gain one step lower, so strong
+// AM (airband) doesn't overload and distort. From UV-5RM-Kestrel.
+#[cfg(not(feature = "ar5rm-nrf"))]
+const RXAGC_5_AM: u16 = 0x0000;
+#[cfg(not(feature = "ar5rm-nrf"))]
+const RXAGC_6_AM: u16 = (50 << 7) | 32;
 const REG_RSSI_TABLE_LO: u8 = 0x7B;
 /// PA bias output voltage: [3:0] pabias_out, 0000=1.3V .. 1111=2.8V.
 const REG_PA_BIAS: u8 = 0x19;
@@ -69,6 +86,7 @@ const RSSI_SETTLE_US_WIDE: u32 = 3000;
 const RSSI_SETTLE_US_NARROW: u32 = 12000;
 
 const REG_2A: u8 = 0x2A;
+const REG_42: u8 = 0x42;
 const REG_SCRAMBLE: u8 = 0x31;
 const REG_CTCSS: u8 = 0x51;
 /// "CTCSS0" tone bank (the one actually transmitted/decoded); [13]=1
@@ -373,6 +391,8 @@ const REG_AF_FILTER: u8 = 0x2B;
 /// 0x0500 = disable Rx de-emphasis + Rx 300Hz HPF
 /// 0x0400 = disable Rx 300Hz HPF only
 const AF_FILTER_RX_VALUE: u16 = 0x0300;
+/// AM: the 300 Hz high-pass and de-emphasis off, the 3 kHz low-pass on.
+const AF_FILTER_AM_VALUE: u16 = 0x0500;
 
 /// REG 0x47: audio-out routing. Base value 0x6040 ORed with one of the
 /// state bitfields below -- confirmed against the *stock* K6/5RH firmware's
@@ -390,15 +410,17 @@ const AF_STATE_FSK_TEST: u16 = 0x0800;
 /// levels: fixed digital gain 10, analog gain 2.
 const AF_OUT_BEEP_VOLUME: u16 = 0xB800 | (10 << 4) | 2;
 /// Extra REG 0x47 bit `set_af_out()` ORs in for RX audio while demodulating
-/// AM, based on this board's own disassembly of the stock firmware's
-/// `Rfic_SetAfout()`, and matching K6's working `fd6818.rs` (BK4819) driver.
-const AM_AF_OUT_BIT: u16 = 0x0600;
-/// REG_VOLUME is fixed to this value in AM mode instead of the calibrated
-/// wideband/narrowband level.
-const AM_VOLUME_FIXED: u16 = 0xB3AA;
-/// Extra REG 0x47 bit `set_af_out()` ORs in for RX audio while demodulating
-/// `Modulation::Usb`/`Cw`. See `AM_AF_OUT_BIT`'s doc comment.
+/// `Modulation::Usb`/`Cw`. AM doesn't use one: it goes through the chip's own
+/// AM demodulator (`set_am_demod`) on the normal audio route, at the
+/// calibrated volume. The old route (0x0600, volume fixed at 0xB3AA) came
+/// from the BK4819 and was very quiet on this chip (GitHub #15).
 const USB_AF_OUT_BIT: u16 = 0x0400;
+/// AR-5RM only: its FD6818 is BK4819-class, so AM keeps the BK4819 route,
+/// from this board's disassembly of the stock `Rfic_SetAfout()` and K6's
+/// working BK4819 driver, with REG_VOLUME fixed while in AM.
+#[cfg(feature = "ar5rm-nrf")]
+const AM_AF_OUT_BIT: u16 = 0x0600;
+const AM_VOLUME_FIXED: u16 = 0xB3AA;
 
 const REG_IF_SEL: u8 = 0x3D;
 const IF_SEL_8K46: u16 = 0x2AAB;
@@ -484,14 +506,11 @@ enum SubaudioMatchBit {
     DcsInverted,
 }
 
-/// Voice-inversion scramble groups.
-/// FIXME: the 4th value
-const SCRAMBLE_TABLE: [u16; 3] = [0x8517, 0x770E, 0x7A90];
-/// `REG_DEVIATION` value while a scramble group is active (vs
-/// `DEVIATION_VALUE` normally). Not sourced from a confirmed BK4829
-/// reference (the driver this was cross-checked against has no scramble
-/// feature) -- carried over from BK4819 unverified.
-const DEVIATION_SCRAMBLE_VALUE: u16 = 0x0450;
+/// Voice-inversion scramble groups: the eight carrier words in the factory
+/// firmware for the NRF version of this radio, 1032 apart.
+const SCRAMBLE_TABLE: [u16; 8] = [
+    0x6CE4, 0x70EC, 0x74F5, 0x78FD, 0x7D06, 0x810E, 0x8517, 0x891F,
+];
 
 /// 26 MHz xtal calibration table
 /// The index is derived from the XTAL_ADJUST byte in spi flash
@@ -517,6 +536,12 @@ const POWER_RX_VALUE: u16 = 0x1F0F;
 const POWER_SLEEP_VALUE: u16 = POWER_UP_VALUE & 0xFFF0;
 
 const DEVIATION_VALUE: u16 = 0x3516;
+/// Low 7 bits at 127: the loudest and clearest of the levels compared by ear
+/// on a real radio. They don't act as a simple volume: 63 was quieter than 40.
+#[cfg(not(feature = "ar5rm-nrf"))]
+const MIC_SENS_VALUE: u16 = 0xE97F;
+/// AR-5RM: BK4819-class REG_7D, mic sensitivity in bits 4:0.
+#[cfg(feature = "ar5rm-nrf")]
 const MIC_SENS_VALUE: u16 = 0xE920;
 const DAC_GAIN: u16 = 15;
 
@@ -527,6 +552,7 @@ pub struct Fd6818<'a> {
     vol_wideband: u8,
     vol_narrowband: u8,
     mic_mod_depth: u8,
+    mic_gain_setting: u8,
     cts_mod_depth: u8,
     dcs_mod_depth: u8,
     pa_target: u8,
@@ -535,6 +561,10 @@ pub struct Fd6818<'a> {
     current_wide: bool,
     band_uhf: bool,
     squelch_cal: SquelchCal,
+    /// The chip's AM demodulator is on (`set_am_demod`).
+    am: bool,
+    /// REG_42 and REG_2A as they were before AM was switched on.
+    fm_42_2a: (u16, u16),
 }
 
 #[allow(dead_code)]
@@ -547,6 +577,7 @@ impl<'a> Fd6818<'a> {
             vol_wideband: 25,
             vol_narrowband: 25,
             mic_mod_depth: 0,
+            mic_gain_setting: 0,
             cts_mod_depth: 0,
             dcs_mod_depth: 0,
             pa_target: 100,
@@ -555,6 +586,8 @@ impl<'a> Fd6818<'a> {
             tone_active: false,
             current_wide: true,
             band_uhf: true,
+            am: false,
+            fm_42_2a: (0, 0),
         }
     }
 
@@ -826,18 +859,17 @@ impl<'a> Fd6818<'a> {
     }
 
     /// Selects a voice-inversion scramble group. `group == 0` turns
-    /// scrambling off; `1..=3` selects a group
+    /// scrambling off; `1..=8` selects a group. Tested on a real radio, this
+    /// chip only descrambles received audio: no bit of REG 0x31 scrambled the
+    /// transmitted voice, so TX deviation is left as it is.
     pub fn set_scramble(&mut self, syst: &mut SYST, group: u8) {
         let scramble_reg = self.read_reg(syst, REG_SCRAMBLE);
         if group == 0 {
             self.write_reg(syst, REG_SCRAMBLE, scramble_reg & !0x0002);
-            self.write_reg(syst, REG_DEVIATION, DEVIATION_VALUE);
         } else {
-            let idx = (group.min(3) - 1) as usize;
+            let idx = (group.min(8) - 1) as usize;
             self.write_reg(syst, REG_SCRAMBLE, scramble_reg | 0x0002);
             self.write_reg(syst, REG_TONE_FREQ, SCRAMBLE_TABLE[idx]);
-            let dev = self.read_reg(syst, REG_DEVIATION) & 0xF000;
-            self.write_reg(syst, REG_DEVIATION, dev | DEVIATION_SCRAMBLE_VALUE);
         }
     }
 
@@ -1062,16 +1094,20 @@ impl<'a> Fd6818<'a> {
         let mut af_out = AF_OUT_BASE | state_bits;
         if state == AfOutState::RxAudio {
             match modulation {
-                Modulation::Am => af_out |= AM_AF_OUT_BIT,
                 Modulation::Usb | Modulation::Cw => af_out |= USB_AF_OUT_BIT,
+                #[cfg(feature = "ar5rm-nrf")]
+                Modulation::Am => af_out |= AM_AF_OUT_BIT,
+                #[cfg(feature = "ar5rm-nrf")]
                 Modulation::Fm | Modulation::Cwf => {}
+                #[cfg(not(feature = "ar5rm-nrf"))]
+                Modulation::Am | Modulation::Fm | Modulation::Cwf => {}
             }
         }
         self.write_reg(syst, REG_AF_OUT, af_out);
 
         let vol_reg = if state == AfOutState::Beep {
             AF_OUT_BEEP_VOLUME
-        } else if modulation == Modulation::Am {
+        } else if cfg!(feature = "ar5rm-nrf") && modulation == Modulation::Am {
             AM_VOLUME_FIXED
         } else {
             let vol = (if wide {
@@ -1096,14 +1132,11 @@ impl<'a> Fd6818<'a> {
         };
         self.write_reg(syst, REG_IF_SEL, if_sel);
 
+        // AFC off in every mode. On FM it pulled the receiver onto a strong
+        // carrier 12.5 kHz away, which then came through loud and clear even
+        // in narrow (GitHub #14).
         let afc_disable = self.read_reg(syst, REG_AFC_DISABLE);
-        let afc_disable =
-            if !matches!(modulation, Modulation::Fm | Modulation::Cwf) {
-                afc_disable | AFC_DISABLE_BIT
-            } else {
-                afc_disable & !AFC_DISABLE_BIT
-            };
-        self.write_reg(syst, REG_AFC_DISABLE, afc_disable);
+        self.write_reg(syst, REG_AFC_DISABLE, afc_disable | AFC_DISABLE_BIT);
 
         let (agc5, agc6) = if modulation == Modulation::Am {
             (RXAGC_5_AM, RXAGC_6_AM)
@@ -1112,11 +1145,67 @@ impl<'a> Fd6818<'a> {
         };
         self.write_reg(syst, REG_RXAGC_5, agc5);
         self.write_reg(syst, REG_RXAGC_6, agc6);
+
+        #[cfg(not(feature = "ar5rm-nrf"))]
+        {
+            let am = modulation == Modulation::Am;
+            if am != self.am {
+                self.set_am_demod(syst, am);
+            }
+        }
+        self.set_wide_bandwidth(syst, self.current_wide);
     }
 
+    /// The BK4829's own AM demodulator, switched the way stock firmwares on
+    /// this chip do: REG_31 bit 0, REG_42 0x6F5C and REG_2A 0x7434, with the
+    /// AM audio filter (see `rx_on`). The FM values are put back as they
+    /// were. From UV-5RM-Kestrel (GitHub #15).
+    fn set_am_demod(&mut self, syst: &mut SYST, on: bool) {
+        if on {
+            self.fm_42_2a = (self.read_reg(syst, REG_42), self.read_reg(syst, REG_2A));
+            self.write_reg(syst, REG_42, 0x6F5C);
+            self.write_reg(syst, REG_2A, 0x7434);
+        } else {
+            self.write_reg(syst, REG_42, self.fm_42_2a.0);
+            self.write_reg(syst, REG_2A, self.fm_42_2a.1);
+        }
+        let r31 = self.read_reg(syst, REG_SCRAMBLE);
+        self.write_reg(syst, REG_SCRAMBLE, if on { r31 | 0x0001 } else { r31 & !0x0001 });
+        self.am = on;
+        self.write_af_filter(syst);
+    }
+
+    fn write_af_filter(&mut self, syst: &mut SYST) {
+        let v = if self.am { AF_FILTER_AM_VALUE } else { AF_FILTER_RX_VALUE };
+        self.write_reg(syst, REG_AF_FILTER, v);
+    }
+
+    pub fn set_mic_gain_setting(&mut self, setting: u8) {
+        self.mic_gain_setting = setting;
+    }
+
+    #[cfg(feature = "ar5rm-nrf")]
     pub fn apply_tx_mic_gain(&mut self, syst: &mut SYST) {
-        let gain = (self.mic_mod_depth % 32) as u16;
+        // The 5-bit field: a setting of 1..=128 is scaled to 0..=31; anything
+        // else keeps the calibrated level, as before.
+        let gain = if (1..=128).contains(&self.mic_gain_setting) {
+            ((self.mic_gain_setting - 1) >> 2) as u16
+        } else {
+            (self.mic_mod_depth % 32) as u16
+        };
         self.write_reg(syst, REG_MIC_SENS, (MIC_SENS_VALUE & 0xFFE0) | gain);
+    }
+
+    #[cfg(not(feature = "ar5rm-nrf"))]
+    pub fn apply_tx_mic_gain(&mut self, syst: &mut SYST) {
+        // A setting of 1..=128 replaces the low 7 bits; anything else is the
+        // default. The calibration byte isn't used: its level was too quiet.
+        let value = if (1..=128).contains(&self.mic_gain_setting) {
+            (MIC_SENS_VALUE & 0xFF80) | (self.mic_gain_setting - 1) as u16
+        } else {
+            MIC_SENS_VALUE
+        };
+        self.write_reg(syst, REG_MIC_SENS, value);
     }
 
     /// Configures the transmitted sub-audible tone/code.
@@ -1637,7 +1726,9 @@ impl<'a> Fd6818<'a> {
     }
 
     pub fn set_wide_bandwidth(&mut self, syst: &mut SYST, wide: bool) {
-        let value = if wide {
+        let value = if self.am {
+            BANDWIDTH_AM
+        } else if wide {
             BANDWIDTH_WIDE
         } else {
             BANDWIDTH_NARROW
@@ -1661,7 +1752,7 @@ impl<'a> Fd6818<'a> {
         let prefix = self.state_on_prefix();
         self.write_reg(syst, REG_STATE, prefix);
         self.write_reg(syst, REG_STATE, STATE_RX_ON);
-        self.write_reg(syst, REG_AF_FILTER, AF_FILTER_RX_VALUE);
+        self.write_af_filter(syst);
         self.select_band(syst);
     }
 

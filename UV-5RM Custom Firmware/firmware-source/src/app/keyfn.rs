@@ -1,9 +1,10 @@
-#[cfg(feature = "ar5rm-nrf")]
 use super::overlay;
 use super::{scan, App};
 use cortex_m::peripheral::SYST;
 
 pub(super) const POWER_CODE: u8 = 7;
+/// TEXT's key code. Upstream uses 5, which is FM RADIO on the AR-5RM.
+pub(super) const TEXT_CODE: u8 = 12;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum KeyFunction {
@@ -21,6 +22,7 @@ pub enum KeyFunction {
     Power,
     Flashlight,
     Reverse,
+    OpenText,
 }
 
 impl KeyFunction {
@@ -39,6 +41,7 @@ impl KeyFunction {
             KeyFunction::Power => "POWER",
             KeyFunction::Flashlight => "LIGHT",
             KeyFunction::Reverse => "REVERSE",
+            KeyFunction::OpenText => "TEXT",
         }
     }
 }
@@ -58,6 +61,7 @@ pub(super) fn from_u8(v: u8) -> KeyFunction {
         10 => KeyFunction::Reverse,
         #[cfg(feature = "ar5rm-nrf")]
         11 => KeyFunction::DayNight,
+        TEXT_CODE => KeyFunction::OpenText,
         _ => KeyFunction::None,
     }
 }
@@ -82,6 +86,17 @@ pub(super) fn invoke(app: &mut App, syst: &mut SYST, func: KeyFunction) {
                 app.settings.theme = 3;
             }
             app.save_settings();
+        }
+        // Side keys still work under key lock, but an app's keys wouldn't, so
+        // opening one on a locked radio would leave no way to close it.
+        KeyFunction::OpenText => {
+            if !app.key_lock {
+                #[cfg(feature = "ar5rm-nrf")]
+                overlay::enter_named(app, syst, "TEXT");
+                // UV-5RM has no flash for the lookup: TEXT is in menu slot 7.
+                #[cfg(not(feature = "ar5rm-nrf"))]
+                overlay::enter(app, syst, 7);
+            }
         }
         KeyFunction::Scan => scan::enter(app, syst),
         KeyFunction::Power => app.toggle_power(syst),

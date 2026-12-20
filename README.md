@@ -13,6 +13,28 @@ and customize the display and startup sound from a local browser tool.
 Download the AR-5RM NRF firmware kit and portable Windows CPS from
 [GitHub Releases](https://github.com/Pyrodrifter/AR-5RM-Radio-Mod/releases).
 
+## What's new (December 20, 2026)
+
+Merged from the upstream UV-5RM project, adapted for the AR-5RM:
+
+- **TEXT Device ID:** set a name under `SETTINGS` → `SYSTEM` → `DEVICE ID` and every message
+  you send ends with it, like `ON MY WAY -KYLE`. Your CPS drafts still work.
+- **TEXT no longer transmits when opened:** the app loader now clears all of an app's memory.
+- **TEXT on a side key:** `SETTINGS` → `KEYS` → `TEXT` opens it; press the key again to go back.
+- **DAY/NIGHT key fixed:** it now appears in `KEYS` (it was missing from the Settings app), and
+  `NONE` shows only once.
+- **Adjacent-channel fix:** AFC is off, so a strong signal 12.5 kHz away no longer comes through,
+  and narrow mode uses a tighter filter.
+- **No earpiece drilling** while receiving, the radio **receives from power-on**, and leaving
+  `SPECTRUM` or `BAND SWEEP` resets the receiver gain.
+- **Mic gain** setting and per-channel **scramble** (receive) from the upstream Settings.
+- New lab apps **SCRAMBLE LAB** and **TX LAB** (`apps/`), not installed by default.
+- About 1 KB of firmware space freed on the AR-5RM build.
+
+The AR-5RM keeps its own AM path, AGC and channel-plan modes (the FD6818 is BK4819-class, and
+upstream's PC-defined bands need its channels page). These changes are built and pass the
+simulator, but haven't been tested on the air yet.
+
 ## What it adds
 
 | Feature | What it does |

@@ -9,7 +9,8 @@ APPS = [("SETTINGS", ["menu", "radio", "system"]), ("CHAN MGR", ["chanmgr"]), ("
         ("SCANQT", ["scanqt"]), ("SPECTRUM", ["spectrum"]), ("FM", ["fm"]),
         ("RPT FINDER", ["rptfind"]), ("BAND SWEEP", ["bandsweep"]), ("FOX HUNT", ["foxhunt"]),
         ("SEARCH/QT SCAN", ["qtscan2", "search2"]),
-        ("TEXT", ["textapp"]), ("RADIO WATCH", ["radiowatch"]), ("SATELLITE RX", ["satrx"])]
+        ("TEXT", ["textapp"]), ("RADIO WATCH", ["radiowatch"]), ("SATELLITE RX", ["satrx"]),
+        ("SCRAMBLE LAB", ["scramblelab"]), ("TX LAB", ["txlab"])]
 
 lib = os.path.join(fw_root, "abi", "src", "lib.rs")
 build_hash = zlib.crc32(open(lib, "rb").read()) & 0xFFFFFFFF
@@ -24,13 +25,13 @@ def read_elf(path):
     strs = sec[shstrndx][4]
     name = lambda off, base: d[base + off:d.index(b"\0", base + off)].decode()
     image = bytearray()
-    bss = 0
+    bss_end = 0
     for s in sec:
         _, typ, flags, addr, off, size, *_ = s
         if not flags & 2 or size == 0:
             continue
         if typ == 8:
-            bss += size
+            bss_end = max(bss_end, addr - ORIGIN + size)
             continue
         rel = addr - ORIGIN
         assert rel >= 0, (name(s[0], strs), hex(addr))
@@ -47,6 +48,10 @@ def read_elf(path):
             if name(st_name, strtab) == "app_entry":
                 entry = st_value
     assert entry is not None, f"{path}: no app_entry"
+    # The loader clears bss_len bytes straight after the image. The linker may align .bss
+    # past the image's end, so count from there to the real end of .bss, or its last bytes
+    # keep whatever the previous app left (TEXT's "pending" flag did: it re-sent a message).
+    bss = max(0, bss_end - len(image))
     return bytes(image), bss, entry - ORIGIN
 
 

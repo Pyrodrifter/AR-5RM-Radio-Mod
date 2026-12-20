@@ -107,7 +107,7 @@ fn open_range(app: &mut App) {
 
 /// Two rising notes; the second climbs with the mode's place in the list.
 fn play_mode_cue(app: &mut App, syst: &mut SYST) {
-    let tones = [(88, 70), (60 + 8 * app.chan_mode as u16, 90)];
+    let tones = [(88, 7), (60u8.wrapping_add(8u8.wrapping_mul(app.chan_mode)), 9)];
     app.radio.play_cue(syst, &tones);
 }
 
@@ -237,7 +237,7 @@ pub(super) fn dispatch_range(app: &mut App, syst: &mut SYST, ev: KeyEvent) {
             } else {
                 app.range_err = true;
                 app.range_stage = 0;
-                app.radio.play_cue(syst, &[(40, 200)]);
+                app.radio.play_cue(syst, &[(40, 20)]);
             }
         }
         KeyId::Exit if ev.kind == KeyEventKind::Single => {

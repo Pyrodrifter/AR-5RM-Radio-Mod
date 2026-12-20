@@ -229,6 +229,8 @@ impl<'a> App<'a> {
                 reversed: false,
                 rx_only: false,
                 ani_target: None,
+                scramble: 0,
+                busy_lock: false,
                 cfg: default_cfg,
                 name: [0; 12],
                 vfo_backup: side::VfoBackup {
@@ -240,6 +242,8 @@ impl<'a> App<'a> {
                     subaudio_tx: default_cfg.subaudio_tx,
                     subaudio_rx: default_cfg.subaudio_rx,
                     ani_target: None,
+                    scramble: 0,
+                    busy_lock: false,
                 },
             },
             side::Side {
@@ -253,6 +257,8 @@ impl<'a> App<'a> {
                 reversed: false,
                 rx_only: false,
                 ani_target: None,
+                scramble: 0,
+                busy_lock: false,
                 cfg: default_cfg,
                 name: [0; 12],
                 vfo_backup: side::VfoBackup {
@@ -264,6 +270,8 @@ impl<'a> App<'a> {
                     subaudio_tx: default_cfg.subaudio_tx,
                     subaudio_rx: default_cfg.subaudio_rx,
                     ani_target: None,
+                    scramble: 0,
+                    busy_lock: false,
                 },
             },
         ];
@@ -320,6 +328,7 @@ impl<'a> App<'a> {
         radio.set_subaudio_tx(sides[0].cfg.subaudio_tx);
         radio.set_subaudio_rx(sides[0].cfg.subaudio_rx);
         radio.set_modulation(sides[0].cfg.modulation);
+        radio.set_scramble_value(sides[0].scramble);
 
         let mut app = App {
             radio,
@@ -389,8 +398,8 @@ impl<'a> App<'a> {
         self.radio.set_tail_elimination(s.tail_elimination);
         self.radio.set_rptrl(s.rptrl);
         self.radio.set_beeps_enabled(s.beeps_switch);
+        self.radio.set_mic_gain_setting(s.boot_text_line2[10]);
         self.radio.set_roger_tone(RogerTone::from_u8(s.roger_tone));
-        self.radio.set_scramble_level(syst, s.scramble_level);
         self.radio.set_rit_offset(s.rit_offset as i32 * 10);
         self.radio
             .set_tx_allowed(BandLock::from_u8(s.band_lock).tx_ranges());
@@ -603,7 +612,10 @@ impl<'a> App<'a> {
         side_ops::load_channel_num(self, num);
     }
 
-    fn sync_watching_to_master(&mut self, syst: &mut SYST) {
+    /// Tunes the RF chip to the master side and turns the receiver on. main.rs
+    /// calls this once after the boot logo and tune: before that, nothing put
+    /// the chip in RX until the first channel change, so the radio heard nothing.
+    pub fn sync_watching_to_master(&mut self, syst: &mut SYST) {
         side_ops::sync_watching_to_master(self, syst);
     }
 
@@ -615,6 +627,7 @@ impl<'a> App<'a> {
     fn apply_watching_to_radio(&mut self, syst: &mut SYST) {
         side_ops::apply_watching_to_radio(self, syst);
     }
+
 
     // frequency / channel stepping
     fn step(&mut self, syst: &mut SYST, up: bool) {

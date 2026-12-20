@@ -197,6 +197,11 @@ const DRAFT_OFFSET: u32 = SLOT_SIZE - 512;
 const DRAFT_HEADER: u32 = 8;
 const DRAFT_RECORD: usize = 1 + MAX_LEN;
 const DRAFT_MAX: u8 = 8;
+/// Device ID set in SETTINGS > SYSTEM > DEVICE ID: `'I'`, a length, then the
+/// name (capitals, digits, space). Every message sent gets " -NAME" after it.
+const ID_ADDR: u32 = 0x1F_4000;
+const ID_MAGIC: u8 = b'I';
+const ID_MAX: usize = 10;
 
 const TAP_100US: u32 = 10_000;
 const NOTICE_100US: u32 = 25_000;
@@ -285,6 +290,10 @@ struct State {
     saved: [u16; SAVED_REGS.len()],
     comp: [u8; MAX_LEN],
     comp_len: u8,
+    /// " -NAME" from the Device ID record (read over its `'I'` and length), and
+    /// how many of its bytes to send: 0 when no ID is set.
+    sig: [u8; 2 + ID_MAX],
+    sig_len: u8,
     drafts_addr: u32,
     drafts_count: u8,
     draft_index: u8,
@@ -361,6 +370,8 @@ const ZEROED: State = State {
     saved: [0; SAVED_REGS.len()],
     comp: [0; MAX_LEN],
     comp_len: 0,
+    sig: [0; 2 + ID_MAX],
+    sig_len: 0,
     drafts_addr: 0,
     drafts_count: 0,
     draft_index: 0,
@@ -466,6 +477,11 @@ fn enter(api: &Api) -> AppResult {
     s.armed = true;
     modem_rx(s);
     log_open(api, s);
+    (api.nor_read)(ID_ADDR, s.sig.as_mut_ptr(), s.sig.len() as u32);
+    let n = s.sig[1] as usize;
+    s.sig_len = if s.sig[0] == ID_MAGIC && n > 0 && n <= ID_MAX { n as u8 + 2 } else { 0 };
+    s.sig[0] = b' ';
+    s.sig[1] = b'-';
     AppResult::Continue
 }
 
@@ -634,9 +650,13 @@ fn start_send(api: &Api, s: &mut State, text: &[u8]) -> bool {
         set_notice(s, b"WAIT: STILL SENDING");
         return false;
     }
-    let n = text.len().min(MAX_LEN);
+    // The message, then " -NAME" from the Device ID.
+    let k = s.sig_len as usize;
+    let n = text.len().min(MAX_LEN - k);
+    let len = n + k;
     s.out[..n].copy_from_slice(&text[..n]);
-    s.out_len = n as u8;
+    s.out[n..len].copy_from_slice(&s.sig[..k]);
+    s.out_len = len as u8;
     s.out_id = s.next_id;
     s.next_id = s.next_id.wrapping_add(1);
     match send_out(api, s) {
@@ -646,7 +666,9 @@ fn start_send(api: &Api, s: &mut State, text: &[u8]) -> bool {
             s.retry_at = next_retry_at(api);
             s.notice = None; // the hint row shows the try count from here
             s.notice_left = 0;
-            store(api, s, text, STATUS_SENDING, s.out_id);
+            // `store` takes `s` too, so read the message in place rather than copy it.
+            let out = unsafe { core::slice::from_raw_parts(s.out.as_ptr(), len) };
+            store(api, s, out, STATUS_SENDING, s.out_id);
             s.out_slot = (s.log_head + LOG_SLOTS - 1) % LOG_SLOTS;
             true
         }
@@ -999,7 +1021,7 @@ fn type_digit(s: &mut State, digit: u8) {
         s.tap_index = (s.tap_index + 1) % set.len() as u8;
         s.comp[s.comp_len as usize - 1] = set[s.tap_index as usize];
     } else {
-        if s.comp_len as usize == MAX_LEN {
+        if s.comp_len as usize + s.sig_len as usize >= MAX_LEN {
             set_notice(s, b"MESSAGE FULL");
             return;
         }
@@ -1059,7 +1081,7 @@ fn key(api: &Api, id: u8, kind: u8) -> AppResult {
                 KEY_DOWN => s.draft_index = (s.draft_index + 1).min(s.drafts_count - 1),
                 KEY_MENU => {
                     let mut draft = [0; DRAFT_RECORD];
-                    let len = read_draft(api, s, &mut draft);
+                    let len = read_draft(api, s, &mut draft).min(MAX_LEN - s.sig_len as usize);
                     if len != 0 {
                         s.comp[..len].copy_from_slice(&draft[1..1 + len]);
                         s.comp_len = len as u8;

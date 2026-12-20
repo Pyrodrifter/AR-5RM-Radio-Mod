@@ -14,7 +14,7 @@ pub const KEY_UP: u8 = 14;
 pub const KEY_DOWN: u8 = 15;
 
 pub const SETTINGS_BYTES: usize = 168;
-pub const SIDE_CFG_BYTES: usize = 14;
+pub const SIDE_CFG_BYTES: usize = 17;
 pub const VISIBLE_ROWS: usize = 8;
 
 pub const COORD_NOT_SET: i32 = i32::MAX;
@@ -24,6 +24,10 @@ pub const STEP_LIST_DECI_HZ: [u32; 9] =
     [250, 500, 625, 1000, 1250, 2000, 2500, 5000, 10000];
 pub const RTONE_HZ_DIV_10: [u16; 4] = [100, 145, 175, 210];
 pub const CONTACT_COUNT: i32 = 20;
+/// Mic gain lives in settings byte 66, past the boot text the logo screen doesn't use.
+/// 0 is the default level, the same as 127; 1 to 128 are register values 0 to 127.
+#[cfg(feature = "g_radio")]
+const MIC_GAIN_AT: usize = 66 - 40;
 pub const SUBAUDIO_MAX_INDEX: i32 = 259;
 
 // segments
@@ -32,7 +36,8 @@ pub const SEG_MENU: u8 = 0;
 pub const SEG_RADIO: u8 = 1;
 pub const SEG_SYSTEM: u8 = 2;
 
-pub const GROUP_SEG: [u8; 6] = [
+pub const GROUP_SEG: [u8; 7] = [
+    SEG_RADIO,  // Channel
     SEG_RADIO,  // Radio
     SEG_MENU,   // Sig
     SEG_MENU,   // Display
@@ -44,11 +49,11 @@ pub const GROUP_SEG: [u8; 6] = [
 /// `true` when this segment compiled the items of group `gi`.
 const fn have_group(gi: usize) -> bool {
     match gi {
-        0 => cfg!(feature = "g_radio"),
-        1 => cfg!(feature = "g_audio"),
-        2 => cfg!(feature = "g_disp"),
-        3 => cfg!(feature = "g_keys"),
-        4 => cfg!(feature = "g_ani"),
+        0 | 1 => cfg!(feature = "g_radio"),
+        2 => cfg!(feature = "g_audio"),
+        3 => cfg!(feature = "g_disp"),
+        4 => cfg!(feature = "g_keys"),
+        5 => cfg!(feature = "g_ani"),
         _ => cfg!(feature = "g_system"),
     }
 }
@@ -333,6 +338,9 @@ pub struct SideCfg {
     offset_hz: u32,
     ani_target: i16,
     freq_step: u8,
+    scramble: u8,
+    busy_lock: bool,
+    scan_add: bool,
 }
 
 impl SideCfg {
@@ -346,6 +354,9 @@ impl SideCfg {
             offset_hz: u32::from_le_bytes([buf[7], buf[8], buf[9], buf[10]]),
             ani_target: i16::from_le_bytes([buf[11], buf[12]]),
             freq_step: buf[13],
+            scramble: buf[14],
+            busy_lock: buf[15] != 0,
+            scan_add: buf[16] != 0,
         }
     }
 
@@ -359,6 +370,9 @@ impl SideCfg {
         buf[7..11].copy_from_slice(&self.offset_hz.to_le_bytes());
         buf[11..13].copy_from_slice(&self.ani_target.to_le_bytes());
         buf[13] = self.freq_step;
+        buf[14] = self.scramble;
+        buf[15] = self.busy_lock as u8;
+        buf[16] = self.scan_add as u8;
         buf
     }
 }
@@ -383,6 +397,8 @@ pub enum SettingItem {
     Tot,
     Tdr,
     Save,
+    Mic,
+    ChScan,
     Abr,
     BusyLock,
     TxForbid,
@@ -418,6 +434,7 @@ pub enum SettingItem {
     BootSnd,
     BattCal,
     FLock,
+    DevId,
     Lat,
     Lon,
     Info,
@@ -427,6 +444,7 @@ pub enum SettingItem {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum SettingsGroup {
+    Channel,
     Radio,
     Sig,
     Display,
@@ -435,7 +453,8 @@ pub enum SettingsGroup {
     System,
 }
 
-pub const SETTINGS_GROUPS: [SettingsGroup; 6] = [
+pub const SETTINGS_GROUPS: [SettingsGroup; 7] = [
+    SettingsGroup::Channel,
     SettingsGroup::Radio,
     SettingsGroup::Sig,
     SettingsGroup::Display,
@@ -447,7 +466,8 @@ pub const SETTINGS_GROUPS: [SettingsGroup; 6] = [
 impl SettingsGroup {
     fn label(self) -> &'static str {
         match self {
-            SettingsGroup::Radio => "RADIO",
+            SettingsGroup::Channel => "CURRENT CHANNEL",
+            SettingsGroup::Radio => "ALL CHANNELS",
             SettingsGroup::Sig => "AUDIO",
             SettingsGroup::Display => "DISP",
             SettingsGroup::Keys => "KEYS",
@@ -460,9 +480,10 @@ impl SettingsGroup {
         use SettingItem::*;
         match self {
             #[cfg(feature = "g_radio")]
+            SettingsGroup::Channel => &[Wn, TxPr, RxCts, TxCts, Sftd, Offse, Scrm, BusyLock, ChScan],
+            #[cfg(feature = "g_radio")]
             SettingsGroup::Radio => &[
-                Sql, Step, Tot, Tdr, Save, BusyLock, TxForbid, Wn, TxPr, RxCts,
-                TxCts, Sftd, Offse, Scrm, ScanMd, Rit, ChDisp,
+                Sql, Mic, Step, Tot, Tdr, Save, TxForbid, ScanMd, Rit, ChDisp,
             ],
             #[cfg(feature = "g_audio")]
             SettingsGroup::Sig => {
@@ -479,8 +500,8 @@ impl SettingsGroup {
             SettingsGroup::Ani => &[AniTx, AniCall],
             #[cfg(feature = "g_system")]
             SettingsGroup::System => &[
-                FLock, Lat, Lon, BattCal, BootMode, BootSnd, Info, ChipId,
-                Reset,
+                DevId, FLock, Lat, Lon, BattCal, BootMode, BootSnd, Info,
+                ChipId, Reset,
             ],
             #[allow(unreachable_patterns)]
             _ => &[],
@@ -495,6 +516,10 @@ impl SettingItem {
             #[cfg(feature = "g_radio")]
             Sql => "SQL",
             #[cfg(feature = "g_radio")]
+            Mic => "MIC GAIN",
+            #[cfg(feature = "g_radio")]
+            ChScan => "SCAN",
+            #[cfg(feature = "g_radio")]
             Step => "STEP",
             #[cfg(feature = "g_radio")]
             Tot => "TOT",
@@ -503,7 +528,7 @@ impl SettingItem {
             #[cfg(feature = "g_radio")]
             Save => "SAVE",
             #[cfg(feature = "g_radio")]
-            BusyLock => "BCL",
+            BusyLock => "BUSY LOCK",
             #[cfg(feature = "g_radio")]
             TxForbid => "TXINH",
             #[cfg(feature = "g_radio")]
@@ -511,15 +536,15 @@ impl SettingItem {
             #[cfg(feature = "g_radio")]
             TxPr => "PWR",
             #[cfg(feature = "g_radio")]
-            RxCts => "R-CTC",
+            RxCts => "RX TONE",
             #[cfg(feature = "g_radio")]
-            TxCts => "T-CTC",
+            TxCts => "TX TONE",
             #[cfg(feature = "g_radio")]
             Sftd => "SHIFT",
             #[cfg(feature = "g_radio")]
             Offse => "OFFSET",
             #[cfg(feature = "g_radio")]
-            Scrm => "SCRM",
+            Scrm => "RX SCRAMBLE",
             #[cfg(feature = "g_radio")]
             ScanMd => "SCANMD",
             #[cfg(feature = "g_radio")]
@@ -572,6 +597,8 @@ impl SettingItem {
             #[cfg(feature = "g_system")]
             FLock => "FLOCK",
             #[cfg(feature = "g_system")]
+            DevId => "DEVICE ID",
+            #[cfg(feature = "g_system")]
             Lat => "LAT",
             #[cfg(feature = "g_system")]
             Lon => "LON",
@@ -598,6 +625,7 @@ impl SettingItem {
             self,
             SettingItem::Offse
                 | SettingItem::BattCal
+                | SettingItem::DevId
                 | SettingItem::Lat
                 | SettingItem::Lon
                 | SettingItem::Info
@@ -611,6 +639,9 @@ impl SettingItem {
         matches!(
             self,
             SettingItem::Step
+                | SettingItem::Scrm
+                | SettingItem::BusyLock
+                | SettingItem::ChScan
                 | SettingItem::Wn
                 | SettingItem::TxPr
                 | SettingItem::RxCts
@@ -644,6 +675,7 @@ fn key_function_label(v: u8) -> &'static str {
         8 => "LIGHT",
         10 => "REVERSE",
         11 => "DAY/NIGHT",
+        12 => "TEXT",
         _ => "NONE",
     }
 }
@@ -680,11 +712,18 @@ pub struct ItemsState {
     lon_input: DigitInput<7>,
     lat_neg: bool,
     lon_neg: bool,
+    /// DEVICE ID being shown or typed, and the key being tapped through its letters.
+    dev_id: [u8; ID_MAX],
+    dev_len: u8,
+    dev_tap: u8,
+    dev_tap_i: u8,
+    dev_tap_left: u32,
 }
 
 impl ItemsState {
     fn new(api: &Api, group: SettingsGroup) -> ItemsState {
-        ItemsState {
+        #[allow(unused_mut)]
+        let mut st = ItemsState {
             group,
             index: 0,
             editing: false,
@@ -698,7 +737,15 @@ impl ItemsState {
             lon_input: DigitInput::new(),
             lat_neg: false,
             lon_neg: false,
-        }
+            dev_id: [0; ID_MAX],
+            dev_len: 0,
+            dev_tap: NO_TAP,
+            dev_tap_i: 0,
+            dev_tap_left: 0,
+        };
+        #[cfg(feature = "g_system")]
+        load_dev_id(api, &mut st);
+        st
     }
 
     fn item(&self) -> SettingItem {
@@ -739,6 +786,101 @@ static mut STATE: State = State {
     phase: Phase::Groups { index: 0 },
 };
 
+// device ID
+
+/// The DEVICE ID record TEXT reads: `'I'`, a length, then the name. Every message TEXT
+/// sends gets " -NAME" after it. Its own NOR sector, after TEXT's message log.
+const ID_ADDR: u32 = 0x1F_4000;
+const ID_MAGIC: u8 = b'I';
+const ID_MAX: usize = 10;
+const NO_TAP: u8 = 0xFF;
+/// Letters on each key, as in TEXT. Pausing this long moves on to the next letter.
+#[cfg(feature = "g_system")]
+const ID_TAPS: [&[u8]; 10] = [
+    b" 0", b"-1", b"ABC2", b"DEF3", b"GHI4", b"JKL5", b"MNO6", b"PQRS7", b"TUV8", b"WXYZ9",
+];
+#[cfg(feature = "g_system")]
+const TAP_100US: u32 = 10_000;
+
+/// Reads the stored ID into `st`; length 0 when there's none.
+#[cfg(feature = "g_system")]
+fn load_dev_id(api: &Api, st: &mut ItemsState) {
+    let mut r = [0u8; 2 + ID_MAX];
+    (api.nor_read)(ID_ADDR, r.as_mut_ptr(), r.len() as u32);
+    let n = r[1] as usize;
+    st.dev_len = if r[0] == ID_MAGIC && n <= ID_MAX { n as u8 } else { 0 };
+    st.dev_id.copy_from_slice(&r[2..]);
+    st.dev_tap = NO_TAP;
+}
+
+/// Saves the ID, trailing spaces dropped. An empty ID leaves the sector erased: none.
+#[cfg(feature = "g_system")]
+fn save_dev_id(api: &Api, st: &mut ItemsState) {
+    while st.dev_len > 0 && st.dev_id[st.dev_len as usize - 1] == b' ' {
+        st.dev_len -= 1;
+    }
+    (api.nor_erase_sector)(ID_ADDR);
+    let n = st.dev_len as usize;
+    if n > 0 {
+        let mut r = [0xFFu8; 2 + ID_MAX];
+        r[0] = ID_MAGIC;
+        r[1] = n as u8;
+        r[2..2 + n].copy_from_slice(&st.dev_id[..n]);
+        (api.nor_write)(ID_ADDR, r.as_ptr(), (2 + n) as u32);
+    }
+}
+
+/// Typing the ID: digit keys tap through letters as in TEXT, EXIT deletes a letter
+/// (or, with none left, leaves without saving), MENU saves.
+#[cfg(feature = "g_system")]
+fn dispatch_dev_id_input(api: &Api, kind: u8, id: u8, st: &mut ItemsState) {
+    if kind != KIND_SINGLE {
+        return;
+    }
+    if let Some(d) = digit_value(id) {
+        let set = ID_TAPS[d as usize];
+        if st.dev_tap == d && st.dev_len > 0 {
+            st.dev_tap_i = (st.dev_tap_i + 1) % set.len() as u8;
+            st.dev_id[st.dev_len as usize - 1] = set[st.dev_tap_i as usize];
+        } else if (st.dev_len as usize) < ID_MAX {
+            st.dev_tap_i = 0;
+            st.dev_id[st.dev_len as usize] = set[0];
+            st.dev_len += 1;
+        } else {
+            return;
+        }
+        st.dev_tap = d;
+        st.dev_tap_left = TAP_100US;
+        return;
+    }
+    st.dev_tap = NO_TAP;
+    match id {
+        KEY_MENU => {
+            save_dev_id(api, st);
+            st.editing = false;
+        }
+        KEY_EXIT if st.dev_len > 0 => st.dev_len -= 1,
+        KEY_EXIT => {
+            load_dev_id(api, st);
+            st.editing = false;
+        }
+        _ => {}
+    }
+}
+
+#[cfg(feature = "g_system")]
+fn tick(dt_100us: u32) {
+    let state = unsafe { &mut *core::ptr::addr_of_mut!(STATE) };
+    if let Phase::Items(st) = &mut state.phase {
+        if st.dev_tap != NO_TAP {
+            st.dev_tap_left = st.dev_tap_left.saturating_sub(dt_100us);
+            if st.dev_tap_left == 0 {
+                st.dev_tap = NO_TAP;
+            }
+        }
+    }
+}
+
 // entry
 
 #[no_mangle]
@@ -749,7 +891,12 @@ pub extern "C" fn app_entry(api: &Api, ev: AppEvent) -> AppResult {
     match ev {
         AppEvent::Enter => enter(api),
         AppEvent::Key { id, kind } => key(api, kind, id),
-        AppEvent::Tick { .. } => AppResult::Continue,
+        AppEvent::Tick { dt_100us } => {
+            #[cfg(feature = "g_system")]
+            tick(dt_100us);
+            let _ = dt_100us;
+            AppResult::Continue
+        }
         AppEvent::Draw => draw(api),
         AppEvent::Leave => AppResult::Continue,
     }
@@ -844,6 +991,11 @@ fn dispatch_items(api: &Api, kind: u8, id: u8, mut st: ItemsState) -> Phase {
         return Phase::Items(st);
     }
     #[cfg(feature = "g_system")]
+    if st.editing && item == SettingItem::DevId {
+        dispatch_dev_id_input(api, kind, id, &mut st);
+        return Phase::Items(st);
+    }
+    #[cfg(feature = "g_system")]
     if st.editing && matches!(item, SettingItem::Lat | SettingItem::Lon) {
         dispatch_coord_input(api, kind, id, item == SettingItem::Lat, &mut st);
         return Phase::Items(st);
@@ -892,6 +1044,8 @@ fn dispatch_items_scalar(
                     #[cfg(feature = "g_system")]
                     SettingItem::BattCal => st.battery_input.clear(),
                     #[cfg(feature = "g_system")]
+                    SettingItem::DevId => load_dev_id(api, st),
+                    #[cfg(feature = "g_system")]
                     SettingItem::Lat => {
                         st.lat_input.clear();
                         let v = st.settings.obs_lat;
@@ -915,6 +1069,8 @@ fn dispatch_items_scalar(
                     && !item.is_side_cfg()
                 {
                     commit_settings(api, &st.settings);
+                } else {
+                    save_channel_item(api, st, item);
                 }
             }
         }
@@ -934,6 +1090,88 @@ fn dispatch_items_scalar(
         _ => {}
     }
     None
+}
+
+/// Writes one confirmed setting to the channel showing, so it survives switching
+/// channels and restarting. In frequency mode the firmware already saves it, and this
+/// does nothing. A receive-only channel stays receive-only: its blank transmit
+/// frequency is never filled in from here.
+#[cfg(feature = "g_radio")]
+fn save_channel_item(api: &Api, st: &ItemsState, item: SettingItem) {
+    let shown = (api.settings_get)(9);
+    if shown == 0 {
+        return;
+    }
+    let num = (shown - 1) as u16;
+    let mut r = [0u8; 32];
+    if !(api.chan_read)(num, r.as_mut_ptr(), 32) {
+        return;
+    }
+    match item {
+        SettingItem::Wn => {
+            if st.side_cfg.wide_band {
+                r[15] &= !0x40;
+            } else {
+                r[15] |= 0x40;
+            }
+        }
+        SettingItem::TxPr => r[14] = st.side_cfg.power_raw,
+        SettingItem::Scrm => {
+            r[16] = if st.side_cfg.scramble == 0 { 0xFF } else { st.side_cfg.scramble }
+        }
+        SettingItem::BusyLock => {
+            if st.side_cfg.busy_lock {
+                r[15] |= 0x08;
+            } else {
+                r[15] &= !0x08;
+            }
+        }
+        SettingItem::ChScan => {
+            if st.side_cfg.scan_add {
+                r[15] |= 0x04;
+            } else {
+                r[15] &= !0x04;
+            }
+        }
+        SettingItem::RxCts => r[8..10].copy_from_slice(&st.side_cfg.subaudio_rx_code.to_le_bytes()),
+        SettingItem::TxCts => r[10..12].copy_from_slice(&st.side_cfg.subaudio_tx_code.to_le_bytes()),
+        SettingItem::Sftd | SettingItem::Offse => {
+            if r[4..8] == [0xFF; 4] {
+                return;
+            }
+            let rx_hz = bcd_to_tens_of_hz(&r[0..4]) * 10;
+            let tx_hz = match st.side_cfg.freq_dir {
+                1 => rx_hz.saturating_add(st.side_cfg.offset_hz),
+                2 => rx_hz.saturating_sub(st.side_cfg.offset_hz),
+                _ => rx_hz,
+            };
+            tens_of_hz_to_bcd(tx_hz / 10, &mut r[4..8]);
+        }
+        _ => return,
+    }
+    let _ = (api.chan_write)(num, r.as_ptr(), 32);
+}
+
+#[cfg(not(feature = "g_radio"))]
+fn save_channel_item(_: &Api, _: &ItemsState, _: SettingItem) {}
+
+/// Channel frequencies are 8 BCD digits in units of 10 Hz, low byte first.
+#[cfg(feature = "g_radio")]
+fn bcd_to_tens_of_hz(b: &[u8]) -> u32 {
+    let mut v = 0;
+    for &byte in b.iter().rev() {
+        v = v * 100 + (byte >> 4) as u32 * 10 + (byte & 0x0F) as u32;
+    }
+    v
+}
+
+#[cfg(feature = "g_radio")]
+fn tens_of_hz_to_bcd(mut v: u32, out: &mut [u8]) {
+    for byte in out.iter_mut() {
+        let two = v % 100;
+        *byte = ((two / 10) << 4 | (two % 10)) as u8;
+        v /= 100;
+    }
 }
 
 #[cfg(feature = "g_radio")]
@@ -963,6 +1201,7 @@ fn commit_offset_input(api: &Api, st: &mut ItemsState) {
     if !st.offset_input.is_empty() {
         let hz = st.offset_input.value() * 100;
         apply(api, st, SettingItem::Offse, hz as i32);
+        save_channel_item(api, st, SettingItem::Offse);
     }
     st.offset_input.clear();
     st.editing = false;
@@ -1095,13 +1334,24 @@ fn current_value(api: &Api, st: &ItemsState, item: SettingItem) -> i32 {
         #[cfg(feature = "g_radio")]
         Sql => st.settings.sql_level as i32,
         #[cfg(feature = "g_radio")]
+        Mic => {
+            let v = st.settings.boot_text_and_tune[MIC_GAIN_AT];
+            if v <= 128 {
+                v as i32
+            } else {
+                0
+            }
+        }
+        #[cfg(feature = "g_radio")]
         Step => st.side_cfg.freq_step as i32,
         #[cfg(feature = "g_radio")]
         Tot => st.settings.tot_level as i32,
         #[cfg(feature = "g_radio")]
         Tdr => st.settings.dual_standby as i32,
         #[cfg(feature = "g_radio")]
-        BusyLock => st.settings.busy_lock as i32,
+        BusyLock => st.side_cfg.busy_lock as i32,
+        #[cfg(feature = "g_radio")]
+        ChScan => st.side_cfg.scan_add as i32,
         #[cfg(feature = "g_radio")]
         TxForbid => st.settings.tx_forbid as i32,
         #[cfg(feature = "g_radio")]
@@ -1113,7 +1363,7 @@ fn current_value(api: &Api, st: &ItemsState, item: SettingItem) -> i32 {
         #[cfg(feature = "g_radio")]
         TxCts => (api.subaudio_index_of_code)(st.side_cfg.subaudio_tx_code),
         #[cfg(feature = "g_radio")]
-        Scrm => st.settings.scramble_level as i32,
+        Scrm => st.side_cfg.scramble as i32,
         #[cfg(feature = "g_radio")]
         Sftd => st.side_cfg.freq_dir as i32,
         #[cfg(feature = "g_radio")]
@@ -1197,6 +1447,16 @@ fn adjust(api: &Api, st: &mut ItemsState, item: SettingItem, up: bool) {
         #[cfg(feature = "g_radio")]
         Sql => clamp_step(cur, up, 0, 9),
         #[cfg(feature = "g_radio")]
+        Mic => clamp_step(cur, up, 0, 128),
+        #[cfg(feature = "g_radio")]
+        ChScan => {
+            if (api.settings_get)(9) == 0 {
+                cur
+            } else {
+                1 - cur
+            }
+        }
+        #[cfg(feature = "g_radio")]
         Step => clamp_step(cur, up, 0, STEP_LIST_DECI_HZ.len() as i32 - 1),
         #[cfg(feature = "g_radio")]
         Tot => clamp_step(cur, up, 0, 12),
@@ -1209,7 +1469,7 @@ fn adjust(api: &Api, st: &mut ItemsState, item: SettingItem, up: bool) {
         #[cfg(feature = "g_radio")]
         RxCts | TxCts => wrap_step(cur, up, -1, SUBAUDIO_MAX_INDEX),
         #[cfg(feature = "g_radio")]
-        Scrm => clamp_step(cur, up, 0, 3),
+        Scrm => clamp_step(cur, up, 0, 8),
         #[cfg(feature = "g_radio")]
         ScanMd => clamp_step(cur, up, 0, 2),
         #[cfg(feature = "g_radio")]
@@ -1222,7 +1482,7 @@ fn adjust(api: &Api, st: &mut ItemsState, item: SettingItem, up: bool) {
         #[cfg(feature = "g_audio")]
         Beep | Tail | Vox => 1 - cur,
         #[cfg(feature = "g_audio")]
-        Roge => clamp_step(cur, up, 0, 2),
+        Roge => clamp_step(cur, up, 0, 5),
         #[cfg(feature = "g_audio")]
         VoxDly => clamp_step(cur, up, 0, 15),
         #[cfg(feature = "g_audio")]
@@ -1241,7 +1501,16 @@ fn adjust(api: &Api, st: &mut ItemsState, item: SettingItem, up: bool) {
 
         #[cfg(feature = "g_keys")]
         Side1Short | Side1Long | Side2Short | Side2Long | BandShort
-        | BandLong => clamp_step(cur, up, 0, 11),
+        | BandLong => {
+            // 9 was SEARCH, now an app: it reads as NONE, so step past it
+            // (GitHub #7). A saved 9 still works as NONE until edited.
+            let next = clamp_step(cur, up, 0, 12);
+            if next == 9 {
+                clamp_step(next, up, 0, 12)
+            } else {
+                next
+            }
+        }
 
         #[cfg(feature = "g_ani")]
         AniTx => 1 - cur,
@@ -1282,13 +1551,17 @@ fn apply(api: &Api, st: &mut ItemsState, item: SettingItem, v: i32) {
         #[cfg(feature = "g_radio")]
         Sql => st.settings.sql_level = v as u8,
         #[cfg(feature = "g_radio")]
+        Mic => st.settings.boot_text_and_tune[MIC_GAIN_AT] = v as u8,
+        #[cfg(feature = "g_radio")]
         Step => st.side_cfg.freq_step = v as u8,
         #[cfg(feature = "g_radio")]
         Tot => st.settings.tot_level = v as u8,
         #[cfg(feature = "g_radio")]
         Tdr => st.settings.dual_standby = v != 0,
         #[cfg(feature = "g_radio")]
-        BusyLock => st.settings.busy_lock = v != 0,
+        BusyLock => st.side_cfg.busy_lock = v != 0,
+        #[cfg(feature = "g_radio")]
+        ChScan => st.side_cfg.scan_add = v != 0,
         #[cfg(feature = "g_radio")]
         TxForbid => st.settings.tx_forbid = v != 0,
         #[cfg(feature = "g_radio")]
@@ -1300,7 +1573,7 @@ fn apply(api: &Api, st: &mut ItemsState, item: SettingItem, v: i32) {
         #[cfg(feature = "g_radio")]
         TxCts => st.side_cfg.subaudio_tx_code = (api.subaudio_code_of_index)(v),
         #[cfg(feature = "g_radio")]
-        Scrm => st.settings.scramble_level = v as u8,
+        Scrm => st.side_cfg.scramble = v as u8,
         #[cfg(feature = "g_radio")]
         Sftd => st.side_cfg.freq_dir = v as u8,
         #[cfg(feature = "g_radio")]
@@ -1502,6 +1775,25 @@ fn value_text_for(
     }
 
     match item {
+        #[cfg(feature = "g_radio")]
+        ChScan => {
+            if (api.settings_get)(9) == 0 {
+                write_str(out, "N/A")
+            } else {
+                on_off(out, current_value(api, st, item))
+            }
+        }
+        #[cfg(feature = "g_radio")]
+        Mic => {
+            let v = current_value(api, st, item);
+            if v == 0 {
+                write_str(out, "DEFAULT")
+            } else {
+                let mut w = Out::new(out);
+                w.u32(v as u32 - 1, 1);
+                w.len
+            }
+        }
         #[cfg(feature = "g_system")]
         Info => {
             let s = if st.info_page == 0 {
@@ -1572,6 +1864,19 @@ fn value_text_for(
                 (false, true) => b'W',
             });
             w.len
+        }
+        #[cfg(feature = "g_system")]
+        DevId => {
+            if !editing_this && st.dev_len == 0 {
+                return write_str(out, "OFF");
+            }
+            let n = st.dev_len as usize;
+            out[..n].copy_from_slice(&st.dev_id[..n]);
+            if editing_this && n < ID_MAX {
+                out[n] = b' '; // room for the cursor box
+                return n + 1;
+            }
+            n
         }
         #[cfg(feature = "g_system")]
         FLock => {
@@ -1689,6 +1994,9 @@ fn value_text_for(
             match current_value(api, st, item) {
                 1 => "ROGER",
                 2 => "MDC1200",
+                3 => "COIN",
+                4 => "MORSE K",
+                5 => "CHIRP",
                 _ => "OFF",
             },
         ),
@@ -1736,7 +2044,7 @@ fn value_text_for(
         #[cfg(feature = "g_keys")]
         Side1Short | Side1Long | Side2Short | Side2Long | BandShort
         | BandLong => {
-            let idx = current_value(api, st, item).clamp(0, 10) as u8;
+            let idx = current_value(api, st, item).clamp(0, 12) as u8;
             write_str(out, key_function_label(idx))
         }
 
@@ -1811,6 +2119,14 @@ fn draw(api: &Api) -> AppResult {
                     write_str(&mut rows[i].label, item.label());
                     let n = value_text_for(api, st, gi, &mut rows[i].value);
                     rows[i].has_value = n > 0;
+                    if item == SettingItem::DevId && st.is_editing(gi) {
+                        let len = st.dev_len as i16;
+                        rows[i].cursor = if st.dev_tap != NO_TAP || len as usize == ID_MAX {
+                            len - 1
+                        } else {
+                            len
+                        };
+                    }
                 }
                 _ => {}
             }
