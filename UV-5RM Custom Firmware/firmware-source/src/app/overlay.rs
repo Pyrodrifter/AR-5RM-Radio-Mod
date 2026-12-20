@@ -354,6 +354,10 @@ fn leave_app(app: &mut App, syst: &mut SYST) {
     if app.is_transmitting() {
         app.set_ptt(syst, false);
     }
+    // An app that returns Exit gets no Leave event, so SPECTRUM and BAND SWEEP
+    // left their fixed AGC gain in place on the main screen until a restart,
+    // where strong signals 12.5 kHz away came through (GitHub #14).
+    app.radio_mut().set_agc_fix(syst, None);
     app.sync_watching_to_master(syst);
     app.reset_key_idle();
 }
@@ -463,9 +467,7 @@ pub(crate) fn draw(lcd: &mut St7735<'_>, app: &mut App, syst: &mut SYST) {
         unsafe { core::ptr::read(core::ptr::addr_of!(NEEDS_FULL_CLEAR)) };
     if needs_clear {
         unsafe { NEEDS_FULL_CLEAR = false };
-        Rectangle::new(Point::zero(), Size::new(WIDTH as u32, HEIGHT as u32))
-            .into_styled(PrimitiveStyle::with_fill(Rgb565::BLACK))
-            .draw(lcd)
+        lcd.fill_solid(&Rectangle::new(Point::zero(), Size::new(WIDTH as u32, HEIGHT as u32)), Rgb565::BLACK)
             .ok();
     }
 
@@ -496,12 +498,10 @@ extern "C" fn api_fill_rect(x: i16, y: i16, w: u16, h: u16, rgb565: u16) {
     }
     let lcd = unsafe { &mut *lcd_ptr };
     let color = Rgb565::from(RawU16::new(rgb565));
-    Rectangle::new(
+    lcd.fill_solid(&Rectangle::new(
         Point::new(x as i32, y as i32),
         Size::new(w as u32, h as u32),
-    )
-    .into_styled(PrimitiveStyle::with_fill(color))
-    .draw(lcd)
+    ), color)
     .ok();
 }
 

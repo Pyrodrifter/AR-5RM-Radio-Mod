@@ -2437,6 +2437,34 @@ fn test_text() {
     check(chip().regs[0x58] == 0 && !sim().transmitting, "with the modem off");
     app(&API, AppEvent::Leave);
     check(chip().regs[0x58] == 0, "a second clean-up is harmless");
+
+    println!("TEXT: device ID");
+    nor_clear();
+    nor()[0x1F_4000..0x1F_4006].copy_from_slice(b"I\x04KYLE");
+    text_reopen();
+    type_text(app, b"HI");
+    press(app, 12);
+    let p = plain_of(&chip().aired[0]);
+    check(&p[4..12] == b"HI -KYLE" && p[12] == 0, "a message goes out with a space, a dash and the device ID after it");
+    check(textapp::debug_msgs() == vec![(SENDING, "HI -KYLE".to_string())], "and is logged the way it was sent");
+    text_reopen();
+    for i in 0..45 {
+        tap(app, 2 + (i % 2), 1);
+    }
+    check(textapp::debug_comp().len() == 44, "typing stops 6 short of 50, leaving room for \" -KYLE\"");
+    check(textapp::debug_notice().contains("FULL"), "and says the message is full");
+    press(app, 12);
+    let c = chip();
+    let (a, b) = (plain_of(&c.aired[0]), plain_of(&c.aired[1]));
+    let mut sent = a[4..29].to_vec();
+    sent.extend_from_slice(&b[4..29]);
+    check(sent.ends_with(b" -KYLE") && sent.len() == 50, "a full message still ends with the whole ID");
+    nor()[0x1F_4000..0x1F_4002].copy_from_slice(b"I\x0B");
+    text_reopen();
+    type_text(app, b"HI");
+    press(app, 12);
+    let p = plain_of(&chip().aired[0]);
+    check(&p[4..6] == b"HI" && p[6] == 0, "an ID longer than 10 is ignored");
 }
 
 fn test_txlab() {

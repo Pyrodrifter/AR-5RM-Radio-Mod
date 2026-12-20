@@ -411,7 +411,7 @@ fn main() -> ! {
         backlight.on();
     }
 
-    app.start_rx(&mut cp.SYST);
+    app.sync_watching_to_master(&mut cp.SYST);
 
     let mut ui_state = ui::UiState::new();
 

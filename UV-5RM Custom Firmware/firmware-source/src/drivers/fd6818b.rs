@@ -28,7 +28,10 @@ const STATE_RX_ON: u16 = 0xBFF1; // 1 0 1111 1 11111 0001
 const STATE_TX_ON: u16 = 0xC1FE; // 1 1 0000 0 11111 1110
 
 const BANDWIDTH_WIDE: u16 = 0x3028;
-const BANDWIDTH_NARROW: u16 = 0x4048;
+/// Narrow (12.5 kHz): RF filter step 2 in bits 14:12. It was 4, wider than
+/// wide's 3, and a strong signal 12.5 kHz away came through (GitHub #14).
+/// Step 2 is the RF filter UV-5RM-Kestrel uses for its narrowest mode.
+const BANDWIDTH_NARROW: u16 = 0x2048;
 /// The BK4829's stock AM preset: RF filter 3.5 kHz (3.0 kHz on weak
 /// signals), +6 dB after the demodulator. The FM wide filter (7 kHz) let in
 /// noise around AM's 3 kHz audio. From UV-5RM-Kestrel (GitHub #15).
@@ -1075,14 +1078,11 @@ impl<'a> Fd6818<'a> {
         };
         self.write_reg(syst, REG_IF_SEL, if_sel);
 
+        // AFC off in every mode. On FM it pulled the receiver onto a strong
+        // carrier 12.5 kHz away, which then came through loud and clear even
+        // in narrow (GitHub #14).
         let afc_disable = self.read_reg(syst, REG_AFC_DISABLE);
-        let afc_disable =
-            if !matches!(modulation, Modulation::Fm | Modulation::Cwf) {
-                afc_disable | AFC_DISABLE_BIT
-            } else {
-                afc_disable & !AFC_DISABLE_BIT
-            };
-        self.write_reg(syst, REG_AFC_DISABLE, afc_disable);
+        self.write_reg(syst, REG_AFC_DISABLE, afc_disable | AFC_DISABLE_BIT);
 
         let (agc5, agc6) = if modulation == Modulation::Am {
             (RXAGC_5_AM, RXAGC_6_AM)

@@ -8,7 +8,8 @@ Step-by-step commands for flashing the custom firmware yourself, one radio at a 
 
 ## What you need
 
-- Windows PC with Python and pyserial: `py -m pip install pyserial`
+- A Windows, Linux or macOS computer with Python and pyserial: `py -m pip install pyserial` on
+  Windows. On Linux and macOS, see [Linux and macOS](#linux-and-macos) below.
 - Baofeng programming cable, pushed **all the way** into the radio's jack
 - A charged battery. A radio that dies mid-flash is the easiest way to get into trouble.
 
@@ -30,6 +31,17 @@ py -m serial.tools.list_ports
 
 Or look in Device Manager under **Ports (COM & LPT)**. The commands below use `COM3`; change it
 if yours is different.
+
+### Linux and macOS
+
+The same commands work with three changes (tested on Ubuntu 24.04, and reported working on macOS):
+
+- Type `python3` instead of `py`. Install pyserial with `sudo apt install python3-serial` (Ubuntu,
+  Debian) or `python3 -m pip install pyserial`.
+- Use the cable's device instead of `COM3`: usually `/dev/ttyUSB0` on Linux or `/dev/cu.usbserial-…`
+  on macOS. `python3 -m serial.tools.list_ports` lists them. On Linux, "permission denied" means adding
+  yourself to the `dialout` group: `sudo usermod -aG dialout $USER`, then log out and back in.
+- Use `/` in paths instead of `\`: `python3 source-changes/flash_bf.py UV-5RM_Custom_Firmware.BF /dev/ttyUSB0 a36e06a8037e4920`.
 
 ## 1. Back up the radio
 
@@ -74,7 +86,7 @@ This is the step that writes. It takes under a minute. Don't touch the radio or 
 it finishes.
 
 ```
-py source-changes\flash_bf.py UV-5RM_Custom_Firmware.BF COM3 2cccf7254635161f
+py source-changes\flash_bf.py UV-5RM_Custom_Firmware.BF COM3 a36e06a8037e4920
 ```
 
 The last argument is the start of the file's SHA-256. The tool refuses to send a file that

@@ -10,6 +10,36 @@ internet or extra hardware.
 > there's no way back to stock, and CHIRP stops working with the radio. A bad flash could brick
 > it. This has only been run on two radios, so use it at your own risk.
 
+**Last updated: December 20, 2026.** See [What's new](#whats-new) for the changes.
+
+## What's new
+
+**December 20, 2026**
+
+- **TEXT Device ID:** set a name under `SETTINGS` → `SYSTEM` → `DEVICE ID`, and every message you send
+  ends with it, like `ON MY WAY -KYLE`. See [Device ID](#device-id).
+- **TEXT no longer transmits when you open it.** The app loader left two bytes of TEXT's memory
+  uncleared, so it could reopen thinking a message was still waiting to be sent.
+- **No more hearing the channel next door:** a strong signal 12.5 kHz away no longer comes through
+  ([#14](https://github.com/jakegarrett13-afk/UV-5RM-Radio-Mod/issues/14)). Automatic frequency control
+  was pulling the receiver onto it, so it's now off. Narrow mode also uses a tighter filter.
+- **Louder, cleaner AM airband** ([#15](https://github.com/jakegarrett13-afk/UV-5RM-Radio-Mod/issues/15)):
+  AM now uses the chip's own AM demodulator at the normal volume, and strong AM signals no longer distort.
+- **No drilling sound in an earpiece**
+  ([#5](https://github.com/jakegarrett13-afk/UV-5RM-Radio-Mod/issues/5)) while receiving.
+- **The radio receives as soon as it's switched on.** Before, it heard nothing until you changed channel.
+- **`KEYS` shows `NONE` once** instead of twice
+  ([#7](https://github.com/jakegarrett13-afk/UV-5RM-Radio-Mod/issues/7)).
+- **Leaving `SPECTRUM` or `BAND SWEEP` resets the receiver's gain.** Pressing Exit used to leave it
+  fixed until a restart.
+- **New installs start with `TXINH` off and `FLOCK` on `UNLOCK`.** A radio that's already flashed keeps
+  its own settings.
+- **About 1.3 KB of firmware space freed**, for future changes.
+- **Docs:** Linux and macOS steps, the channel CSV format, and the radios people have reported working.
+
+**Updating a radio that already has this firmware:** do steps 2 to 4 of [Install](#install). Step 4 only
+rewrites the apps that changed (`SETTINGS` and `TEXT`), and your channels and settings stay.
+
 ## What it adds
 
 | Feature | What it does |
@@ -37,15 +67,51 @@ This firmware only fits one hardware version. Radios that look identical can hav
 | Screen says | What to do |
 |---|---|
 | `5RHNRFB-YP07` | This is the right hardware, so carry on |
-| Anything else, such as `...NRF` or `...BK` | **Don't flash it.** It may boot but not transmit or receive |
+| `5RHBK` with `VER V0.14` | One user reports it works ([#13](https://github.com/jakegarrett13-afk/UV-5RM-Radio-Mod/issues/13)): it receives and transmits, but output power wasn't checked. Not tested here, so flash at your own risk |
+| Anything else, such as `...NRF` or another `...BK` | **Don't flash it.** It may boot but not transmit or receive |
+
+### Radios reported working
+
+These come from people using the firmware. Always check the ID screen above first, since radios
+sold under the same name can have different hardware inside.
+
+| Radio | ID screen | Reported by | Notes |
+|---|---|---|---|
+| UV-5RM | `5RHNRFB-YP07` | Tested here on two radios; also [#14](https://github.com/jakegarrett13-afk/UV-5RM-Radio-Mod/issues/14), [#15](https://github.com/jakegarrett13-afk/UV-5RM-Radio-Mod/issues/15) | The radio this firmware is built for |
+| UV-5RH | `5RHNRFB-YP07`, stock `V0.13` | [#5](https://github.com/jakegarrett13-afk/UV-5RM-Radio-Mod/issues/5) | Receive, broadcast FM and the apps tested |
+| UV-5RH and UV-5RM Plus | Not given | [#15](https://github.com/jakegarrett13-afk/UV-5RM-Radio-Mod/issues/15) | Running it and receiving AM. Check the ID screen before flashing |
+| UV-5RM | `5RHBK`, `VER V0.14` | [#13](https://github.com/jakegarrett13-afk/UV-5RM-Radio-Mod/issues/13) | Receives and transmits; output power not checked |
 
 ## What you need
 
-- A Windows PC. The tools are Python, so other systems may work, but they're untested.
+- A Windows, Linux or macOS computer.
 - [Python](https://www.python.org/downloads/), plus the serial library: `py -m pip install pyserial`
 - A Baofeng programming cable. The commands below assume `COM3`, so change it to match your port.
 
 Run these from the `UV-5RM Custom Firmware` folder.
+
+### Linux and macOS
+
+Every command works the same, with three changes. Linux was tested on Ubuntu 24.04
+([#10](https://github.com/jakegarrett13-afk/UV-5RM-Radio-Mod/issues/10)), and macOS was reported
+working there too.
+
+- **Python:** type `python3` instead of `py`. Install the serial library with
+  `sudo apt install python3-serial` on Ubuntu or Debian, or `python3 -m pip install pyserial` elsewhere.
+- **Port:** use the cable's device instead of `COM3`: usually `/dev/ttyUSB0` on Linux, or
+  `/dev/cu.usbserial-…` on macOS. `python3 -m serial.tools.list_ports` lists them. On Linux, if you get
+  "permission denied", add yourself to the `dialout` group (`sudo usermod -aG dialout $USER`), then log
+  out and back in.
+- **Paths:** use `/` instead of `\`, for example `source-changes/flash_bf.py`.
+
+For example, step 3 on Linux is:
+
+```
+python3 source-changes/flash_bf.py UV-5RM_Custom_Firmware.BF /dev/ttyUSB0 a36e06a8037e4920
+```
+
+`UV-5RM_Channels.html` needs Chrome or Edge on any system, since it reaches the cable through the
+browser.
 
 ## Install
 
@@ -69,7 +135,7 @@ py source-changes\bootloader_probe.py COM3
 the cable. The long number is a checksum, and the tool refuses a file that doesn't match it.
 
 ```
-py source-changes\flash_bf.py UV-5RM_Custom_Firmware.BF COM3 2cccf7254635161f
+py source-changes\flash_bf.py UV-5RM_Custom_Firmware.BF COM3 a36e06a8037e4920
 ```
 
 **4. Install the logo and apps.** Wait for the radio to restart to its main screen. This reads
@@ -126,6 +192,42 @@ radio** shows the ones on your radio, and **Write to radio** saves your changes 
 is up to 50 characters, and letters become capitals. **Use built-in messages** puts back the ones the
 radio came with. Writing them doesn't touch your channels.
 
+### Channel list (.csv) format
+
+**Save to file** writes a `.csv` that **Open a file** reads back. It uses CHIRP's column layout, so you
+can also start from a CHIRP export or write one in a spreadsheet. One row per channel, with a header row
+first. These columns must be there, even if empty:
+
+| Column | What goes in it |
+|---|---|
+| `Location` | Channel number, 1 to 1000. Each number once. This sets where it goes on the radio, not the row order |
+| `Name` | Up to 12 plain characters |
+| `Frequency` | Receive frequency in MHz, such as `462.562500` |
+| `Duplex` | Empty for simplex, `+` or `-` for a repeater, or `off` for receive only |
+| `Offset` | Repeater offset in MHz, such as `0.600000`. Only used with `+` or `-` |
+| `Tone` | Empty for none, `Tone` (transmit tone only), `TSQL` (same tone both ways), `DTCS`, or `Cross` |
+| `rToneFreq`, `cToneFreq` | Tones in Hz, such as `100.0`: `rToneFreq` for `Tone`, `cToneFreq` for `TSQL` |
+| `DtcsCode`, `RxDtcsCode`, `DtcsPolarity` | DCS codes, such as `023`, and polarity such as `NN` (transmit then receive) |
+| `Mode` | `FM` for wide, `NFM` for narrow. Airband (108–136 MHz) is always AM |
+| `Skip` | Empty to include the channel in scans, `S` to skip it |
+| `Power` | Transmit power in watts, such as `5.0W`. Over 6 W is high, over 2 W is mid, otherwise low |
+| `Comment` | Anything; it isn't sent to the radio |
+
+`CrossMode` (such as `Tone->DTCS`) is read when `Tone` is `Cross`. Other CHIRP columns are kept but ignored.
+
+**Bands** come from two extra columns that CHIRP doesn't have:
+
+| Column | What goes in it |
+|---|---|
+| `Bands` | The bands this channel is in, separated by `\|`, such as `GMRS\|Family` |
+| `BandList` | On the first channel row only: every band in menu order as `NAME=SHORT`, separated by `\|`, such as `GMRS=GMRS\|Family=FAM`. Optional; without it, bands appear in the order they're first used |
+
+A file without a `Bands` column, such as a plain CHIRP export, gets the Clark County bands **by
+channel number**, so your channels will land in bands that don't match them
+([#12](https://github.com/jakegarrett13-afk/UV-5RM-Radio-Mod/issues/12)). To keep your own groups, add a
+`Bands` column before opening the file, or set the bands on the page after loading and **Save to file**.
+The radio holds up to 16 bands.
+
 ## Settings
 
 `SETTINGS` splits the old `RADIO` menu in two, so it's clear what a change affects:
@@ -148,6 +250,7 @@ radio came with. Writing them doesn't touch your channels.
   scramble groups 1 to 8. This chip doesn't scramble what it transmits, so it gives you no privacy.
 - **CALL button:** set to `TEXT` under `KEYS` → `S1-SH`. If yours doesn't open `TEXT` after flashing,
   set it there.
+- **`DEVICE ID`:** the first item under `SYSTEM`. See [Device ID](#device-id).
 
 ## Using TEXT
 
@@ -188,6 +291,22 @@ anything. Messages still arrive and are still confirmed, and **CALL** still goes
 | `+` | The other radio confirmed it |
 | `!` | Never confirmed. It may still have arrived, since only the reply may have been lost |
 | `<` | Received |
+
+### Device ID
+
+Set a name under `SETTINGS` → `SYSTEM` → `DEVICE ID` and every message this radio sends ends with a
+space, a dash and the name, so the other radio sees who sent it: `ON MY WAY -KYLE`. That includes quick
+messages and pings.
+
+- **Setting it:** press **Menu**, then type with the number keys as in `TEXT`. A box shows the letter
+  you're on. **Exit** deletes a letter, and **Menu** saves. Saving it empty turns it off, which shows as
+  `OFF`. **Exit** with nothing typed leaves without changing it.
+- **Limits:** up to 10 capitals, digits, spaces or `-`.
+- **Room:** messages are still 50 characters in all, so the typing box stops early enough to fit the ID.
+  With `KYLE` (6 characters with the space and dash) you can type 44. A long quick message is shortened
+  to fit.
+- **Where it's kept:** its own small record in the radio's app storage, not in the settings, so a
+  factory reset doesn't clear it. Clear it by saving it empty.
 
 **Limits:**
 - A radio only receives while `TEXT` is open.
