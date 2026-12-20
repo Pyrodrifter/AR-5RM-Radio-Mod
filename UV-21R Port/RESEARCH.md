@@ -1,8 +1,9 @@
 # Baofeng UV-21R (NRF) — hardware research and firmware port
 
-Written 2026-12-20. **Nothing in this folder has been run on a UV-21R.** No radio was read or
-written while this was prepared. The UV-21R must not be flashed until the checks at the end are
-done: there is no backup of its stock application firmware and none can be downloaded.
+Written 2026-12-20. **Update, same day:** the user flashed the UV-21R. Its stock application is
+gone; the KDH bootloader is untouched and always re-enters flash mode. The probe results in
+"Bring-up on hardware" below replace the guesses about the MCU, LCD, keys and NOR. The custom
+firmware now boots to an upright home screen, with the RF chip still not found.
 
 Legend: **CONFIRMED** = seen directly (photo, a byte-for-byte comparison, or a protocol reply).
 **LIKELY** = strong indirect evidence. **GUESS** = assumed from the AR-5RM and not checked.
@@ -183,24 +184,60 @@ their right-hand 32 columns are cut off and the bottom 32 rows are left unused. 
 portrait layout of its own, or an ABI field that tells it the screen size. The centre key and side
 key 3 are not wired.
 
-## Hardware checks still to do, before any flash
+## Bring-up on hardware (2026-12-20)
 
-1. **Identify the MCU** over the SWD pads (read-only `DBGMCU_IDCODE` and the flash-size register)
-   with a probe. This confirms AT32F421C8 and the 64 KB/16 KB assumption.
-2. **Back up the stock application** over SWD, if read protection allows. Without that backup,
-   flashing stays one-way.
-3. **Check the LCD wiring:** continuity from the top FFC to PB2/PB12/PB13/PB14/PB15 and PA4, the
-   panel's controller (the flex part number), and MADCTL orientation.
-4. **Check the keypad matrix** (PB3–6 × PB8–11), side key 2 (PA15), and **find the centre key and
-   side key 3**.
-5. **Check the other GPIOs:** PTT PA10, LEDs PA13/PA14 (shared with SWD), flashlight PF7, amp
-   enable PB7, power latch PF6, power key PB0, ADC PA0/PA1, and the RF bus PA2/PA3/PC13.
-6. **Check that the FD6818 answers with chip ID 0x4819**, and that the AR-5RM calibration layout
-   (0xF210 block, 448-byte wire image) means the same thing on this board.
-7. **Check that the KDH bootloader accepts KDHT/RBGI-scrambled packages**, preferably with a stock
-   UV-21R `.BF` if one turns up, before trusting `wrap_bf.py` for this model.
-8. **Check the NOR flash size** (JEDEC ID) against the AR-5RM map, which uses space up to 0x1F4000
-   for apps, the background and the TEXT log.
+The user chose to flash after the research, since the KDH bootloader cannot be overwritten by an
+application flash and always comes back. **Flash mode** is a dark screen with the torch on. Enter
+it with a **battery pull** (10 s), then hold both side keys while switching on. Turning the radio
+off and on without pulling the battery did not reach the bootloader once custom firmware was
+running.
 
-Until 1–3 are done, **do not flash `UV21R_NRF_UNTESTED.BF`**. It is kept outside the repo at
-`C:/t/UV21R_NRF_UNTESTED.BF`; SHA-256 `84790726a1cae3ca1748e85382fecab4333a563981c7b9ec5bee365efb077ce3` (any later build changes it).
+1. The first image (`UV21R_NRF_UNTESTED.BF`, AR-5RM pins) flashed fine but showed nothing:
+   PF7 is the backlight here, and the LCD's DC/CS are on other pins.
+2. Probes in `UV-21R Port/diag` (ARMv6-M, built separately, flashed with the normal `.BF` flow)
+   printed over the cable (USART1 PA9/PA10, 115200):
+
+| Item | Result | Status |
+|---|---|---|
+| Core | CPUID `410FC241`, Cortex-M4 | CONFIRMED |
+| MCU | DEBUG IDCODE `50020100` = AT32F421C8, flash-size register 64 KB | CONFIRMED |
+| Bootloader clock / UART | PLL 48 MHz (HICK/2 x12), USART1 PA9/PA10 AF1, BAUDR 417 | CONFIRMED |
+| Bootloader key inputs | pulled-up inputs: PA15, PB1, PB14, PC13, PC14, PF6 | CONFIRMED |
+| Side keys | top **PC14**, middle **PB14**, bottom **PF6**, active low | CONFIRMED (press counts) |
+| PTT | **PA10**, active low (as AR-5RM) | CONFIRMED |
+| Centre OK key | not a direct GPIO, so probably in the keypad matrix | LIKELY |
+| Backlight | **PF7** drives the LCD and keypad backlight | CONFIRMED (seen blinking) |
+| LCD | ST7735S, RDDID `7C89F0`. SCK **PB13**, MOSI **PB15** (SPI2 AF0), **DC PC15**, **CS PB12** | CONFIRMED (automatic search) |
+| LCD reset | **PB2** | LIKELY (panel stayed white while PB2 was low; boots fine with it) |
+| LCD orientation | MADCTL `0x00` gives an upright 128x160 picture | CONFIRMED (user) |
+| SPI NOR | JEDEC `C4 60 15` (16 Mbit, 2 MB) on PA5/PA6/PA7, CS **PA8** | CONFIRMED |
+| RF chip bus | no `0x4819` reply on PA2/PA3/PC13, nor on any 3-pin combination of 22 free pins | NOT FOUND |
+| FM chip | AR-5RM SCL pin PC15 is the LCD DC here, so its wiring differs | UNKNOWN |
+| Torch | not PF7. It is on in flash mode; under custom firmware it blinks, probably PA13 or PA14 (the AR-5RM LED pins) | GUESS |
+
+3. The second image (`UV21R_NRF_TEST2.BF`, SHA-256
+   `a6c2106f0bac1680a49f547b0727a2a74ffac4c91535cc0ccb512d9aee91ebaf`) uses those pins. It prints
+   `UV21 boot`, `UV21 no RFIC, continuing` and `UV21 main loop` on the cable, and shows the home screen
+   upright. The board changes are all behind `uv21r-nrf`, in `board/lcd.rs`, `power.rs`,
+   `flashlight.rs`, `fm.rs`, `rf.rs` and `main.rs`:
+   - The LCD uses the pins above.
+   - PF6 is no longer a power latch. PB0 is held high, as the bootloader leaves it, which is a guess.
+   - There is no power-key polling.
+   - The flashlight, the FM chip and the RF pin setup are no-ops.
+
+   The AR-5RM and UV-5RM images are still byte-identical.
+
+**The radio cannot receive or transmit on this image.** Do not press PTT: the RF chip is not on the
+pins the firmware drives, and the TX path has not been checked on this board.
+
+## Hardware checks still to do
+
+1. **Find the FD6818 bus.** Candidates left: pins the search skipped (PB0, PB1, PA15, PC13 as SDIO,
+   PA0/PA1, PA13/PA14), a chip that needs an enable pin first (PB0 is high in the bootloader), or a
+   different read sequence. Tracing the FD6818's SCK/SDIO/SEN pins to the MCU on the board photos,
+   or with a meter, would settle it.
+2. **Find the keypad matrix** (the centre OK key and MENU did not show up as direct inputs), the
+   torch pin, the power switch/latch, the speaker amp enable and the FM chip.
+3. **Calibration:** check that the AR-5RM calibration layout (0xF210 block, 448-byte wire image)
+   means the same thing on this board, once the RF chip answers.
+4. **Overlay apps** still draw for 160x128.

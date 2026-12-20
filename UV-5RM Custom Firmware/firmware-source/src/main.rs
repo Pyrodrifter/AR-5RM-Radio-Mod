@@ -250,6 +250,8 @@ fn main() -> ! {
         "sclk={SCLK_HZ}Hz baud={BAUD} div={div}"
     );
 
+    #[cfg(feature = "uv21r-nrf")]
+    hal::uart::write_bytes(b"UV21 boot\r\n");
     let mut display = device::display::Display::new(&dp.gpiob, &dp.spi2);
     display.init(&mut cp.SYST);
     ui::boot::clear(display.as_draw_target());
@@ -258,7 +260,11 @@ fn main() -> ! {
 
     let mut rfic = Fd6818::new(&dp.gpioa, &dp.gpioc);
     let chip_id = rfic.chip_id(&mut cp.SYST);
-    #[cfg(feature = "ar5rm-nrf")]
+    #[cfg(feature = "uv21r-nrf")]
+    if chip_id != 0x4819 {
+        hal::uart::write_bytes(b"UV21 no RFIC, continuing\r\n");
+    }
+    #[cfg(all(feature = "ar5rm-nrf", not(feature = "uv21r-nrf")))]
     if chip_id != 0x4819 {
         hal::uart::write_bytes(b"RFIC ID\r\n");
         loop {
@@ -388,6 +394,8 @@ fn main() -> ! {
     let mut ui_state = ui::UiState::new();
 
     let mut cps_handshake = cps::HandshakeDetector::new();
+    #[cfg(feature = "uv21r-nrf")]
+    hal::uart::write_bytes(b"UV21 main loop\r\n");
 
     let mut fast_tick: u32 = 0;
     let mut real_tick10_last = hal::uptime::now();

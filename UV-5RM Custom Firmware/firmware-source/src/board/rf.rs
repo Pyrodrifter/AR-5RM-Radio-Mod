@@ -6,6 +6,10 @@ const SDA_BIT: u32 = 1 << 3; // PA3
 
 /// PA2/PA3 push-pull output, PC13 push-pull output (LE idle high = no
 /// transaction in progress).
+#[cfg(feature = "uv21r-nrf")]
+pub fn init_fd6818_pins(_gpioa: &pac::Gpioa, _gpioc: &pac::Gpioc) {}
+
+#[cfg(not(feature = "uv21r-nrf"))]
 pub fn init_fd6818_pins(gpioa: &pac::Gpioa, gpioc: &pac::Gpioc) {
     gpioa
         .cfgr()
