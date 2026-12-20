@@ -81,9 +81,14 @@ where
     draw_header(lcd, app);
     draw_big_freq(lcd, app.watching_freq_hz(), FREQ_Y);
 
+    // 23 characters are wider than the UV-21R's 128-pixel portrait screen.
+    #[cfg(not(feature = "uv21r-nrf"))]
+    const FOOTER: &str = "UP/DN STEP  #/EXIT STOP";
+    #[cfg(feature = "uv21r-nrf")]
+    const FOOTER: &str = "UP/DN STEP #/EXIT";
     Text::new(
-        "UP/DN STEP  #/EXIT STOP",
-        Point::new(4, 120),
+        FOOTER,
+        Point::new(4, SCREEN_H - 8),
         MonoTextStyle::new(&FONT_6X10, theme::t().text),
     )
     .draw(lcd)

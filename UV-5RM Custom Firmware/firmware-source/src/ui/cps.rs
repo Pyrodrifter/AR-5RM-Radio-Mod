@@ -9,7 +9,7 @@ pub fn draw_programming<D>(target: &mut D)
 where
     D: DrawTarget<Color = Rgb565>,
 {
-    target.fill_solid(&Rectangle::new(Point::new(0, 0), Size::new(160, 128)), Rgb565::BLACK)
+    target.fill_solid(&Rectangle::new(Point::new(0, 0), Size::new(super::SCREEN_W as u32, super::SCREEN_H as u32)), Rgb565::BLACK)
         .ok();
 
     let style = MonoTextStyle::new(&FONT_9X18, Rgb565::WHITE);

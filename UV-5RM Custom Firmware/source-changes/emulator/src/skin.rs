@@ -130,8 +130,8 @@ impl Skin {
         let s = scale as i32;
         let side = 52; // room on the left for the side keys
         let pad = 34;
-        let screen_w = 160 * s;
-        let screen_h = 128 * s;
+        let screen_w = crate::W as i32 * s;
+        let screen_h = crate::H as i32 * s;
         let body_x = side;
         let body_y = 14;
         let top = 62; // speaker grille, name, lights
@@ -153,9 +153,20 @@ impl Skin {
         };
 
         use Action::Key as K;
+        #[cfg(not(feature = "uv21r-nrf"))]
         row(&mut buttons, y, &[
             (K(K_MENU), "MENU", "", Look::Accent),
             (K(K_UP), "^", "", Look::Key),
+            (K(K_DOWN), "v", "", Look::Key),
+            (K(K_EXIT), "EXIT", "", Look::Accent),
+        ]);
+        // The UV-21R has a centre key in its arrows; shown as MENU (OK) until
+        // its GPIO is known.
+        #[cfg(feature = "uv21r-nrf")]
+        row(&mut buttons, y, &[
+            (K(K_MENU), "MENU", "", Look::Accent),
+            (K(K_UP), "^", "", Look::Key),
+            (K(K_MENU), "OK", "", Look::Key),
             (K(K_DOWN), "v", "", Look::Key),
             (K(K_EXIT), "EXIT", "", Look::Accent),
         ]);
@@ -233,7 +244,7 @@ impl Skin {
         for i in 0..4 {
             rounded(rect(gx, gy + i * 8, 120, 4), 2).into_styled(fill(GRILLE)).draw(&mut c).ok();
         }
-        text_at(&mut c, "UV-5RM", Point::new(gx + 136, gy + 9), &FONT_9X15_BOLD, TEXT, Alignment::Left);
+        text_at(&mut c, if cfg!(feature = "uv21r-nrf") { "UV-21R" } else { "UV-5RM" }, Point::new(gx + 136, gy + 9), &FONT_9X15_BOLD, TEXT, Alignment::Left);
         text_at(&mut c, "SCREEN EMULATOR", Point::new(gx + 136, gy + 25), &FONT_6X10, DIM, Alignment::Left);
 
         // LCD bezel.
@@ -253,9 +264,9 @@ impl Skin {
         // LCD, scaled up with square pixels.
         let s = self.scale;
         let (ox, oy) = (self.screen.top_left.x as usize, self.screen.top_left.y as usize);
-        for y in 0..128 {
-            for x in 0..160 {
-                let p = lcd[y * 160 + x];
+        for y in 0..crate::H {
+            for x in 0..crate::W {
+                let p = lcd[y * crate::W + x];
                 let c: Rgb888 = Rgb565::from(embedded_graphics::pixelcolor::raw::RawU16::new(p)).into();
                 let v = (c.r() as u32) << 16 | (c.g() as u32) << 8 | c.b() as u32;
                 for dy in 0..s {

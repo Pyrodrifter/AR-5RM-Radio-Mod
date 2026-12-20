@@ -24,21 +24,68 @@ const INNER_W: i32 = PANEL_W - 2;
 const LEFT: i32 = 6;
 const RIGHT: i32 = SCREEN_W - 4;
 const STATUS_H: i32 = 14;
-const BATTERY_DIVIDER: i32 = 105;
 const HEADER_TEXT_END: i32 = RIGHT - 22;
-const READ_H: i32 = 30;
 const SMALL_W: i32 = 6;
 
-// Single layout.
-const HEAD_Y: i32 = 20;
-const READ_Y: i32 = 38;
-const DETAIL_Y: i32 = 76;
-const METER_Y: i32 = 92;
-const STBY_Y: i32 = 113;
+// Screen geometry. Landscape 160x128 (UV-5RM, AR-5RM) or the UV-21R's
+// portrait 128x160; the drawing code is the same for both.
+#[cfg(not(feature = "uv21r-nrf"))]
+mod geom {
+    pub const BATTERY_DIVIDER: i32 = 105;
+    pub const READ_H: i32 = 30;
+    // Single layout.
+    pub const HEAD_Y: i32 = 20;
+    pub const READ_Y: i32 = 38;
+    pub const DETAIL_Y: i32 = 76;
+    /// Lines the mode/power/tone details may wrap onto.
+    pub const DETAIL_LINES: i32 = 1;
+    pub const METER_Y: i32 = 92;
+    /// The S-meter text sits this far below `METER_Y`, right of the bar or under it.
+    pub const METER_TEXT_DY: i32 = 0;
+    pub const MAIN_PANEL_H: i32 = 90;
+    pub const STBY_Y: i32 = 113;
+    /// Whether the standby panel puts the frequency on a line of its own.
+    pub const STBY_TWO_LINES: bool = false;
+    // Dual layout: two blocks of this height, each a header line, the
+    // readout and a thin bar.
+    pub const BLOCK_H: i32 = 56;
+    pub const DUAL_BAR_PITCH: i32 = 11;
+    // Large digits: block size, digit pitch, the point's width, and the
+    // whole `MMM.kkk` plus small tail.
+    pub const DOT: i32 = 4;
+    pub const DIGIT_PITCH: i32 = 22;
+    pub const POINT_W: i32 = 8;
+    pub const FREQ_W: i32 = 151;
+    /// Channel names in the readout are this many times taller.
+    pub const NAME_SCALE_Y: i32 = 3;
+    /// Decimals of the header frequency with dual watch's extra A/B label.
+    pub const DUAL_HEADER_DECIMALS: usize = 5;
+}
 
-// Dual layout: two blocks of this height, each a header line, the readout
-// and a thin bar.
-const BLOCK_H: i32 = 56;
+#[cfg(feature = "uv21r-nrf")]
+mod geom {
+    pub const BATTERY_DIVIDER: i32 = 79;
+    pub const READ_H: i32 = 24;
+    pub const HEAD_Y: i32 = 20;
+    pub const READ_Y: i32 = 35;
+    pub const DETAIL_Y: i32 = 64;
+    pub const DETAIL_LINES: i32 = 2;
+    pub const METER_Y: i32 = 94;
+    pub const METER_TEXT_DY: i32 = 13;
+    pub const MAIN_PANEL_H: i32 = 108;
+    pub const STBY_Y: i32 = 131;
+    pub const STBY_TWO_LINES: bool = true;
+    pub const BLOCK_H: i32 = 70;
+    pub const DUAL_BAR_PITCH: i32 = 8;
+    pub const DOT: i32 = 3;
+    pub const DIGIT_PITCH: i32 = 17;
+    pub const POINT_W: i32 = 6;
+    pub const FREQ_W: i32 = 120;
+    pub const NAME_SCALE_Y: i32 = 2;
+    pub const DUAL_HEADER_DECIMALS: usize = 3;
+}
+
+use geom::*;
 
 static mut BG_PRESENT: bool = false;
 
@@ -248,7 +295,7 @@ where
         I: IntoIterator<Item = Pixel<Rgb565>>,
     {
         for Pixel(p, c) in pixels {
-            fill(self.lcd, self.x + p.x * self.scale_x, self.y + p.y * 3, self.scale_x, 3, c);
+            fill(self.lcd, self.x + p.x * self.scale_x, self.y + p.y * NAME_SCALE_Y, self.scale_x, NAME_SCALE_Y, c);
         }
         Ok(())
     }
@@ -269,7 +316,6 @@ const DIGITS: [[u8; 7]; 11] = [
     [14, 17, 17, 15, 1, 1, 14],
     [0, 0, 0, 31, 0, 0, 0],
 ];
-const DIGIT_PITCH: i32 = 22;
 
 /// `MMM.kkk` in the large digits with `kk` small after it, right-aligned to
 /// `right`. With `typed`, shows the frequency being keyed in (dashes after).
@@ -281,8 +327,8 @@ where
     let khz = hz / 1000 % 1000;
     let digits = [mhz / 100, mhz / 10 % 10, mhz % 10, khz / 100, khz / 10 % 10, khz % 10];
     let color = if typed.is_some() { t.warn } else { color };
-    // Six digits, the point and the small tail fill 151 pixels.
-    let mut x = right - 151;
+    // Six digits, the point and the small tail fill FREQ_W pixels.
+    let mut x = right - FREQ_W;
     for (pos, &d) in digits.iter().enumerate() {
         let glyph = match typed {
             Some(app) if pos < app.freq_input_len() => app.freq_input_digit(pos) as usize,
@@ -294,21 +340,21 @@ where
             for (r, &bits) in rows.iter().enumerate() {
                 for col in 0..5 {
                     if bits & (16 >> col) != 0 {
-                        fill(lcd, x + col * 4, y + 1 + r as i32 * 4, 4, 4, color);
+                        fill(lcd, x + col * DOT, y + 1 + r as i32 * DOT, DOT, DOT, color);
                     }
                 }
             }
         }
         x += DIGIT_PITCH;
         if pos == 2 {
-            fill(lcd, x + 1, y + 25, 4, 4, color);
-            x += 8;
+            fill(lcd, x + 1, y + 1 + 6 * DOT, DOT, DOT, color);
+            x += POINT_W;
         }
     }
     if typed.is_none() {
         let mut tail: TextBuf<4> = TextBuf::new();
         num(&mut tail, hz / 10 % 100, 2);
-        text(lcd, tail.as_str(), &FONT_6X10, x, y + 21, t.dim);
+        text(lcd, tail.as_str(), &FONT_6X10, x, y + 7 * DOT - 7, t.dim);
     }
 }
 
@@ -352,14 +398,14 @@ where
     for i in 0..2 {
         if has_box(snap, i) {
             let y = header_y(snap, i) - 3;
-            panel(lcd, y, if snap.dual_standby { BLOCK_H - 2 } else { 90 });
+            panel(lcd, y, if snap.dual_standby { BLOCK_H - 2 } else { MAIN_PANEL_H });
             if i == snap.master_index {
                 fill(lcd, PANEL_X, y + 1, 2, 13, t.accent);
             }
             draw_header(lcd, app, snap, i);
             draw_box(lcd, app, snap, i);
         } else {
-            panel(lcd, STBY_Y - 2, 15);
+            panel(lcd, STBY_Y - 2, if STBY_TWO_LINES { 26 } else { 15 });
             draw_standby_line(lcd, app, i);
         }
     }
@@ -581,7 +627,7 @@ where
     let named = app.side_is_channel_mode(i) && !name.is_empty();
     if name_big(app, i) {
         let mut freq: TextBuf<12> = TextBuf::new();
-        freq_text(&mut freq, shown_freq(app, i), 5);
+        freq_text(&mut freq, shown_freq(app, i), if dual { DUAL_HEADER_DECIMALS } else { 5 });
         text(lcd, freq.as_str(), &FONT_6X10, x, y, t.text);
     } else if named {
         let room = ((HEADER_TEXT_END - x) / SMALL_W).max(0) as usize;
@@ -626,7 +672,7 @@ where
     D: DrawTarget<Color = Rgb565>,
 {
     let t = theme::t();
-    fill(lcd, INNER_X, DETAIL_Y, INNER_W, 10, t.card);
+    fill(lcd, INNER_X, DETAIL_Y, INNER_W, 11 * DETAIL_LINES - 1, t.card);
     let modulation = match app.side_modulation(i) {
         Modulation::Fm => "FM",
         Modulation::Am => "AM",
@@ -662,9 +708,16 @@ where
         (if app.side_reversed(i) { "REV" } else { "" }, t.alert),
     ];
     let mut x = LEFT;
+    let mut y = DETAIL_Y;
     for (label, color) in fields {
-        if !label.is_empty() && x + label.len() as i32 * SMALL_W <= RIGHT {
-            x = text(lcd, label, &FONT_6X10, x, DETAIL_Y, color) + 9;
+        let w = label.len() as i32 * SMALL_W;
+        // Constant-false on the one-line landscape layout.
+        if DETAIL_LINES > 1 && x + w > RIGHT && y == DETAIL_Y {
+            x = LEFT;
+            y += 11;
+        }
+        if !label.is_empty() && x + w <= RIGHT {
+            x = text(lcd, label, &FONT_6X10, x, y, color) + 9;
         }
     }
 }
@@ -675,7 +728,7 @@ where
     D: DrawTarget<Color = Rgb565>,
 {
     let t = theme::t();
-    fill(lcd, INNER_X, STBY_Y, INNER_W, 10, t.card);
+    fill(lcd, INNER_X, STBY_Y, INNER_W, if STBY_TWO_LINES { 21 } else { 10 }, t.card);
     let y = STBY_Y;
     let mut x = text(lcd, "STBY", &FONT_6X10, LEFT, y, t.accent) + 6;
     x = text(lcd, if i == 0 { "A" } else { "B" }, &FONT_6X10, x, y, t.accent) + 6;
@@ -686,9 +739,10 @@ where
     let hz = app.side_freq_hz(i);
     let mut f: TextBuf<12> = TextBuf::new();
     freq_text(&mut f, hz, 5);
-    text_right(lcd, f.as_str(), &FONT_6X10, RIGHT, y, t.text);
+    text_right(lcd, f.as_str(), &FONT_6X10, RIGHT, if STBY_TWO_LINES { y + 11 } else { y }, t.text);
     let name = app.side_name_str(i);
-    let room = ((RIGHT - 9 * SMALL_W - 6 - x) / SMALL_W).max(0) as usize;
+    let freq_room = if STBY_TWO_LINES { 0 } else { 9 * SMALL_W + 6 };
+    let room = ((RIGHT - freq_room - x) / SMALL_W).max(0) as usize;
     if app.side_is_channel_mode(i) && !name.is_empty() {
         text(lcd, &name[..name.len().min(room)], &FONT_6X10, x, y, t.dim);
     } else {
@@ -864,7 +918,7 @@ where
                 let active = side == state.side as usize;
                 if active || force || side_changed {
                     let level = if active { state.level } else { 0 };
-                    bar(lcd, box_top(snap, side) + READ_H + 6, 11, 4, level, colors);
+                    bar(lcd, box_top(snap, side) + READ_H + 6, DUAL_BAR_PITCH, 4, level, colors);
                 }
             }
         }
@@ -894,8 +948,8 @@ where
             line.write_str(if state.tx { "MIC" } else { "S--" }).ok();
         }
     }
-    fill(lcd, 111, METER_Y - 1, 46, 12, t.card_hi);
-    text_right(lcd, line.as_str(), &FONT_6X10, RIGHT - 2, METER_Y, if state.live { t.text } else { t.dim });
+    fill(lcd, RIGHT - 45, METER_Y + METER_TEXT_DY - 1, 46, 12, t.card_hi);
+    text_right(lcd, line.as_str(), &FONT_6X10, RIGHT - 2, METER_Y + METER_TEXT_DY, if state.live { t.text } else { t.dim });
 }
 
 /// Stepped segments with a wider gap at S9.

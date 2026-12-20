@@ -11,8 +11,24 @@ use embedded_graphics::{
     Pixel,
 };
 
+#[cfg(not(feature = "uv21r-nrf"))]
 pub const WIDTH: u16 = 160;
+#[cfg(not(feature = "uv21r-nrf"))]
 pub const HEIGHT: u16 = 128;
+/// MADCTL: MX|MV, the 128x160 panel turned to landscape.
+#[cfg(not(feature = "uv21r-nrf"))]
+const MADCTL: u8 = 0x60;
+
+// The UV-21R mounts the same 128x160 panel portrait (the user's observation:
+// same polariser direction, screen turned 90 degrees). The panel's native
+// scan is portrait, so no row/column exchange. UNVERIFIED: if the picture is
+// upside down use 0xC0 (MY|MX); if mirrored, 0x40 or 0x80.
+#[cfg(feature = "uv21r-nrf")]
+pub const WIDTH: u16 = 128;
+#[cfg(feature = "uv21r-nrf")]
+pub const HEIGHT: u16 = 160;
+#[cfg(feature = "uv21r-nrf")]
+const MADCTL: u8 = 0x00;
 
 pub struct St7735<'a> {
     gpiob: &'a pac::Gpiob,
@@ -111,7 +127,7 @@ impl<'a> St7735<'a> {
             ],
         ); // GMCTRN1
         self.command(0xFC, &[0x8C]); // vendor extension, purpose unknown
-        self.command(0x36, &[0x60]); // MADCTL
+        self.command(0x36, &[MADCTL]);
         self.command(0x3A, &[0x05]); // COLMOD = RGB565
         delay::ms(syst, 10);
         self.command(0x29, &[]); // DISPON

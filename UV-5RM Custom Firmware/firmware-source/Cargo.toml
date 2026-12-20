@@ -15,6 +15,9 @@ bench = false
 default = []
 ar5rm-nrf = []
 ar5rm-nrf-bench-full-power = ["ar5rm-nrf"]
+# UV-21R (NRF): the AR-5RM board with the same 128x160 panel mounted
+# portrait. See "UV-21R Port/RESEARCH.md"; untested on hardware.
+uv21r-nrf = ["ar5rm-nrf"]
 
 [dependencies]
 cortex-m = "0.7"

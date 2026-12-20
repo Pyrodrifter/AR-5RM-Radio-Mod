@@ -47,14 +47,14 @@ mod drivers {
         pub const CAL_BLOCK_ADDR: u32 = 0xF210;
     }
     pub mod st7735 {
-        pub const WIDTH: u16 = 160;
-        pub const HEIGHT: u16 = 128;
+        pub const WIDTH: u16 = crate::W as u16;
+        pub const HEIGHT: u16 = crate::H as u16;
     }
 }
 
 pub mod ui {
-    pub(crate) const SCREEN_W: i32 = 160;
-    pub(crate) const SCREEN_H: i32 = 128;
+    pub(crate) const SCREEN_W: i32 = crate::W as i32;
+    pub(crate) const SCREEN_H: i32 = crate::H as i32;
 
     #[derive(Clone, Copy, PartialEq)]
     pub struct TextBuf<const N: usize> {
@@ -164,8 +164,16 @@ pub mod ui {
 use flash_map::addr;
 use ui::list::{draw_list, Cache, ListSource};
 
+// The radio's screen: landscape 160x128, or the UV-21R's portrait 128x160
+// (`--features uv21r-nrf`).
+#[cfg(not(feature = "uv21r-nrf"))]
 const W: usize = 160;
+#[cfg(not(feature = "uv21r-nrf"))]
 const H: usize = 128;
+#[cfg(feature = "uv21r-nrf")]
+const W: usize = 128;
+#[cfg(feature = "uv21r-nrf")]
+const H: usize = 160;
 const NOR_SIZE: usize = 0x20_0000;
 const SETTINGS_BYTES: usize = flash_map::SETTINGS_BYTES;
 const SIDE_CFG_BYTES: usize = 14;
@@ -1599,7 +1607,7 @@ fn main() {
             master_wide: true,
             rx_hz: 146_520_000,
             tx_hz: 146_520_000,
-            chip_id: if flag("--ar5rm") { 0x4819 } else { 0x4829 },
+            chip_id: if flag("--ar5rm") || cfg!(feature = "uv21r-nrf") { 0x4819 } else { 0x4829 },
             handoff: Vec::new(),
             list_cache: None,
             utc_base: None,

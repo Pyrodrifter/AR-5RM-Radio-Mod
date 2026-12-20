@@ -81,8 +81,15 @@ pub mod addr {
 
 pub const FIRST_BOOT_MAGIC: [u8; 4] = *b"AURA";
 
+// The UV-21R's portrait 128x160 logo uses the same number of bytes.
+#[cfg(not(feature = "uv21r-nrf"))]
 pub const BOOT_LOGO_WIDTH: u16 = 160;
+#[cfg(not(feature = "uv21r-nrf"))]
 pub const BOOT_LOGO_HEIGHT: u16 = 128;
+#[cfg(feature = "uv21r-nrf")]
+pub const BOOT_LOGO_WIDTH: u16 = 128;
+#[cfg(feature = "uv21r-nrf")]
+pub const BOOT_LOGO_HEIGHT: u16 = 160;
 pub const BOOT_LOGO_SIZE: usize =
     BOOT_LOGO_WIDTH as usize * BOOT_LOGO_HEIGHT as usize * 2;
 
