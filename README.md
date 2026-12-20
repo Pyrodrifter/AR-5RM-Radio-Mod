@@ -69,7 +69,7 @@ py source-changes\bootloader_probe.py COM3
 the cable. The long number is a checksum, and the tool refuses a file that doesn't match it.
 
 ```
-py source-changes\flash_bf.py UV-5RM_Custom_Firmware.BF COM3 e76b5a605732f523
+py source-changes\flash_bf.py UV-5RM_Custom_Firmware.BF COM3 2cccf7254635161f
 ```
 
 **4. Install the logo and apps.** Wait for the radio to restart to its main screen. This reads
@@ -79,7 +79,10 @@ everything back to confirm it.
 py source-changes\setup_radio.py COM3 skull_logo.rgb565 64 apps
 ```
 
-**5. Turn on transmit.** It starts off as a safety step. Go to `SETTINGS` and set `TXINH` to off.
+**5. Check transmit.** A freshly flashed radio starts with `TXINH` off and `FLOCK` set to `UNLOCK`,
+so it can transmit on any frequency it tunes. Transmit only where you're licensed or allowed to. To
+limit it, go to `SETTINGS` → `SYSTEM` → `FLOCK` and pick a band plan, such as `FCC HAM`. A radio that
+already had this firmware keeps its own settings.
 
 **6. Set up bands.** Your radio keeps the channels it already had, but it has no bands until you
 write them from the PC. Until then, `Band` only offers `ALL` and `CUSTOM RANGE`. See
@@ -247,6 +250,10 @@ behaves on the air.
 - Firmware base: [bf-5rh-firmware-open](https://github.com/sophiel-meow/bf-5rh-firmware-open)
 - Modem settings researched from the UV-K5 community's
   [messenger firmware](https://github.com/kamilsss655/uv-k5-firmware-custom)
+- Earpiece drilling fix ([#6](https://github.com/jakegarrett13-afk/UV-5RM-Radio-Mod/pull/6)) and KEYS
+  menu fix ([#8](https://github.com/jakegarrett13-afk/UV-5RM-Radio-Mod/pull/8)) by edward-b-1
+- AM receive (the chip's own AM demodulator, filter and AGC) ported from
+  [UV-5RM-Kestrel](https://github.com/polystirenman/UV-5RM-Kestrel) by polystirenman
 - Licensed under GPL-3.0, the same as the firmware it's built on. See `LICENSE`.
 
 Provided as is, with no warranty.

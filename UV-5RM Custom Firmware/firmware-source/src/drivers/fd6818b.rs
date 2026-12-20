@@ -29,6 +29,10 @@ const STATE_TX_ON: u16 = 0xC1FE; // 1 1 0000 0 11111 1110
 
 const BANDWIDTH_WIDE: u16 = 0x3028;
 const BANDWIDTH_NARROW: u16 = 0x4048;
+/// The BK4829's stock AM preset: RF filter 3.5 kHz (3.0 kHz on weak
+/// signals), +6 dB after the demodulator. The FM wide filter (7 kHz) let in
+/// noise around AM's 3 kHz audio. From UV-5RM-Kestrel (GitHub #15).
+const BANDWIDTH_AM: u16 = 0x345C;
 
 const REG_SOFT_RESET: u8 = 0x00;
 const REG_POWER: u8 = 0x37;
@@ -43,8 +47,10 @@ const REG_AGC_MODE: u8 = 0x7E;
 const AGC_INDEX_BY_RANK: [u16; 8] = [3, 2, 1, 0, 7, 6, 5, 4];
 const RXAGC_5_FM: u16 = 0x0210;
 const RXAGC_6_FM: u16 = 0x2AB2;
-const RXAGC_5_AM: u16 = RXAGC_5_FM;
-const RXAGC_6_AM: u16 = RXAGC_6_FM;
+// AM: the AGC acts earlier and may take the gain one step lower, so strong
+// AM (airband) doesn't overload and distort. From UV-5RM-Kestrel.
+const RXAGC_5_AM: u16 = 0x0000;
+const RXAGC_6_AM: u16 = (50 << 7) | 32;
 const REG_RSSI_TABLE_LO: u8 = 0x7B;
 /// PA bias output voltage: [3:0] pabias_out, 0000=1.3V .. 1111=2.8V.
 const REG_PA_BIAS: u8 = 0x19;
@@ -63,6 +69,7 @@ const RSSI_SETTLE_US_WIDE: u32 = 3000;
 const RSSI_SETTLE_US_NARROW: u32 = 12000;
 
 const REG_2A: u8 = 0x2A;
+const REG_42: u8 = 0x42;
 const REG_SCRAMBLE: u8 = 0x31;
 const REG_CTCSS: u8 = 0x51;
 /// "CTCSS0" tone bank (the one actually transmitted/decoded); [13]=1
@@ -364,6 +371,8 @@ const REG_AF_FILTER: u8 = 0x2B;
 /// 0x0500 = disable Rx de-emphasis + Rx 300Hz HPF
 /// 0x0400 = disable Rx 300Hz HPF only
 const AF_FILTER_RX_VALUE: u16 = 0x0300;
+/// AM: the 300 Hz high-pass and de-emphasis off, the 3 kHz low-pass on.
+const AF_FILTER_AM_VALUE: u16 = 0x0500;
 
 /// REG 0x47: audio-out routing. Base value 0x6040 ORed with one of the
 /// state bitfields below -- confirmed against the *stock* K6/5RH firmware's
@@ -381,14 +390,10 @@ const AF_STATE_FSK_TEST: u16 = 0x0800;
 /// levels: fixed digital gain 10, analog gain 2.
 const AF_OUT_BEEP_VOLUME: u16 = 0xB800 | (10 << 4) | 2;
 /// Extra REG 0x47 bit `set_af_out()` ORs in for RX audio while demodulating
-/// AM, based on this board's own disassembly of the stock firmware's
-/// `Rfic_SetAfout()`, and matching K6's working `fd6818.rs` (BK4819) driver.
-const AM_AF_OUT_BIT: u16 = 0x0600;
-/// REG_VOLUME is fixed to this value in AM mode instead of the calibrated
-/// wideband/narrowband level.
-const AM_VOLUME_FIXED: u16 = 0xB3AA;
-/// Extra REG 0x47 bit `set_af_out()` ORs in for RX audio while demodulating
-/// `Modulation::Usb`/`Cw`. See `AM_AF_OUT_BIT`'s doc comment.
+/// `Modulation::Usb`/`Cw`. AM doesn't use one: it goes through the chip's own
+/// AM demodulator (`set_am_demod`) on the normal audio route, at the
+/// calibrated volume. The old route (0x0600, volume fixed at 0xB3AA) came
+/// from the BK4819 and was very quiet on this chip (GitHub #15).
 const USB_AF_OUT_BIT: u16 = 0x0400;
 
 const REG_IF_SEL: u8 = 0x3D;
@@ -520,6 +525,10 @@ pub struct Fd6818<'a> {
     current_wide: bool,
     band_uhf: bool,
     squelch_cal: SquelchCal,
+    /// The chip's AM demodulator is on (`set_am_demod`).
+    am: bool,
+    /// REG_42 and REG_2A as they were before AM was switched on.
+    fm_42_2a: (u16, u16),
 }
 
 #[allow(dead_code)]
@@ -541,6 +550,8 @@ impl<'a> Fd6818<'a> {
             tone_active: false,
             current_wide: true,
             band_uhf: true,
+            am: false,
+            fm_42_2a: (0, 0),
         }
     }
 
@@ -1033,17 +1044,14 @@ impl<'a> Fd6818<'a> {
         let mut af_out = AF_OUT_BASE | state_bits;
         if state == AfOutState::RxAudio {
             match modulation {
-                Modulation::Am => af_out |= AM_AF_OUT_BIT,
                 Modulation::Usb | Modulation::Cw => af_out |= USB_AF_OUT_BIT,
-                Modulation::Fm | Modulation::Cwf => {}
+                Modulation::Am | Modulation::Fm | Modulation::Cwf => {}
             }
         }
         self.write_reg(syst, REG_AF_OUT, af_out);
 
         let vol_reg = if state == AfOutState::Beep {
             AF_OUT_BEEP_VOLUME
-        } else if modulation == Modulation::Am {
-            AM_VOLUME_FIXED
         } else {
             let vol = (if wide {
                 self.vol_wideband
@@ -1083,6 +1091,36 @@ impl<'a> Fd6818<'a> {
         };
         self.write_reg(syst, REG_RXAGC_5, agc5);
         self.write_reg(syst, REG_RXAGC_6, agc6);
+
+        let am = modulation == Modulation::Am;
+        if am != self.am {
+            self.set_am_demod(syst, am);
+        }
+        self.set_wide_bandwidth(syst, self.current_wide);
+    }
+
+    /// The BK4829's own AM demodulator, switched the way stock firmwares on
+    /// this chip do: REG_31 bit 0, REG_42 0x6F5C and REG_2A 0x7434, with the
+    /// AM audio filter (see `rx_on`). The FM values are put back as they
+    /// were. From UV-5RM-Kestrel (GitHub #15).
+    fn set_am_demod(&mut self, syst: &mut SYST, on: bool) {
+        if on {
+            self.fm_42_2a = (self.read_reg(syst, REG_42), self.read_reg(syst, REG_2A));
+            self.write_reg(syst, REG_42, 0x6F5C);
+            self.write_reg(syst, REG_2A, 0x7434);
+        } else {
+            self.write_reg(syst, REG_42, self.fm_42_2a.0);
+            self.write_reg(syst, REG_2A, self.fm_42_2a.1);
+        }
+        let r31 = self.read_reg(syst, REG_SCRAMBLE);
+        self.write_reg(syst, REG_SCRAMBLE, if on { r31 | 0x0001 } else { r31 & !0x0001 });
+        self.am = on;
+        self.write_af_filter(syst);
+    }
+
+    fn write_af_filter(&mut self, syst: &mut SYST) {
+        let v = if self.am { AF_FILTER_AM_VALUE } else { AF_FILTER_RX_VALUE };
+        self.write_reg(syst, REG_AF_FILTER, v);
     }
 
     pub fn set_mic_gain_setting(&mut self, setting: u8) {
@@ -1602,7 +1640,9 @@ impl<'a> Fd6818<'a> {
     }
 
     pub fn set_wide_bandwidth(&mut self, syst: &mut SYST, wide: bool) {
-        let value = if wide {
+        let value = if self.am {
+            BANDWIDTH_AM
+        } else if wide {
             BANDWIDTH_WIDE
         } else {
             BANDWIDTH_NARROW
@@ -1626,7 +1666,7 @@ impl<'a> Fd6818<'a> {
         let prefix = self.state_on_prefix();
         self.write_reg(syst, REG_STATE, prefix);
         self.write_reg(syst, REG_STATE, STATE_RX_ON);
-        self.write_reg(syst, REG_AF_FILTER, AF_FILTER_RX_VALUE);
+        self.write_af_filter(syst);
         self.select_band(syst);
     }
 

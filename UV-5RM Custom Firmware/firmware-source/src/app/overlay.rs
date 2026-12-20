@@ -253,9 +253,15 @@ fn load_segment(
         return Err(LoadError::BadCrc);
     }
 
-    if bss_len > 0 {
-        unsafe { core::ptr::write_bytes(arena_ptr.add(image_len), 0, bss_len) };
-    }
+    // Clear everything after the image, not just `bss_len` bytes from its end:
+    // the linker can align .bss past the image, and older packers counted only
+    // the .bss size, so its last bytes kept the previous app's data (TEXT's
+    // "pending" flag survived and it re-sent a message on opening). An
+    // oversized segment stops at its own end, below the stack canary.
+    let clear_end = total.max(ARENA_SIZE);
+    unsafe {
+        core::ptr::write_bytes(arena_ptr.add(image_len), 0, clear_end - image_len)
+    };
 
     // The NOR read and the bss clear both ran with the stack right above the
     // extension, so check before trusting it.

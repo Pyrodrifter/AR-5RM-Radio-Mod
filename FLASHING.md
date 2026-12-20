@@ -74,7 +74,7 @@ This is the step that writes. It takes under a minute. Don't touch the radio or 
 it finishes.
 
 ```
-py source-changes\flash_bf.py UV-5RM_Custom_Firmware.BF COM3 e76b5a605732f523
+py source-changes\flash_bf.py UV-5RM_Custom_Firmware.BF COM3 2cccf7254635161f
 ```
 
 The last argument is the start of the file's SHA-256. The tool refuses to send a file that
@@ -98,8 +98,10 @@ nothing to change. Run it anyway to confirm.
 
 ## 5. Check the radio
 
-- **Transmit:** `SETTINGS` → set `TXINH` to off. A freshly flashed stock radio starts with it on.
-- **TX lock:** `SETTINGS` → `SYSTEM` → `FLOCK` (default `FCC HAM`).
+- **Transmit:** `SETTINGS` → `TXINH` is off on a freshly flashed stock radio. A radio that already had
+  this firmware keeps its own setting.
+- **TX lock:** `SETTINGS` → `SYSTEM` → `FLOCK` (default `UNLOCK`, no band limit). Pick a band plan such
+  as `FCC HAM` to limit transmit to the bands you're licensed for.
 - **Bands:** a radio flashed with this firmware for the first time only shows `ALL` and
   `CUSTOM RANGE` under **Band** until you write bands from `UV-5RM_Channels.html` (Chrome or Edge).
 - **Key test:** receive on a known channel, key up briefly on low power, and open `TEXT`.

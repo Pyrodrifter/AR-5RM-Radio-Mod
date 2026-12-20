@@ -624,6 +624,14 @@ impl<'a> App<'a> {
         side_ops::apply_watching_to_radio(self, syst);
     }
 
+    /// Tunes the RF chip to the master side and turns the receiver on. Called
+    /// once after the boot logo and tune: before this, nothing put the chip
+    /// in RX until the first channel change, so the radio heard nothing.
+    pub fn start_rx(&mut self, syst: &mut SYST) {
+        self.watching = self.master;
+        self.apply_watching_to_radio(syst);
+    }
+
     // frequency / channel stepping
     fn step(&mut self, syst: &mut SYST, up: bool) {
         side_ops::step(self, syst, up);
