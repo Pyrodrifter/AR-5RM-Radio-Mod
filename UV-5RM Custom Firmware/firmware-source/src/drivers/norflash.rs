@@ -117,6 +117,10 @@ impl<'a> NorFlash<'a> {
             if self.read_status() & STATUS_BUSY_BIT == 0 {
                 return;
             }
+            // Chip select is the UV-21R's power latch too: keep it high most
+            // of the time, so a save after switch-off can finish.
+            #[cfg(feature = "uv21r-nrf")]
+            cortex_m::asm::delay(9_600);
         }
     }
 

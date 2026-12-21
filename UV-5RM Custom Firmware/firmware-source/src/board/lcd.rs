@@ -67,15 +67,15 @@ mod pins {
     }
 }
 
-/// UV-21R wiring, found by the 2026-12-20 pin search (RDDID answered 7C89F0):
-/// CS=PB12, DC=PC15, SCK/MOSI=PB13/PB15 (SPI2, AF0), backlight PF7 (also the
-/// keypad light). RST=PB2 is inferred (the panel stayed white while PB2 was low).
+/// UV-21R wiring, found by pin search on the radio (RDDID answered 7C89F0):
+/// CS=PB12, DC=PC15, SCK/MOSI=PB13/PB15 (SPI2, AF0), RST=PB8 (pulsing it low
+/// returns RDDPM to its reset value), backlight PF7 (also the keypad light).
 #[cfg(feature = "uv21r-nrf")]
 mod pins {
     use at32f421_pac as pac;
 
     const CS_BIT: u32 = 1 << 12; // PB12
-    const RST_BIT: u32 = 1 << 2; // PB2
+    const RST_BIT: u32 = 1 << 8; // PB8
     const DC_BIT: u32 = 1 << 15; // PC15
     const BACKLIGHT_BIT: u32 = 1 << 7; // PF7
 
@@ -88,7 +88,7 @@ mod pins {
 
     pub fn init_lcd_control_pins(gpiob: &pac::Gpiob) {
         gpiob.cfgr().modify(|_, w| unsafe {
-            w.iomc2()
+            w.iomc8()
                 .bits(0b01)
                 .iomc12()
                 .bits(0b01)

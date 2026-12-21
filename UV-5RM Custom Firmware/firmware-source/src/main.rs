@@ -102,6 +102,14 @@ fn check_power_off(
     app.radio_mut().rf_off(syst);
     app.save_channel_state();
     board::set_power_latch(gpiof, false);
+    // Switched on again before the supply drained: start over.
+    #[cfg(feature = "uv21r-nrf")]
+    loop {
+        if !board::read_power_key(gpiob) {
+            cortex_m::peripheral::SCB::sys_reset();
+        }
+    }
+    #[cfg(not(feature = "uv21r-nrf"))]
     loop {
         cortex_m::asm::wfi();
     }
@@ -225,6 +233,7 @@ fn main() -> ! {
 
     // Keypad matrix
     board::init_keypad_pins(&dp.gpiob);
+    #[cfg(not(feature = "uv21r-nrf"))]
     board::init_side_key2_pin(&dp.gpioa);
 
     // uart

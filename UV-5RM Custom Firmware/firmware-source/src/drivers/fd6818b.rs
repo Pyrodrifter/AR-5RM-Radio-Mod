@@ -617,13 +617,27 @@ impl<'a> Fd6818<'a> {
         self.write_reg(syst, REG_GPIO, val);
     }
 
+    /// UV-21R only: GPIO4 lights the green LED, GPIO5 the red one. The AR-5RM's
+    /// band switches are on those outputs, so the two band functions below do
+    /// nothing here. GPIO3 high costs 13 dB at 88 MHz; receive keeps it low.
+    #[cfg(feature = "uv21r-nrf")]
+    pub fn set_led(&mut self, syst: &mut SYST, red: bool, on: bool) {
+        self.set_gpio_bit(syst, if red { GPIO5 } else { GPIO4 }, on);
+    }
+
     fn select_band(&mut self, syst: &mut SYST) {
+        if cfg!(feature = "uv21r-nrf") {
+            return;
+        }
         let uhf = self.band_uhf;
         self.set_gpio_bit(syst, GPIO5, !uhf);
         self.set_gpio_bit(syst, GPIO6, uhf);
     }
 
     pub fn set_tx_band(&mut self, syst: &mut SYST) {
+        if cfg!(feature = "uv21r-nrf") {
+            return;
+        }
         let uhf = self.band_uhf;
         self.set_gpio_bit(syst, GPIO3, !uhf);
         self.set_gpio_bit(syst, GPIO4, uhf);

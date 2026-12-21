@@ -40,6 +40,8 @@ impl KeyId {
     fn supports_long(self, power_shortcut: bool) -> bool {
         match self {
             KeyId::Digit8 => power_shortcut,
+            #[cfg(feature = "uv21r-nrf")]
+            KeyId::Ab => true,
             KeyId::Up
                 | KeyId::Down
                 | KeyId::Vm
@@ -145,8 +147,23 @@ impl<'a> Keypad<'a> {
     }
 
     fn scan(&mut self, syst: &mut SYST) -> Option<KeyId> {
+        #[cfg(not(feature = "uv21r-nrf"))]
         if board::read_side_key2(self.gpioa) {
             return Some(KeyId::Side2);
+        }
+        // The UV-21R's VFO and A/B keys have not been found on any MCU pin, so
+        // its spare side keys stand in: bottom = A/B (hold: VFO), middle = BAND.
+        #[cfg(feature = "uv21r-nrf")]
+        {
+            let _ = self.gpioa;
+            for (down, key) in board::read_side_keys()
+                .into_iter()
+                .zip([KeyId::Ab, KeyId::Band, KeyId::Side1])
+            {
+                if down {
+                    return Some(key);
+                }
+            }
         }
         for phase in 0..5u8 {
             board::set_keypad_row(self.gpiob, phase);

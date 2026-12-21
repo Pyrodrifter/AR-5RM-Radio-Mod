@@ -381,9 +381,26 @@ impl<'a> Radio<'a> {
     pub fn park_for_fm(&mut self, syst: &mut SYST) {
         self.fd6818.idle(syst);
         self.fd6818.pa_off(syst);
-        self.set_speaker(false);
-        board::set_tx_led(self.gpioa, false);
-        board::set_rx_led(self.gpioa, false);
+        // The UV-21R's amp enable also carries the broadcast audio.
+        self.set_speaker(cfg!(feature = "uv21r-nrf"));
+        self.tx_led(syst, false);
+        self.rx_led(syst, false);
+    }
+
+    #[inline(always)]
+    fn rx_led(&mut self, _syst: &mut SYST, on: bool) {
+        #[cfg(not(feature = "uv21r-nrf"))]
+        board::set_rx_led(self.gpioa, on);
+        #[cfg(feature = "uv21r-nrf")]
+        self.fd6818.set_led(_syst, false, on);
+    }
+
+    #[inline(always)]
+    fn tx_led(&mut self, _syst: &mut SYST, on: bool) {
+        #[cfg(not(feature = "uv21r-nrf"))]
+        board::set_tx_led(self.gpioa, on);
+        #[cfg(feature = "uv21r-nrf")]
+        self.fd6818.set_led(_syst, true, on);
     }
 
     pub fn set_speaker(&mut self, on: bool) {
@@ -800,7 +817,7 @@ impl<'a> Radio<'a> {
             if self.rssi_debounce >= debounce_ticks {
                 self.rssi_open = rssi_open;
                 self.rssi_debounce = 0;
-                board::set_rx_led(self.gpioa, rssi_open);
+                self.rx_led(syst, rssi_open);
             }
         } else {
             self.rssi_debounce = 0;
@@ -830,7 +847,7 @@ impl<'a> Radio<'a> {
                     self.cfg.wide_band,
                     self.cfg.modulation,
                 );
-                board::set_rx_led(self.gpioa, open);
+                self.rx_led(syst, open);
                 self.set_speaker(open);
             }
         } else {
@@ -853,7 +870,7 @@ impl<'a> Radio<'a> {
         self.sq_debounce = 0;
         self.rssi_open = false;
         self.rssi_debounce = 0;
-        board::set_rx_led(self.gpioa, false);
+        self.rx_led(syst, false);
         self.set_speaker(false);
         self.rf_sleep(syst);
     }
@@ -929,8 +946,8 @@ impl<'a> Radio<'a> {
         self.sq_debounce = 0;
         self.rssi_open = false;
         self.rssi_debounce = 0;
-        board::set_rx_led(self.gpioa, false);
-        board::set_tx_led(self.gpioa, false);
+        self.rx_led(syst, false);
+        self.tx_led(syst, false);
         self.set_speaker(false);
         self.fd6818.enter_dtmf_mode(syst, false);
         self.tx_state = false;
@@ -950,14 +967,16 @@ impl<'a> Radio<'a> {
 
     #[must_use]
     pub fn enter_tx(&mut self, syst: &mut SYST) -> bool {
-        if !self.tx_allowed.allows(self.cfg.tx_freq_hz)
+        // The UV-21R's transmit path has not been checked yet: receive only.
+        if cfg!(feature = "uv21r-nrf")
+            || !self.tx_allowed.allows(self.cfg.tx_freq_hz)
             || self.cfg.modulation != Modulation::Fm
         {
             return false;
         }
         self.set_speaker(false);
-        board::set_rx_led(self.gpioa, false);
-        board::set_tx_led(self.gpioa, true);
+        self.rx_led(syst, false);
+        self.tx_led(syst, true);
         self.fd6818.rf_off(syst);
         self.fd6818.idle(syst);
         self.fd6818.wake(syst);
