@@ -1,19 +1,67 @@
 # AR-5RM Radio Mod
 
-Custom firmware and add-on apps for the Baofeng AR-5RM NRF and compatible UV-5RM
-radios, based on [bf-5rh-firmware-open](https://github.com/sophiel-meow/bf-5rh-firmware-open).
-Send short radio-to-radio texts with delivery confirmation, scan saved channels,
-and customize the display and startup sound from a local browser tool.
+Custom firmware and add-on apps for the Baofeng AR-5RM NRF, and one programming
+tool (CPS) for it and the related firmware on the UV-5RM, UV-5RM PLUS, UV-25 and
+other radios. Send short radio-to-radio texts, scan saved channels, choose which
+apps the radio carries, and change its screens, themes and startup tone from your PC.
+
+![The CPS channel list, set to AR-5RM](docs/screenshots/cps-channels.png)
 
 > **Check the hardware ID and back up your radio before flashing.** The tested
 > hardware has no documented recovery path back to its factory firmware. A bad
-> flash can brick the radio. Use the included programming tools after flashing.
-> CHIRP support is limited to CSV import and export through the CPS.
+> flash can brick the radio. Radios that look alike can need different firmware.
 
-Download the AR-5RM NRF firmware kit and portable Windows CPS from
-[GitHub Releases](https://github.com/Pyrodrifter/AR-5RM-Radio-Mod/releases).
+This is a fork of [UV-5RM Radio Mod](https://github.com/jakegarrett13-afk/UV-5RM-Radio-Mod)
+by jakegarrett13-afk, which is based on
+[bf-5rh-firmware-open](https://github.com/sophiel-meow/bf-5rh-firmware-open).
+Packaged versions are on [GitHub Releases](https://github.com/Pyrodrifter/AR-5RM-Radio-Mod/releases).
+They can be older than the files in this repository.
 
-## What's new (December 20, 2026)
+**Jump to:** [Screenshots](#screenshots) | [The CPS](#the-cps) |
+[Supported radios](#supported-radios-and-firmware) |
+[Check your radio](#check-your-radio-before-flashing) |
+[Install](#install-on-ar-5rm-nrf) | [Using the radio](#using-the-radio) |
+[Using TEXT](#using-text) |
+[Build](#building-from-source) | [Credits](#credits-and-license)
+
+## Screenshots
+
+The radio's screens, from the [screen emulator](UV-5RM%20Custom%20Firmware/source-changes/emulator/README.md):
+
+![Home screens, menu, modes, scan, settings, FM radio, TEXT, spectrum, fox hunt and arcade](docs/screenshots/radio-screens.png)
+
+The four themes the AR-5RM starts with, Night Ops, Recon, Naval and Light:
+
+![The same dual-watch home screen in four themes](docs/screenshots/radio-themes.png)
+
+The CPS, with sample data:
+
+| Apps and firmware | Themes |
+|---|---|
+| ![Choosing an app for each of the nine slots](docs/screenshots/cps-apps.png) | ![Choosing the four themes on an AR-5RM](docs/screenshots/cps-themes.png) |
+| **Side keys** | **Set to a UV-25, with its bands** |
+| ![Choosing what the side keys do](docs/screenshots/cps-keys.png) | ![UV-25 channels with a Bands column](docs/screenshots/cps-uv25.png) |
+
+## What's new
+
+- **The CPS works with more radios.** Besides the AR-5RM it now knows eight other
+  radios and firmwares. See [Supported radios](#supported-radios-and-firmware).
+- **A new look for the CPS**, and new pages for radio settings, side keys, apps and updates.
+- **Choose your apps.** The baseline firmware comes with none installed. Pick an app for
+  each of the nine slots, or leave them empty.
+- **Startup animations** from a GIF, pictures or a short video.
+- **More themes:** make your own, or pick from 20, including 13 adapted from
+  [Yetifeng5RM](https://github.com/bryceroyal/Yetifeng5RM).
+- **On the radio:** a redesigned home screen with symbols for bandwidth, power and tones,
+  a new FM radio screen, and themes that are loaded from the CPS.
+
+On December 22, 2026 the baseline firmware was flashed to an AR-5RM v0.22 with the
+command-line tool. Its channels, settings and calibration stayed the same, and nine apps
+opened and closed normally: SETTINGS, TEXT, CHAN MGR, SEARCH/QT SCAN, SATELLITE RX,
+SCRAMBLE LAB, ARCADE, TX LAB and FM. Transmitting and the other apps haven't been tested
+on this version yet.
+
+### From upstream (December 20, 2026)
 
 Merged from the upstream UV-5RM project, adapted for the AR-5RM:
 
@@ -39,18 +87,111 @@ simulator, but haven't been tested on the air yet.
 
 | Feature | What it does |
 |---|---|
-| **TEXT** | Sends messages up to 50 characters, retries delivery, saves messages, and alerts on receipt. Load up to eight reusable drafts from the AR-5RM CPS. |
+| **TEXT** | Sends messages up to 50 characters, retries delivery, saves messages, and alerts on receipt. Load up to eight reusable drafts from the CPS. |
 | **RADIO WATCH** | Scans named lists of saved channels and lets you listen to recent hits. |
 | **SATELLITE RX** | Uses a pass plan from the CPS to track an FM downlink with Doppler correction. |
-| **FM RADIO** | The redesigned broadcast FM app adds a signal meter and an auto-scan that fills empty preset slots. Available as a separate app package. |
-| **Scan modes** | Press Band to switch between Weather, Police/Fire/EMS, Air, Repeaters, FRS, GMRS, MURS and more, or type a custom range |
+| **APRS RX (experimental)** | Listens for 1200-baud APRS on 144.390 MHz and displays the last valid packet on AR-5RM NRF. Available as a separate app package. |
+| **FM RADIO** | Broadcast FM with a tuning scale, a signal meter and an auto-scan that fills empty preset slots. |
+| **Channel groups** | Step through and scan only Marine, MURS, FRS, GMRS, PMR446 or local channels, or scan a range you type |
 | **BAND SWEEP** | Sweeps a whole band for activity |
 | **RPT FINDER** | Works out a repeater's input frequency and tone |
 | **FOX HUNT** | Signal meter and rough distance estimate for finding a transmitter |
 | **SEARCH/QT SCAN** | Finds a nearby signal's frequency, or the tone on your channel; press 1 to switch |
-| **Screens and startup tones** | Custom artwork, themes, and built-in or imported startup tunes on compatible AR-5RM builds |
+| **ARCADE** | Old-phone games: Snake II, Space Impact and Rapid Roll, with saved high scores |
+| **PUZZLES** | Blocks (falling blocks), Minesweeper and 2048, with saved high scores and best times |
+| **Screens and startup tones** | Your own startup picture or animation, menu background, themes and startup tune |
 
-See the `preview_*.png` screenshots in [UV-5RM Custom Firmware](UV-5RM%20Custom%20Firmware/).
+The baseline firmware has none of the apps installed. The CPS adds the ones you want.
+
+### APRS RX bench test
+
+[APRS RX](UV-5RM%20Custom%20Firmware/apps/aprs%20rx.app) is a receive-only add-on
+for the `5RHNRF` firmware and the FD6818 RF chip (ID `4819`). It tunes to
+144.390 MHz in wide FM, the Region 2 APRS frequency. The app displays the
+sender, destination and raw packet information. Use **Up/Down** to read
+longer packets and **Exit** to return to the previous channel. [IARU Region 2 band plan](https://www.iaru-r2.org/wp-content/uploads/2020/02/IARU-Region-2-Band-plan.pdf)
+
+Use a standard 1200/2200 Hz Bell 202 packet from a known sender to check RF
+reception. **Sync** counts modem sync events. **Packets** advances only for
+AX.25 APRS frames that pass the checksum. Compare the displayed call and
+payload to the transmitted packet. The modem settings are based on the
+[TA1JS BK4819 receiver](https://github.com/bcanata/uv-k5-firmware-ta1js/blob/main/app/aprs_minimal.c).
+
+## The CPS
+
+The CPS is the PC program for the radio. Use it in either of two ways:
+
+- **In a browser:** open [AR-5RM_CPS.html](AR-5RM_CPS.html) in Chrome or Edge. It's one
+  file and works offline.
+- **As a Windows app:** see [Radio Mod CPS for Windows](desktop-cps/README.md).
+
+1. Connect the programming cable and turn the radio on to its normal screen.
+2. Choose your radio at the top, or leave it on **Automatic**.
+3. Select **Read radio** and choose the cable's serial port.
+4. Make your changes, then write them. The CPS saves a backup before it writes, and
+   reads back what it wrote. Firmware is the exception: it can't be backed up or read back.
+
+On every connection the CPS first reads enough to recognize the firmware, and it
+won't write if that doesn't match the radio you chose. The AR-5RM and UV-21R answer
+alike, and so do the UV-5RM, PLUS and UV-25. **Automatic** can't tell those apart, so
+choose the radio yourself before writing apps or firmware.
+
+| Page | What it does |
+|---|---|
+| **Channels** | Edit channels, change many at once, choose which are scanned, and import or export a CHIRP CSV. On firmware with bands, also edit the bands and which channels are in each. |
+| **Radio settings** | Everything the radio's own settings menu changes, except battery calibration, the band lock and the device ID. |
+| **Side keys** | Choose what the side keys and the BAND key do. |
+| **Appearance** | Startup picture, menu background, themes and startup animation. Pictures are fitted to the radio's screen. Themes can be edited, saved and shared as files. |
+| **Startup tone** | Load a built-in tune, import MIDI or RTTTL, or type notes, and hear it first. Up to 48 single notes and rests. |
+| **Text messages** | Up to eight drafts for the TEXT app, or the ten quick messages on firmware that has them. Up to 50 plain characters each. |
+| **Scan lists** | Up to six named lists of up to 32 channels for RADIO WATCH, for example `Local: 1, 3, 5-9`. The first write replaces SPECTRUM. |
+| **Satellite passes** | Works out passes for the next 48 hours from a location and current orbital elements (TLE), for SATELLITE RX. The first write replaces BAND SWEEP. |
+| **Apps & firmware** | Choose an app for each slot, open `.app` files, download firmware for your radio, and flash it. |
+| **Updates** | Checks this project's GitHub releases when you ask, and links to the other firmware projects. |
+
+The CPS shows only the pages the chosen radio has.
+
+On the radio, open **RADIO WATCH**, choose a list, and press **Menu** to start
+scanning. Press **#** for Recent Activity and **Menu** on a hit to listen.
+In **SATELLITE RX**, press **\*** to set the radio's UTC clock, then select a
+pass and press **Menu** to track it.
+
+To rebuild the page after a change, run `py source-changes\build_cps.py` from
+`UV-5RM Custom Firmware`.
+
+## Supported radios and firmware
+
+> On a real AR-5RM, the CPS's code has read the radio and installed apps correctly. Its
+> other writes, its **Flash firmware** button, and everything on the other radios have only
+> been tested against simulated radios. Support for the others was written from their
+> published source code. **Start by reading the radio and saving a backup.**
+
+| Choose in the CPS | Firmware | Hardware ID | What the CPS can do |
+|---|---|---|---|
+| **AR-5RM** | This project | `5RHNRF` | Everything above |
+| **UV-21R NRF** | A port in progress, not released | UV-21R with the NRF board | Channels, settings, side keys, appearance except animation, startup tone, apps and firmware |
+| **UV-5RM** | [UV-5RM Radio Mod](https://github.com/jakegarrett13-afk/UV-5RM-Radio-Mod) | `5RHNRFB-YP07` | Channels and bands, settings, side keys, startup picture and tone, quick messages, apps and firmware |
+| **UV-5RM PLUS** | [UV-5RM PLUS Radio Mod](https://github.com/jakegarrett13-afk/UV-5RM-PLUS-Radio-Mod) | `5RHNRF` | Same as UV-5RM |
+| **UV-25** | [UV-25 Radio Mod](https://github.com/jakegarrett13-afk/UV-25-Radio-Mod) | `UV25NRF` | Same as UV-5RM |
+| **Yetifeng5RM** | [Yetifeng5RM](https://github.com/bryceroyal/Yetifeng5RM) by bryceroyal | `5RHNRFB-YP07` | Same as UV-5RM without the startup tone, plus its 13 themes and extra settings |
+| **Kestrel** | [Kestrel](https://github.com/polystirenman/UV-5RM-Kestrel) by polystirenman | `5RHNRF B` or `5RHNRFB-YP07` | Channels and bands, settings, side keys, firmware and all 16 app slots |
+| **UV-5RH PRO** | [UV-5RH PRO Radio Mod](https://github.com/jakegarrett13-afk/UV-5RH-PRO-RADIO-MOD) | See its project | Channels and bands, quick messages. Flash it with its own tool. |
+| **UV-5R Mini** | [UV-5R Mini Radio Mod](https://github.com/jakegarrett13-afk/UV-5R_MINI_RADIO_MOD) | `5RMINI NRFB` or `5MINI NRFB` | Channels and bands, quick messages. Flash it with its own tool. |
+
+**Firmware downloads:** the Firmware section of **Apps & firmware** lists what fits the
+radio you chose. **Use** downloads a file from its project on GitHub, checks that it's the
+exact file the CPS knows, and gets it ready to flash. **Save file** keeps a copy. Firmware
+for other radios can be saved but not flashed. The list holds the version current when the
+CPS was built, so check the project for a newer one. The PRO and Mini aren't in the list,
+because they need their own flashing tools.
+
+![Firmware for the UV-5RM, with Kestrel chosen](docs/screenshots/cps-firmware.png)
+
+The apps built into the CPS are for the AR-5RM only. For another radio, open the `.app`
+files from its own project. If you open a `.BF` file yourself, the CPS refuses one it knows
+is for a different radio, but it can't recognize every file. Factory firmware isn't supported.
+
+![The CPS set to Yetifeng5RM, choosing from its 13 themes](docs/screenshots/cps-yetifeng.png)
 
 ## Check your radio before flashing
 
@@ -61,9 +202,11 @@ Radios that look identical can have different chips. Check the hardware identifi
 
 | Screen says | What to do |
 |---|---|
-| `5RHNRF` v0.21 or v0.22 | [Install on AR-5RM NRF](#install-on-ar-5rm-nrf) |
+| `5RHNRF` v0.21 or v0.22, on an AR-5RM | [Install on AR-5RM NRF](#install-on-ar-5rm-nrf) |
+| `5RHNRF` on a UV-5RM PLUS | Use the [PLUS firmware](https://github.com/jakegarrett13-afk/UV-5RM-PLUS-Radio-Mod), not this one |
 | `5RHNRFB-YP07` | [Legacy UV-5RM installation](#legacy-uv-5rm-installation) |
-| Other identifiers | Hardware compatibility is unverified |
+| `UV25NRF` | Use the [UV-25 firmware](https://github.com/jakegarrett13-afk/UV-25-Radio-Mod) |
+| Other identifiers | See [Supported radios](#supported-radios-and-firmware). Anything not listed is unverified. |
 
 ### Experimental AR-5RM NRF build
 
@@ -86,48 +229,79 @@ TX starts inhibited on every boot and requires a valid low-power calibration
 byte. A short press of the upper side key opens FM with the default assignment
 and the FM app installed.
 
-### Custom CPS for the AR-5RM
-
-For a standalone Windows app, see [AR-5RM CPS Desktop](desktop-cps/README.md).
-
-Open [AR-5RM_CPS.html](AR-5RM_CPS.html) in Chrome or Edge on Windows. It runs
-locally. Connect the programming cable with the radio on its normal screen,
-then click **Read radio** and choose its USB serial port. You can edit
-channels, import or export a CHIRP CSV, and save a backup before uploading.
-
-| CPS control | Workflow |
-|---|---|
-| **Screens & themes** | Select **Read appearance**, then choose a photo or a 160 × 128 RGB565 image. Compatible builds also support a separate home-screen background and the Default, Blue, Purple, and Sun themes. Preview changes and select **Write and verify**. |
-| **Startup tones** | Select **Read appearance**, then load a built-in tune, import a MIDI or RTTTL file, or edit the notes. Select **Play preview**, then **Write and verify**. |
-| **Text drafts** | Enter up to eight drafts, one per line, with up to 50 plain keyboard characters each. **Read from radio** loads existing drafts. **Upload and verify** backs up the TEXT slot and updates the app if needed. |
-| **Radio Watch** | Enter up to six named lists of up to 32 saved channels each, using their CPS channel numbers or ranges (for example, `Local: 1, 3, 5-9`). The first **Upload and verify** backs up and replaces SPECTRUM. Later uploads update the lists. |
-| **Satellite RX** | Enter a satellite label, listening location, FM downlink, and current two-line orbital elements (TLE). **Calculate passes** previews up to 12 passes over the next 48 hours with peak elevation of at least 10°. The first **Upload and verify** backs up and replaces BAND SWEEP. |
-
-Startup tunes are monophonic and can hold up to 48 notes and rests. Durations
-use 30 ms units and the pitch range is A2 to approximately F6. MIDI import uses
-the first track with non-drum notes and skips overlapping notes. The CPS
-downloads an appearance backup before changing artwork, theme, or startup
-sound. Use **Open appearance backup** to stage a restore.
-
-On the radio, open **RADIO WATCH**, choose a list, and press **Menu** to start
-scanning. Press **#** for Recent Activity and **Menu** on a hit to listen.
-In **SATELLITE RX**, press **\*** to set the radio's UTC clock, then select a
-pass and press **Menu** to track it.
-
-To regenerate the page, run `py source-changes\build_cps.py` from
-`UV-5RM Custom Firmware`.
-
 ## What you need
 
-- A Windows PC. The tools are Python, so other systems may work, but they're untested.
-- [Python](https://www.python.org/downloads/), plus the serial library: `py -m pip install pyserial`
-- A Baofeng programming cable. The commands below assume `COM3`, so change it to match your port.
+- A Baofeng programming cable.
+- For the CPS: Chrome or Edge, or the Windows app.
 
-Run these from the `UV-5RM Custom Firmware` folder.
+The command-line tools below also need:
+
+- A Windows PC. For Linux, see the [Fedora guide](FEDORA-INSTALLATION.md).
+- [Python](https://www.python.org/downloads/), plus the serial library: `py -m pip install pyserial`
+- Your cable's port. The commands assume `COM3`, so change it to match yours.
+
+Run them from the `UV-5RM Custom Firmware` folder.
 
 ## Install on AR-5RM NRF
 
-The application image tested on the v0.21 and v0.22 is [AR-5RM_NRF_ROUNDED.BF](AR-5RM%20Firmware/AR-5RM_NRF_ROUNDED.BF). The matching [SETTINGS app](AR-5RM%20Firmware/SETTINGS_AR5RM_DAYNIGHT.app) adds the day/night key. Other supported hardware revisions remain unverified.
+| Firmware file | What it is |
+|---|---|
+| [AR-5RM_NRF_BASELINE.BF](AR-5RM%20Firmware/AR-5RM_NRF_BASELINE.BF) | The newest, and the one in the CPS. No apps installed. Tested on v0.22. |
+| [AR-5RM_NRF_CLEAN.BF](AR-5RM%20Firmware/AR-5RM_NRF_CLEAN.BF) | The previous design, in use on v0.21 and v0.22 |
+| [AR-5RM_NRF_ROUNDED.BF](AR-5RM%20Firmware/AR-5RM_NRF_ROUNDED.BF) | The oldest, tested on v0.21 and v0.22 |
+
+### With the CPS
+
+**1. Back up a radio that still has factory firmware.** The CPS can't read factory
+firmware, so use the two `radio_read.py` commands [below](#with-the-command-line) to save
+its channels and calibration. If the radio already runs this project's firmware, connect
+with the CPS and use **Save CSV** on the Channels page.
+
+**2. Check the hardware ID.** Hold **8** while turning the radio on. It must read `5RHNRF`,
+and the radio must be an AR-5RM. Then turn it off.
+
+**3. Choose the firmware.** Open the [CPS](AR-5RM_CPS.html), choose **AR-5RM** at the top and
+open **Apps & firmware**. The baseline is already chosen. Select **Use** for an older one.
+
+![The Firmware section with the AR-5RM baseline chosen and the flashing steps](docs/screenshots/cps-install.png)
+
+**4. Put the radio in flash mode.** With the cable connected, hold both small side buttons
+next to PTT, not PTT itself, and turn the radio on. The screen stays black.
+
+**5. Flash it.** Tick the box, select **Flash firmware** and choose the cable's port. It takes
+under a minute. Don't touch the radio or the cable until it's done. If it stops partway, go
+back to step 4 and flash again.
+
+**6. Add apps.** When the radio shows its normal screen, select **Read slots**. Choose an app
+for each slot, or select **Standard nine**, then select **Write apps**. The CPS saves a backup
+of every slot it changes.
+
+![Choosing an app for each of the nine slots](docs/screenshots/cps-apps.png)
+
+**7. Make it yours.** Load channels on **Channels**, pick four themes on **Appearance**, and
+choose a tune on **Startup tone**. Each page has its own read and write buttons.
+
+![The Startup tone page with a tune loaded](docs/screenshots/cps-tone.png)
+
+The **Flash firmware** button hasn't been tried on a real radio yet. The command-line steps
+below have.
+
+The apps in this repository match the baseline firmware. On the two older files they
+always use the Night Ops colors.
+
+**If something goes wrong**
+
+| Problem | Try this |
+|---|---|
+| The CPS finds no radio | Turn the radio on to its normal screen, push the plug in fully, and close other programs that use the port. |
+| No serial port is listed | Check that the cable's driver is installed, and use Chrome or Edge. |
+| Flashing doesn't start | The screen must be black. Turn the radio off and repeat step 4, holding both side buttons before you turn it on. |
+| `TX PROHIBITED` when you press PTT | For safety, the AR-5RM blocks transmit every time it's turned on. In the SETTINGS app, set `TXINH` to `OFF`. You need to do this after each start. |
+
+### With the command line
+
+These steps use `AR-5RM_NRF_ROUNDED.BF`. For another file, change the name and the
+checksum at the end of the flash command. `Get-FileHash` in PowerShell shows it. The [SETTINGS app](AR-5RM%20Firmware/SETTINGS_AR5RM_DAYNIGHT.app) adds the day/night key. Other supported hardware revisions remain unverified.
 
 Back up factory channels and calibration while the radio is on normally. From `UV-5RM Custom Firmware`, replace `COM3` with the programming cable's port:
 
@@ -155,17 +329,39 @@ py source-changes\install_new_apps.py --preserve-stock COM3 - 64 "..\AR-5RM Firm
 ```
 
 Use the CPS for the optional Radio Watch and Satellite RX replacements after
-installing the base apps. The installer uses the standard `apps/fm.app`.
-The [redesigned FM app](UV-5RM%20Custom%20Firmware/source-changes/fm_redesign.app)
-is packaged separately. In that version, hold **#** to scan the broadcast band
-and fill empty presets. Press **Exit** during the scan to stop and save.
+installing the base apps. In `FM RADIO`, hold **#** to scan the broadcast band and
+fill empty presets. Press **Exit** during the scan to stop and save.
 
 Use **SETTINGS → KEYS** to assign `DAY/NIGHT` to a side key. On the tested
-v0.22, holding the lower side button switches between Sun and the most recent
-dark theme. Select **CHDISP → NAME** to show a large channel name and smaller
+v0.22, holding the lower side button switches between the day theme and the last
+of the others you used. Select **CHDISP → NAME** to show a large channel name and smaller
 frequency.
 
+### Games
+
+`apps/arcade.app` and `apps/puzzles.app` each hold a menu and three games, and
+each takes one app slot. Choose them in the CPS, or swap them in from the command
+line. To replace FOX HUNT and RPT FINDER (the
+script refuses unless the slot holds the app named, and verifies everything
+afterwards):
+
+```powershell
+py source-changes\replace_app.py COM3 LOGO.rgb565 64 "FOX HUNT" apps/arcade.app
+py source-changes\replace_app.py COM3 LOGO.rgb565 64 "RPT FINDER" apps/puzzles.app
+```
+
+`LOGO.rgb565` is only compared afterwards, to confirm the boot logo was left
+alone. Keys follow old phones: **2 4 6 8** move, **5** starts, fires,
+rotates or opens, **Menu** pauses and **Exit** returns to the game list. High
+scores are kept in the last 4 KB of each pack's own slot, so reinstalling a
+pack clears them. The games are silent, because the app tone call keys the
+transmitter.
+
 ## Legacy UV-5RM installation
+
+For the older UV-5RM image kept here. The
+[upstream project](https://github.com/jakegarrett13-afk/UV-5RM-Radio-Mod) has the current
+UV-5RM firmware and instructions.
 
 **1. Back up the radio.** Flash mode can't read it, so do this first, with the radio on and on
 its main screen. This only reads. It may not answer until the radio has been power-cycled, and
@@ -199,15 +395,39 @@ py source-changes\setup_radio.py COM3 skull_logo.rgb565 64 apps
 
 **5. Turn on transmit.** It starts off as a safety step. Go to `SETTINGS` and set `TXINH` to off.
 
-**6. Load channels (optional).** Open `UV-5RM_Channel_Uploader.html` in Chrome or Edge. The channel
-list in this repo is for Clark County, Nevada, so check that it suits your area. Your radio should
-keep whatever channels it already had.
-
-To choose which channels get scanned, open `UV-5RM_Scan_Builder.html`, tick the ones you want, and
-load the CSV it saves into the uploader.
+**6. Load channels (optional).** Open the CPS, choose **UV-5RM**, and open your CSV on the
+**Channels** page. The tick beside each channel includes it in scans. Your radio should keep
+whatever channels it already had.
 
 Optional extras: `set_boot_tune.py` sets a Doom-style start-up riff, and `set_radio2_mario_tune.py`
 sets a Super Mario one but only runs on one specific radio, so copy and edit it for yours.
+
+## Using the radio
+
+![The home screen with each part labelled, and its symbols](docs/screenshots/radio-home.png)
+
+| On the home screen | What it does |
+|---|---|
+| **Up / Down** | Next channel, or tune in VFO mode |
+| Number keys | Type a channel number or a frequency |
+| **V/M** | Switch between channels and VFO |
+| **A/B** | Switch sides |
+| **Menu** | Open the apps |
+| **Band** | Choose a channel group. In the list, **Menu** selects one, and holding **Menu** selects it and starts scanning. |
+| Hold **#** | Start scanning. **Up** and **Down** set the direction, and **#** (held) or **Exit** stops. |
+| Hold **8** | Change the power level |
+| Hold **\*** | Lock or unlock the keys |
+| **\*** | Dial DTMF. Hold **Exit** to leave. |
+| Side keys | Whatever you set on the CPS's **Side keys** page or in `SETTINGS` → `KEYS` |
+
+![The channel groups, a channel scan, the FM radio and saving a preset](docs/screenshots/radio-scan-fm.png)
+
+The channel groups go by channel number: Marine 1-89, MURS 90-99, FRS 101-122, GMRS 123-199,
+PMR446 300-399 and Local from 400. **Custom range** asks for a start and stop frequency.
+
+**FM RADIO:** **Up** and **Down** tune, and holding them seeks the next station. **V/M** switches
+between manual tuning and your presets. **Menu** saves a preset. Hold **#** to scan the whole
+band and fill the empty presets.
 
 ## Using TEXT
 
@@ -296,6 +516,11 @@ for an interactive preview of the radio UI and controls.
 ## Credits and license
 
 - Firmware base: [bf-5rh-firmware-open](https://github.com/sophiel-meow/bf-5rh-firmware-open)
+- Forked from [UV-5RM Radio Mod](https://github.com/jakegarrett13-afk/UV-5RM-Radio-Mod) by
+  jakegarrett13-afk, whose UV-25, PLUS, PRO and Mini versions the CPS also supports
+- 13 themes adapted from [Yetifeng5RM](https://github.com/bryceroyal/Yetifeng5RM) by bryceroyal
+- [Kestrel](https://github.com/polystirenman/UV-5RM-Kestrel) by polystirenman, for its published
+  settings and app slot layout
 - Modem settings researched from the UV-K5 community's
   [messenger firmware](https://github.com/kamilsss655/uv-k5-firmware-custom)
 - The CPS uses satellite.js for pass prediction. See its [MIT license](UV-5RM%20Custom%20Firmware/source-changes/vendor/satellite-LICENSE.md).
