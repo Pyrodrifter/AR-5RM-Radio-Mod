@@ -1,13 +1,13 @@
 {
   "format": "ar-5rm-updates-v1",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "date": "2026-12-22",
-  "notes": "New home and FM screens, themes loaded from the CPS, startup animations, more apps, and a CPS for nine radios and firmwares. This firmware transmits on Low power only.",
+  "notes": "The same as 0.2.0 with Mid and High transmit power unlocked. The output power hasn't been measured, so check it into a dummy load first.",
   "firmware": {
     "name": "AR-5RM NRF baseline",
     "path": "AR-5RM Firmware/AR-5RM_NRF_BASELINE.BF",
-    "size": 61112,
-    "sha256": "edb886a0c2bcce13923c6ab091fd3db919bd20adc51041d389ef10bb66dd0acf"
+    "size": 61124,
+    "sha256": "a6a002468e61ef3df7976ac63ab94b69570a118309aba6ffafa07902bc0693d2"
   },
   "apps": [
     {
@@ -122,7 +122,7 @@
   "themes": [],
   "cps": {
     "path": "AR-5RM_CPS.html",
-    "size": 737935,
-    "sha256": "26132e151964e65d701725d4ea40cd04dcb71bb951173582efa1fccfa40d5803"
+    "size": 738082,
+    "sha256": "11eb97d3baad4262e13a63a3d45306afec0742f9def295988390d283ebad0210"
   }
 }

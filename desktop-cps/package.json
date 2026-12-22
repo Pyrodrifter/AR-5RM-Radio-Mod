@@ -1,7 +1,7 @@
 {
   "name": "ar-5rm-cps-desktop",
   "productName": "AR-5RM CPS",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Offline desktop CPS for the AR-5RM custom firmware",
   "license": "GPL-3.0-only",

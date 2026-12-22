@@ -55,7 +55,10 @@ The CPS, with sample data:
 - **On the radio:** a redesigned home screen with symbols for bandwidth, power and tones,
   a new FM radio screen, and themes that are loaded from the CPS.
 
-On December 22, 2026 the baseline firmware was flashed to an AR-5RM v0.22 with the
+The baseline firmware transmits on Low, Mid and High. The output power hasn't been
+measured, so check it into a dummy load first. The download in release v0.2.0 is Low power only.
+
+On December 22, 2026 that Low-power version was flashed to an AR-5RM v0.22 with the
 command-line tool. Its channels, settings and calibration stayed the same, and nine apps
 opened and closed normally: SETTINGS, TEXT, CHAN MGR, SEARCH/QT SCAN, SATELLITE RX,
 SCRAMBLE LAB, ARCADE, TX LAB and FM. Transmitting and the other apps haven't been tested
@@ -246,7 +249,7 @@ Run them from the `UV-5RM Custom Firmware` folder.
 
 | Firmware file | What it is |
 |---|---|
-| [AR-5RM_NRF_BASELINE.BF](AR-5RM%20Firmware/AR-5RM_NRF_BASELINE.BF) | The newest, and the one in the CPS. No apps installed. Transmits on Low power only. Tested on v0.22. |
+| [AR-5RM_NRF_BASELINE.BF](AR-5RM%20Firmware/AR-5RM_NRF_BASELINE.BF) | The newest, and the one in the CPS. No apps installed. Low, Mid and High power. The same firmware limited to Low power was tested on v0.22. |
 | [AR-5RM_NRF_CLEAN.BF](AR-5RM%20Firmware/AR-5RM_NRF_CLEAN.BF) | The previous design, in use on v0.21 and v0.22 |
 | [AR-5RM_NRF_ROUNDED.BF](AR-5RM%20Firmware/AR-5RM_NRF_ROUNDED.BF) | The oldest, tested on v0.21 and v0.22 |
 
@@ -296,7 +299,7 @@ always use the Night Ops colors.
 | The CPS finds no radio | Turn the radio on to its normal screen, push the plug in fully, and close other programs that use the port. |
 | No serial port is listed | Check that the cable's driver is installed, and use Chrome or Edge. |
 | Flashing doesn't start | The screen must be black. Turn the radio off and repeat step 4, holding both side buttons before you turn it on. |
-| `TX PROHIBITED` when you press PTT | For safety, the AR-5RM blocks transmit every time it's turned on. In the SETTINGS app, set `TXINH` to `OFF`. You need to do this after each start. If it still says so, set the power to Low (hold **8**): the baseline firmware refuses to transmit on Mid and High. |
+| `TX PROHIBITED` when you press PTT | For safety, the AR-5RM blocks transmit every time it's turned on. In the SETTINGS app, set `TXINH` to `OFF`. You need to do this after each start. If it still says so, the frequency is outside 136-174, 220-260 and 400-520 MHz, or the radio has no factory power calibration for it. |
 
 ### With the command line
 
@@ -415,7 +418,7 @@ sets a Super Mario one but only runs on one specific radio, so copy and edit it 
 | **Menu** | Open the apps |
 | **Band** | Choose a channel group. In the list, **Menu** selects one, and holding **Menu** selects it and starts scanning. |
 | Hold **#** | Start scanning. **Up** and **Down** set the direction, and **#** (held) or **Exit** stops. |
-| Hold **8** | Change the power level. The baseline firmware only transmits on Low. |
+| Hold **8** | Change the power level: Low, Mid or High |
 | Hold **\*** | Lock or unlock the keys |
 | **\*** | Dial DTMF. Hold **Exit** to leave. |
 | Side keys | Whatever you set on the CPS's **Side keys** page or in `SETTINGS` → `KEYS` |
@@ -484,8 +487,8 @@ cargo build --release --manifest-path firmware-source/Cargo.toml --config firmwa
 py source-changes/elf2bin.py C:/t/fw/thumbv7em-none-eabi/release/bf5rh-fw fw.bin
 ```
 
-For AR-5RM NRF, use Rust 1.99.1, add `--features ar5rm-nrf` to the Cargo
-command, and set the size flags in the same PowerShell session before building.
+For AR-5RM NRF, use Rust 1.99.1, add `--features ar5rm-nrf,ar5rm-nrf-bench-full-power`
+to the Cargo command (`ar5rm-nrf` alone transmits on Low only), and set the size flags in the same PowerShell session before building.
 
 ```powershell
 $env:RUSTFLAGS = '-C link-arg=-Tlink.x -C link-arg=--icf=all -C llvm-args=-enable-machine-outliner=always'

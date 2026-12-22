@@ -461,7 +461,8 @@ function renderYetiThemes() {
 /* ---------- firmware this CPS recognizes ---------- */
 /* SHA-256 of the .BF files the projects publish, so one for another radio is caught before it is flashed. */
 const KNOWN_FIRMWARE = {
-  "edb886a0c2bcce13923c6ab091fd3db919bd20adc51041d389ef10bb66dd0acf": ["ar5rm", "the AR-5RM NRF baseline"],
+  "a6a002468e61ef3df7976ac63ab94b69570a118309aba6ffafa07902bc0693d2": ["ar5rm", "the AR-5RM NRF baseline"],
+  "edb886a0c2bcce13923c6ab091fd3db919bd20adc51041d389ef10bb66dd0acf": ["ar5rm", "the AR-5RM NRF baseline v0.2.0, Low power only"],
   "b948bc4a58f54c1c383bb84fe2bc28ccde220f4dea5e4a80b27f4facf1058b12": ["ar5rm", "the AR-5RM NRF CLEAN build"],
   "cb85e213682bb96dfa8718642719b8c5714ef204b18c029ff353bd0c1328bf94": ["ar5rm", "the AR-5RM NRF ROUNDED build"],
   "a36e06a8037e4920460a150b46a915b5360f6be5c7a28a397e3ed2c527520042": ["uv5rm", "UV-5RM Radio Mod"],
