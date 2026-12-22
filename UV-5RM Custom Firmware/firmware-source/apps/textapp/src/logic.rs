@@ -14,92 +14,8 @@ use bf5rh_abi::{Api, AppEvent, AppResult};
 use app_theme::pal;
 
 #[cfg(target_os = "none")]
-mod bus {
-    use core::ptr::{read_volatile, write_volatile};
-
-    const A: usize = 0x4800_0000;
-    const C: usize = 0x4800_0800;
-    const CFGR: usize = 0x00;
-    const PULL: usize = 0x0C;
-    const IDT: usize = 0x10;
-    const SCR: usize = 0x18;
-    const CLR: usize = 0x28;
-    const LE: u32 = 1 << 13; // PC13
-    const SCK: u32 = 1 << 2; // PA2
-    const SDA: u32 = 1 << 3; // PA3
-    const SDA_FIELD: u32 = 3 << 6;
-
-    fn set(port: usize, bit: u32, high: bool) {
-        let reg = port + if high { SCR } else { CLR };
-        unsafe { write_volatile(reg as *mut u32, bit) };
-    }
-
-    /// At least the driver's 1 us at 120 MHz.
-    fn pause() {
-        for _ in 0..40 {
-            unsafe { core::arch::asm!("nop") };
-        }
-    }
-
-    fn bits(byte: u8) {
-        let mut mask = 0x80u8;
-        while mask != 0 {
-            set(A, SCK, false);
-            set(A, SDA, byte & mask != 0);
-            pause();
-            set(A, SCK, true);
-            pause();
-            mask >>= 1;
-        }
-    }
-
-    fn sda_output(output: bool) {
-        unsafe {
-            let cfg = read_volatile((A + CFGR) as *const u32) & !SDA_FIELD;
-            write_volatile((A + CFGR) as *mut u32, cfg | if output { 1 << 6 } else { 0 });
-            let pull = read_volatile((A + PULL) as *const u32) & !SDA_FIELD;
-            write_volatile((A + PULL) as *mut u32, pull | if output { 0 } else { 1 << 6 });
-        }
-    }
-
-    pub fn write(addr: u8, value: u16) {
-        set(C, LE, false);
-        pause();
-        bits(addr & 0x7F);
-        bits((value >> 8) as u8);
-        bits(value as u8);
-        set(C, LE, true);
-        pause();
-        set(A, SCK, false);
-    }
-
-    pub fn read(addr: u8) -> u16 {
-        set(C, LE, false);
-        pause();
-        bits(addr | 0x80);
-        set(A, SCK, false);
-        pause();
-        sda_output(false);
-        pause();
-        let mut data = 0u16;
-        for _ in 0..16 {
-            data <<= 1;
-            set(A, SCK, true);
-            if unsafe { read_volatile((A + IDT) as *const u32) } & SDA != 0 {
-                data |= 1;
-            }
-            pause();
-            set(A, SCK, false);
-            pause();
-        }
-        sda_output(true);
-        set(C, LE, true);
-        pause();
-        set(A, SDA, false);
-        set(A, SCK, false);
-        data
-    }
-}
+#[path = "../../rf_bus.rs"]
+mod bus;
 
 #[cfg(not(target_os = "none"))]
 mod bus {
@@ -127,9 +43,8 @@ const F6: u8 = 1; // 6x10
 const SCREEN_W: u16 = 160;
 const COLS: usize = 26;
 
-const TITLE_Y: i16 = 0;
-const KEYS_Y: i16 = 13;
-const MSG_Y: i16 = 30;
+const KEYS_Y: i16 = 15;
+const MSG_Y: i16 = 34;
 const MSG_ROWS: usize = 6;
 const COMP_Y: i16 = 97;
 const HINT_Y: i16 = 119;
@@ -1214,15 +1129,12 @@ fn text(api: &Api, x: i16, y: i16, s: &[u8], fg: u16, bg: u16, font: u8) {
 }
 
 fn draw_title(api: &Api, s: &State) {
-    let p = pal();
-    (api.fill_rect)(0, TITLE_Y, SCREEN_W, 12, p.card);
     let mut l = Line::new();
-    l.push(b"TEXT ");
     let mut f = [0u8; 12];
     let n = (api.fmt_freq)(s.hz, f.as_mut_ptr()) as usize;
     l.push(&f[..n]);
     l.push(if s.high_power { b" HIGH" } else { b" LOW" });
-    text(api, 4, TITLE_Y + 1, l.as_slice(), p.text, p.card, F6);
+    app_theme::title(api, b"TEXT", l.as_slice());
 }
 
 fn slot_back(s: &State, back: u16) -> u16 {
@@ -1237,7 +1149,7 @@ fn draw_msgs(api: &Api, s: &State) {
     let p = pal();
     (api.fill_rect)(0, MSG_Y, SCREEN_W, MSG_ROWS as u16 * 10, p.bg);
     if s.log_count == 0 {
-        text(api, 4, MSG_Y, b"NO MESSAGES YET", p.dim, p.bg, F6);
+        text(api, 2, MSG_Y, b"NO MESSAGES YET", p.dim, p.bg, F6);
         return;
     }
     // Fit as many messages as possible, ending at the one scrolled to.

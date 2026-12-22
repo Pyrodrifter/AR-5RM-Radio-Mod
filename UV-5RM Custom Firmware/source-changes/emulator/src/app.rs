@@ -36,23 +36,59 @@ pub enum ChannelDisplayMode {
     NameFreq,
 }
 
+/// Values a test can pin so a home-screen state can be drawn on demand.
+#[derive(Clone, Copy)]
+pub struct Pinned {
+    pub battery: (u8, u16),
+    pub power_save: bool,
+    pub mode: &'static str,
+    pub rx_blink: Option<bool>,
+    pub peak: Option<(usize, i32)>,
+    pub rssi_raw: Option<u16>,
+    pub dtmf: Option<&'static [u8]>,
+    pub notice: bool,
+    pub range_err: bool,
+    pub range_typed: &'static str,
+}
+
+/// The firmware's `app::modes::ChanMode`, as far as the menu needs it.
+pub struct ChanMode {
+    pub name: &'static str,
+}
+
+pub fn modes_table() -> &'static [ChanMode] {
+    static MODES: [ChanMode; 8] = [
+        ChanMode { name: "ALL" },
+        ChanMode { name: "MARINE" },
+        ChanMode { name: "MURS" },
+        ChanMode { name: "FRS" },
+        ChanMode { name: "GMRS" },
+        ChanMode { name: "PMR446" },
+        ChanMode { name: "LOCAL" },
+        ChanMode { name: "CUSTOM RANGE" },
+    ];
+    &MODES
+}
+
+pub const FIRMWARE_VERSION: &str = "v1.0-emulator";
+
 #[derive(Clone, Copy)]
 pub struct Side {
-    channel_mode: bool,
-    channel: u16,
-    name: [u8; 12],
-    ch_rx_hz: u32,
-    ch_tx_hz: u32,
-    ch_tx_blank: bool,
-    vfo_hz: u32,
-    offset_hz: u32,
-    dir: u8,
-    modulation: Modulation,
-    power: Power,
-    wide: bool,
-    sub_rx: SubAudio,
-    sub_tx: SubAudio,
-    reversed: bool,
+    pub channel_mode: bool,
+    pub channel: u16,
+    pub name: [u8; 12],
+    pub ch_rx_hz: u32,
+    pub ch_tx_hz: u32,
+    pub ch_tx_blank: bool,
+    pub vfo_hz: u32,
+    pub offset_hz: u32,
+    pub dir: u8,
+    pub modulation: Modulation,
+    pub power: Power,
+    pub wide: bool,
+    pub sub_rx: SubAudio,
+    pub sub_tx: SubAudio,
+    pub reversed: bool,
 }
 
 impl Side {
@@ -93,13 +129,16 @@ impl Storage {
     }
 }
 
-pub struct App {
+/// The lifetime is only there because the firmware's `App` has one.
+pub struct App<'a> {
+    _radio: std::marker::PhantomData<&'a ()>,
+    pub pinned: Pinned,
     storage: Storage,
-    sides: [Side; 2],
-    master: usize,
-    input: [u8; 6],
-    input_len: usize,
-    key_lock: bool,
+    pub sides: [Side; 2],
+    pub master: usize,
+    pub input: [u8; 6],
+    pub input_len: usize,
+    pub key_lock: bool,
     transmitting: bool,
     tx_prohibited: bool,
     tx_since: Instant,
@@ -138,9 +177,22 @@ fn read_channel(nor: &[u8], num: u16) -> Option<Channel> {
     (!rec.iter().all(|&b| b == 0xFF)).then(|| Channel::from_bytes(rec))
 }
 
-impl App {
-    pub fn new(settings: Settings, master_hz: u32) -> App {
+impl App<'_> {
+    pub fn new(settings: Settings, master_hz: u32) -> Self {
         App {
+            _radio: std::marker::PhantomData,
+            pinned: Pinned {
+                battery: (4, 790),
+                power_save: false,
+                mode: "ALL",
+                rx_blink: None,
+                peak: None,
+                rssi_raw: None,
+                dtmf: None,
+                notice: false,
+                range_err: false,
+                range_typed: "",
+            },
             storage: Storage,
             sides: [Side::vfo(master_hz), Side::vfo(446_006_250)],
             master: 0,
@@ -164,7 +216,7 @@ impl App {
         self.side_freq_hz(self.master)
     }
 
-    fn load_channel(&mut self, side: usize, num: u16, nor: &[u8]) -> bool {
+    pub fn load_channel(&mut self, side: usize, num: u16, nor: &[u8]) -> bool {
         let Some(ch) = read_channel(nor, num) else { return false };
         let s = &mut self.sides[side];
         s.channel = num;
@@ -215,6 +267,9 @@ impl App {
         self.open = signal || self.monitor;
         // raw - 170 = dBm: about S9+10 with a signal, the noise floor without.
         self.rssi_raw = if signal { 110 + (noise % 6) as u16 } else { 42 + (noise % 5) as u16 };
+        if let Some(raw) = self.pinned.rssi_raw {
+            self.rssi_raw = raw;
+        }
         if self.notice_until.is_some_and(|t| Instant::now() > t) {
             self.notice_until = None;
         }
@@ -356,13 +411,13 @@ impl App {
         self.open
     }
     pub fn battery_bars(&self) -> u8 {
-        4
+        self.pinned.battery.0
     }
     pub fn battery_voltage_cv(&self) -> u16 {
-        790
+        self.pinned.battery.1
     }
     pub fn chan_mode_short(&self) -> &'static str {
-        "ALL"
+        self.pinned.mode
     }
     pub fn channel_display_mode(&self) -> ChannelDisplayMode {
         match self.settings.channel_display_mode {
@@ -375,16 +430,16 @@ impl App {
         if self.sides[self.master].channel_mode { self.input_len } else { 0 }
     }
     pub fn dtmf_dial_active(&self) -> bool {
-        false
+        self.pinned.dtmf.is_some()
     }
     pub fn dtmf_dial_capacity(&self) -> usize {
-        0
+        16
     }
-    pub fn dtmf_dial_digit(&self, _idx: usize) -> u8 {
-        0
+    pub fn dtmf_dial_digit(&self, idx: usize) -> u8 {
+        self.pinned.dtmf.map_or(0, |d| d[idx])
     }
     pub fn dtmf_dial_len(&self) -> usize {
-        0
+        self.pinned.dtmf.map_or(0, |d| d.len())
     }
     pub fn dual_standby_enabled(&self) -> bool {
         self.settings.dual_standby
@@ -405,10 +460,10 @@ impl App {
         self.transmitting
     }
     pub fn last_signal_peak(&self) -> Option<(usize, i32)> {
-        None
+        self.pinned.peak
     }
     pub fn last_signal_side(&self) -> Option<usize> {
-        self.open.then_some(self.master)
+        self.pinned.peak.map(|p| p.0).or(self.open.then_some(self.master))
     }
     pub fn master_index(&self) -> usize {
         self.master
@@ -417,10 +472,10 @@ impl App {
         self.mic
     }
     pub fn no_channels_notice(&self) -> bool {
-        self.notice_until.is_some()
+        self.pinned.notice || self.notice_until.is_some()
     }
     pub fn power_save_active(&self) -> bool {
-        false
+        self.pinned.power_save
     }
     pub fn rssi_dbm(&self) -> i32 {
         self.rssi_raw as i32 - 170
@@ -429,7 +484,7 @@ impl App {
         self.open
     }
     pub fn rx_blink_on(&self) -> bool {
-        (self.started.elapsed().as_millis() / 400) % 2 == 0
+        self.pinned.rx_blink.unwrap_or((self.started.elapsed().as_millis() / 400) % 2 == 0)
     }
     pub fn s_meter_level(&self) -> u8 {
         let pos = (-self.rssi_dbm()).clamp(53, 141);
@@ -517,6 +572,58 @@ impl App {
     pub fn watching_index(&self) -> usize {
         self.master
     }
+
+    // ---- what ui/scan.rs and ui/modes.rs read ----
+
+    pub fn scan_direction_up(&self) -> bool {
+        true
+    }
+    pub fn watching_is_channel_mode(&self) -> bool {
+        self.side_is_channel_mode(self.master)
+    }
+    pub fn watching_channel_num(&self) -> u16 {
+        self.side_channel_num(self.master)
+    }
+    pub fn watching_freq_hz(&self) -> u32 {
+        self.side_freq_hz(self.master)
+    }
+    pub fn chan_mode_name(&self) -> &'static str {
+        modes_table()[self.chan_mode_index()].name
+    }
+    pub fn chan_mode_index(&self) -> usize {
+        if self.pinned.mode == "ALL" { 0 } else { 7 }
+    }
+    pub fn mode_menu_index(&self) -> usize {
+        2
+    }
+    pub fn range_hz(&self) -> (u32, u32) {
+        (144_000_000, 148_000_000)
+    }
+    pub fn range_stage(&self) -> u8 {
+        u8::from(!self.pinned.range_typed.is_empty())
+    }
+    pub fn range_err(&self) -> bool {
+        self.pinned.range_err
+    }
+    pub fn range_step_deci_hz(&self) -> u32 {
+        1250
+    }
+    pub fn range_input_len(&self) -> usize {
+        self.pinned.range_typed.len()
+    }
+    pub fn range_input_write(&self, w: &mut dyn core::fmt::Write) {
+        w.write_str(self.pinned.range_typed).ok();
+    }
+}
+
+/// Same as app/mod.rs.
+pub fn s_meter_s_number_of(dbm: i32) -> u8 {
+    map((-dbm).clamp(53, 141), 141, 93, 1, 9).clamp(1, 9) as u8
+}
+
+/// Same as app/mod.rs.
+pub fn s_meter_over_s9_of(dbm: i32) -> i32 {
+    (93 - (-dbm).clamp(53, 141)).max(0)
 }
 
 /// Same as app/mod.rs.

@@ -1,10 +1,10 @@
 use crate::ui::fonts::FONT_9X18;
 use super::theme;
-use super::list::{draw_list, Cache, ListSource};
+use super::list::{draw_list, title_bar, Cache, ListSource};
+use super::standby::{panel, text};
 use super::{TextBuf, SCREEN_H};
 use crate::app::{self, modes_table};
 use core::fmt::Write as _;
-use crate::ui::fonts::FONT_6X10;
 use embedded_graphics::mono_font::MonoTextStyle;
 use embedded_graphics::pixelcolor::Rgb565;
 use embedded_graphics::prelude::*;
@@ -72,22 +72,18 @@ impl RangeCache {
     }
 }
 
-fn small<D>(lcd: &mut D, s: &str, y: i32, color: Rgb565)
-where
-    D: DrawTarget<Color = Rgb565>,
-{
-    Text::new(s, Point::new(4, y), MonoTextStyle::new(&FONT_6X10, color))
-        .draw(lcd)
-        .ok();
-}
-
+/// One end of the range, on a bracketed card while it is the one being typed.
 fn field<D>(lcd: &mut D, label: &str, value: &str, y: i32, active: bool)
 where
     D: DrawTarget<Color = Rgb565>,
 {
-    let color = if active { theme::t().value } else { theme::t().text };
-    small(lcd, label, y, color);
-    Text::new(value, Point::new(52, y + 2), MonoTextStyle::new(&FONT_9X18, color))
+    let t = theme::t();
+    let color = if active { t.accent } else { t.text };
+    if active {
+        panel(lcd, y, 26, 5, color);
+    }
+    text(lcd, label, 11, y + 8, color);
+    Text::new(value, Point::new(56, y + 17), MonoTextStyle::new(&FONT_9X18, color))
         .draw(lcd)
         .ok();
 }
@@ -116,9 +112,10 @@ where
     cache.snap = Some(snap);
 
     super::clear_strip(lcd, 0, SCREEN_H);
-    small(lcd, "CUSTOM RANGE (MHZ)", 12, theme::t().accent);
+    let t = theme::t();
+    title_bar(lcd, "CUSTOM RANGE", "MHZ");
 
-    for (stage, label, hz, y) in [(0u8, "START", lo, 40), (1u8, "STOP", hi, 66)] {
+    for (stage, label, hz, y) in [(0u8, "START", lo, 22), (1u8, "STOP", hi, 50)] {
         let mut value: TextBuf<8> = TextBuf::new();
         if snap.stage == stage && snap.typed_len > 0 {
             value.write_str(typed.as_str()).ok();
@@ -128,16 +125,16 @@ where
         field(lcd, label, value.as_str(), y, snap.stage == stage);
     }
 
-    let mut step: TextBuf<20> = TextBuf::new();
+    let mut step: TextBuf<24> = TextBuf::new();
     step.write_str("STEP ").ok();
     super::num(&mut step, snap.step as u32 / 100, 1);
     step.write_str(".").ok();
     super::num(&mut step, snap.step as u32 % 100, 2);
-    step.write_str(" KHZ UP/DN").ok();
-    small(lcd, step.as_str(), 90, theme::t().text);
+    step.write_str(" KHZ  UP/DN").ok();
+    text(lcd, step.as_str(), 11, 82, t.text);
 
     if snap.err {
-        small(lcd, "BAD RANGE, TRY AGAIN", 106, theme::t().alert);
+        text(lcd, "BAD RANGE, TRY AGAIN", 11, 97, t.alert);
     }
-    small(lcd, "MENU NEXT  EXIT BACK", 120, theme::t().dim);
+    text(lcd, "MENU NEXT  EXIT BACK", 11, 114, t.dim);
 }

@@ -14,14 +14,16 @@ const F9: u8 = 2; // 9x18
 const SCREEN_W: i16 = 160;
 const SCREEN_H: i16 = 128;
 
-const TITLE_Y: i16 = 4;
-const FREQ_Y: i16 = 30;
-const STATUS_CLEAR_Y: i16 = 58;
+const FREQ_Y: i16 = 31;
+/// The card with the readout.
+const CARD_Y: i16 = 24;
+const CARD_H: u16 = 64;
+const STATUS_CLEAR_Y: i16 = 55;
 const STATUS_CLEAR_H: i16 = 28;
-const STATUS_Y: i16 = 61;
+const STATUS_Y: i16 = 56;
 const TONE_X: i16 = 90;
-const HINT_Y: i16 = 111;
-const SWITCH_Y: i16 = 99;
+const HINT_Y: i16 = 114;
+const SWITCH_Y: i16 = 101;
 
 /// Search is the second part of the SEARCH QT package.
 const SEG_SEARCH: u8 = 1;
@@ -247,7 +249,7 @@ fn text(api: &Api, x: i16, y: i16, s: &[u8], fg: u16, bg: u16, font: u8) {
 }
 
 fn clear_strip(api: &Api, y: i16, h: i16) {
-    (api.fill_rect)(0, y, SCREEN_W as u16, h as u16, pal().bg);
+    (api.fill_rect)(8, y, SCREEN_W as u16 - 16, h as u16, pal().card);
 }
 
 fn draw(api: &Api) -> AppResult {
@@ -271,12 +273,13 @@ fn draw(api: &Api) -> AppResult {
 
 fn full_redraw(api: &Api) {
     (api.fill_rect)(0, 0, SCREEN_W as u16, SCREEN_H as u16, pal().bg);
-    text(api, 4, TITLE_Y, b"QT SCAN", pal().text, pal().bg, F6);
+    app_theme::title(api, b"QT SCAN", b"");
+    app_theme::row(api, CARD_Y, CARD_H, true);
 
     let freq = (api.get_master_freq)();
     let mut buf = [0u8; 12];
     let n = (api.fmt_freq)(freq, buf.as_mut_ptr()) as usize;
-    text(api, 4, FREQ_Y, &buf[..n], pal().text, pal().bg, F9);
+    text(api, 8, FREQ_Y, &buf[..n], pal().text, pal().card, F9);
 
     let st = unsafe { &STATE };
     draw_status(
@@ -287,8 +290,8 @@ fn full_redraw(api: &Api) {
         },
     );
 
-    text(api, 4, SWITCH_Y, b"1 SEARCH", pal().dim, pal().bg, F6);
-    text(api, 4, HINT_Y, b"MENU SAVE  EXIT", pal().dim, pal().bg, F6);
+    text(api, 8, SWITCH_Y, b"1 SEARCH", pal().dim, pal().bg, F6);
+    text(api, 8, HINT_Y, b"MENU SAVE  EXIT", pal().dim, pal().bg, F6);
 }
 
 fn draw_status(api: &Api, snap: &Snap) {
@@ -297,19 +300,19 @@ fn draw_status(api: &Api, snap: &Snap) {
         Phase::Detecting => b"DETECTING...",
         Phase::Found => b"FOUND",
     };
-    text(api, 4, STATUS_Y, status, pal().text, pal().bg, F6);
+    text(api, 8, STATUS_Y, status, pal().text, pal().card, F6);
 
     if snap.phase == Phase::Found {
         let mut buf = [0u8; 16];
         let n = (api.subaudio_format)(snap.tone_index, buf.as_mut_ptr(), 16)
             as usize;
-        text(api, TONE_X, STATUS_Y, &buf[..n], pal().ok, pal().bg, F6);
+        text(api, TONE_X, STATUS_Y, &buf[..n], pal().ok, pal().card, F6);
 
         let twin = dcs_twin(snap.tone_index);
         if twin >= 0 {
             let n = (api.subaudio_format)(twin, buf.as_mut_ptr(), 16) as usize;
-            text(api, 4, TWIN_Y, b"SAME AS", pal().dim, pal().bg, F6);
-            text(api, TONE_X, TWIN_Y, &buf[..n], pal().ok, pal().bg, F6);
+            text(api, 8, TWIN_Y, b"SAME AS", pal().dim, pal().card, F6);
+            text(api, TONE_X, TWIN_Y, &buf[..n], pal().ok, pal().card, F6);
         }
     }
 }

@@ -39,19 +39,10 @@ const FW9: i16 = 9;
 
 const SCREEN_W: i16 = 160;
 const SCREEN_H: i16 = 128;
-const RIGHT_MARGIN: i16 = 4;
+const RIGHT_MARGIN: i16 = 7;
 
-const HEADER_HEIGHT: i16 = 22;
-const FREQ_CLEAR_Y: i16 = 26;
-const FREQ_CLEAR_H: i16 = 46;
-const FREQ_TOP: i16 = 29;
-const STATUS_CLEAR_Y: i16 = 73;
-const STATUS_CLEAR_H: i16 = 16;
-const STATUS_TOP: i16 = 76;
-const FOOTER_Y: i16 = 91;
-const PICKER_FOOTER_Y: i16 = 110;
-const ROW_HEIGHT: i16 = 22;
-const VISIBLE_ROWS: usize = 4;
+const HINT_PAGES: u8 = 4;
+const HINT_PERIOD_100US: u32 = 35_000;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mode {
@@ -128,6 +119,8 @@ struct State {
     channels: [u16; CHANNEL_COUNT],
     input: [u8; FREQ_INPUT_DIGITS],
     input_len: usize,
+    hint: u8,
+    hint_100us: u32,
 }
 
 const EMPTY_CHANNELS: [u16; CHANNEL_COUNT] = [CHANNEL_EMPTY; CHANNEL_COUNT];
@@ -144,37 +137,11 @@ static mut STATE: State = State {
     channels: EMPTY_CHANNELS,
     input: [0u8; FREQ_INPUT_DIGITS],
     input_len: 0,
+    hint: 0,
+    hint_100us: 0,
 };
 
 static mut API_PTR: *const Api = core::ptr::null();
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum View {
-    Tuning,
-    Picker,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-struct Snap {
-    view: View,
-    channel_mode: bool,
-    channel_index: u8,
-    input_len: usize,
-    input_digits: [u8; FREQ_INPUT_DIGITS],
-    deci_mhz: u16,
-    status: Status,
-    picker_selected: u8,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Status {
-    Signal(u8),
-    Seeking,
-    Scanning(u8),
-    Notice(Notice),
-}
-
-static mut LAST_SNAP: Option<Snap> = None;
 
 #[no_mangle]
 pub extern "C" fn app_entry(api: &Api, ev: AppEvent) -> AppResult {
@@ -216,6 +183,8 @@ fn enter(api: &Api) -> AppResult {
             channels: ch,
             input: [0u8; FREQ_INPUT_DIGITS],
             input_len: 0,
+            hint: 0,
+            hint_100us: 0,
         };
         LAST_SNAP = None;
     }
@@ -560,6 +529,11 @@ fn tick(api: &Api, dt_100us: u32) -> AppResult {
             (*core::ptr::addr_of_mut!(STATE.meter)).update((status >> 8) as u8, dt_100us);
         }
         STATE.notice_remaining_100us = STATE.notice_remaining_100us.saturating_sub(dt_100us);
+        STATE.hint_100us += dt_100us;
+        if STATE.hint_100us >= HINT_PERIOD_100US {
+            STATE.hint_100us = 0;
+            STATE.hint = (STATE.hint + 1) % HINT_PAGES;
+        }
         if STATE.notice_remaining_100us == 0 {
             STATE.notice = Notice::None;
         }
@@ -636,6 +610,56 @@ fn tick(api: &Api, dt_100us: u32) -> AppResult {
 }
 
 // UI
+//
+// Header with the signal staircase, the frequency in large digits, a tuning
+// dial for the broadcast band, a strip saying what UP/DN will do (or the
+// latest notice), and one line of key help that cycles through the keys.
+
+const HEADER_H: i16 = 14;
+const FREQ_TOP: i16 = 21;
+const FREQ_CLEAR_Y: i16 = 18;
+const FREQ_CLEAR_H: i16 = 32;
+const DIAL_CLEAR_Y: i16 = 53;
+const DIAL_CLEAR_H: i16 = 24;
+const DIAL_LINE: i16 = 62;
+const DIAL_LEFT: i16 = 8;
+const DIAL_SPAN: i16 = 138;
+const STRIP_Y: i16 = 85;
+const STRIP_H: i16 = 18;
+const FOOTER_Y: i16 = 110;
+const PICKER_FOOTER_Y: i16 = 110;
+const ROW_HEIGHT: i16 = 22;
+const VISIBLE_ROWS: usize = 4;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum View {
+    Tuning,
+    Picker,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Snap {
+    view: View,
+    channel_mode: bool,
+    channel_index: u8,
+    input_len: usize,
+    input_digits: [u8; FREQ_INPUT_DIGITS],
+    deci_mhz: u16,
+    signal: u8,
+    status: Status,
+    hint: u8,
+    picker_selected: u8,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Status {
+    Idle,
+    Seeking,
+    Scanning(u8),
+    Notice(Notice),
+}
+
+static mut LAST_SNAP: Option<Snap> = None;
 
 fn clear_strip(api: &Api, y: i16, h: i16) {
     (api.fill_rect)(0, y, SCREEN_W as u16, h as u16, pal().bg);
@@ -643,6 +667,10 @@ fn clear_strip(api: &Api, y: i16, h: i16) {
 
 fn text(api: &Api, x: i16, y: i16, s: &[u8], fg: u16, bg: u16, font: u8) {
     (api.draw_text)(x, y, s.as_ptr(), s.len() as u16, fg, bg, font);
+}
+
+fn centered(api: &Api, y: i16, s: &[u8], fg: u16, bg: u16) {
+    text(api, (SCREEN_W - s.len() as i16 * FW6) / 2, y, s, fg, bg, F6);
 }
 
 fn fmt_deci(api: &Api, deci: u16, out: &mut [u8; 8]) -> usize {
@@ -653,6 +681,16 @@ fn fmt_deci(api: &Api, deci: u16, out: &mut [u8; 8]) -> usize {
     let n2 =
         (api.fmt_u32)(tenth, unsafe { out.as_mut_ptr().add(n1 + 1) }) as usize;
     n1 + 1 + n2
+}
+
+fn two_digits(value: u8) -> [u8; 2] {
+    [b'0' + value / 10, b'0' + value % 10]
+}
+
+fn preset_label(index: u8) -> [u8; 9] {
+    let mut label = *b"PRESET 00";
+    label[7..].copy_from_slice(&two_digits(index + 1));
+    label
 }
 
 fn capture() -> Snap {
@@ -668,12 +706,14 @@ fn capture() -> Snap {
             input_len: STATE.input_len,
             input_digits: STATE.input,
             deci_mhz: STATE.deci_mhz,
+            signal: if STATE.phase == Phase::Tuning { STATE.meter.level } else { 0 },
             status: match STATE.phase {
                 Phase::Seeking { .. } => Status::Seeking,
                 Phase::AutoScan { .. } => Status::Scanning(STATE.scan_added),
                 _ if STATE.notice != Notice::None => Status::Notice(STATE.notice),
-                _ => Status::Signal(STATE.meter.level),
+                _ => Status::Idle,
             },
+            hint: STATE.hint,
             picker_selected,
         }
     }
@@ -682,44 +722,40 @@ fn capture() -> Snap {
 fn draw(api: &Api) -> AppResult {
     let snap = capture();
     let prev = unsafe { LAST_SNAP };
-    let first = prev.is_none();
 
     match snap.view {
-        View::Tuning => {
-            if first || prev.unwrap().view != View::Tuning {
-                full_redraw_tuning(api, &snap);
-            } else {
-                let p = prev.unwrap();
-                if (p.channel_mode, p.channel_index)
-                    != (snap.channel_mode, snap.channel_index)
-                {
-                    draw_header(api, &snap);
+        View::Tuning => match prev {
+            Some(p) if p.view == View::Tuning => {
+                if p.signal != snap.signal {
+                    draw_signal(api, snap.signal);
                 }
-                if p.channel_mode != snap.channel_mode
-                    || p.input_len != snap.input_len
-                    || p.input_digits != snap.input_digits
-                    || p.deci_mhz != snap.deci_mhz
-                {
-                    clear_strip(api, FREQ_CLEAR_Y, FREQ_CLEAR_H);
+                let freq_changed = (p.channel_mode, p.input_len, p.input_digits, p.deci_mhz)
+                    != (snap.channel_mode, snap.input_len, snap.input_digits, snap.deci_mhz);
+                if freq_changed {
                     draw_freq(api, &snap);
                 }
-                if p.status != snap.status {
-                    match (p.status, snap.status) {
-                        (Status::Signal(old), Status::Signal(new)) => {
-                            draw_signal_bars(api, new, old.min(new)..old.max(new));
-                        }
-                        _ => draw_status(api, &snap),
-                    }
+                if p.deci_mhz != snap.deci_mhz {
+                    draw_dial(api, snap.deci_mhz);
                 }
-                if p.channel_mode != snap.channel_mode
-                    || matches!(p.status, Status::Scanning(_)) != matches!(snap.status, Status::Scanning(_))
-                {
+                if freq_changed || p.status != snap.status || p.channel_index != snap.channel_index {
+                    draw_strip(api, &snap);
+                }
+                if (p.hint, p.channel_mode, p.status) != (snap.hint, snap.channel_mode, snap.status) {
                     draw_footer(api, &snap);
                 }
             }
-        }
+            _ => {
+                clear_strip(api, 0, SCREEN_H);
+                app_theme::title(api, b"FM RADIO", b"");
+                draw_signal(api, snap.signal);
+                draw_freq(api, &snap);
+                draw_dial(api, snap.deci_mhz);
+                draw_strip(api, &snap);
+                draw_footer(api, &snap);
+            }
+        },
         View::Picker => {
-            if first || prev.unwrap().view != View::Picker {
+            if prev.map(|p| p.view) != Some(View::Picker) {
                 full_redraw_picker(api, &snap);
             } else if prev.unwrap().picker_selected != snap.picker_selected {
                 draw_picker(api, &snap);
@@ -733,49 +769,24 @@ fn draw(api: &Api) -> AppResult {
     AppResult::Continue
 }
 
-fn full_redraw_tuning(api: &Api, snap: &Snap) {
-    clear_strip(api, 0, SCREEN_H);
-    draw_header(api, snap);
-    draw_freq(api, snap);
-    draw_status(api, snap);
-    draw_footer(api, snap);
-}
-
-fn draw_header(api: &Api, snap: &Snap) {
-    (api.fill_rect)(0, 0, SCREEN_W as u16, HEADER_HEIGHT as u16, pal().card);
-    text(api, 5, 2, b"FM RADIO", pal().text, pal().card, F9);
-    if snap.channel_mode {
-        let mut label = *b"PRESET 00";
-        label[7..].copy_from_slice(&two_digits(snap.channel_index + 1));
-        text(api, 101, 6, &label, pal().accent, pal().card, F6);
-    } else {
-        text(api, 119, 6, b"MANUAL", pal().accent, pal().card, F6);
-    }
-}
-
-fn two_digits(value: u8) -> [u8; 2] {
-    [b'0' + value / 10, b'0' + value % 10]
-}
-
-fn draw_footer(api: &Api, snap: &Snap) {
-    (api.fill_rect)(0, FOOTER_Y, SCREEN_W as u16, (SCREEN_H - FOOTER_Y) as u16, pal().card);
-    if matches!(snap.status, Status::Scanning(_)) {
-        text(api, 5, FOOTER_Y + 7, b"SCAN ADDS TO EMPTY SLOTS", pal().dim, pal().card, F6);
-        text(api, 5, FOOTER_Y + 21, b"EXIT  STOP AND SAVE", pal().text, pal().card, F6);
-    } else {
-        let arrows = if snap.channel_mode { b"UP/DN PRESET" } else { b"UP/DN TUNE  " };
-        let mode = if snap.channel_mode { b"V/M MANUAL " } else { b"V/M PRESETS" };
-        text(api, 5, FOOTER_Y + 2, arrows, pal().text, pal().card, F6);
-        text(api, 89, FOOTER_Y + 2, b"HOLD SEEK", pal().dim, pal().card, F6);
-        text(api, 5, FOOTER_Y + 14, b"MENU SAVE", pal().text, pal().card, F6);
-        text(api, 89, FOOTER_Y + 14, b"HOLD # SCAN", pal().dim, pal().card, F6);
-        text(api, 5, FOOTER_Y + 26, mode, pal().text, pal().card, F6);
-        text(api, 89, FOOTER_Y + 26, b"EXIT CLOSE", pal().dim, pal().card, F6);
+/// Ten rising bars at the right of the title, lit up to the signal level.
+fn draw_signal(api: &Api, level: u8) {
+    for i in 0..METER_THRESHOLDS.len() as u8 {
+        let h = 2 + i16::from(i);
+        let x = 122 + i16::from(i) * 3;
+        let color = if i >= level {
+            pal().card_hi
+        } else if i < 3 {
+            pal().warn
+        } else {
+            pal().ok
+        };
+        (api.fill_rect)(x, 12 - h, 2, h as u16, color);
     }
 }
 
 // Large digits drawn at four times their 5x7 pixel size.
-fn draw_big_frequency(api: &Api, value: &[u8]) {
+fn draw_big_frequency(api: &Api, value: &[u8], color: u16) {
     const DIGITS: [[u8; 7]; 10] = [
         [14,17,17,17,17,17,14], [4,12,4,4,4,4,14],
         [14,17,1,2,4,8,31], [30,1,1,14,1,1,30],
@@ -787,7 +798,7 @@ fn draw_big_frequency(api: &Api, value: &[u8]) {
     let mut x = (SCREEN_W - width - 18) / 2;
     for &c in value {
         if c == b'.' {
-            (api.fill_rect)(x + 2, FREQ_TOP + 24, 4, 4, pal().accent);
+            (api.fill_rect)(x + 2, FREQ_TOP + 24, 4, 4, color);
             x += 8;
             continue;
         }
@@ -798,7 +809,7 @@ fn draw_big_frequency(api: &Api, value: &[u8]) {
         for (row, &bits) in rows.iter().enumerate() {
             for col in 0..5 {
                 if bits & (1 << (4 - col)) != 0 {
-                    (api.fill_rect)(x + col * 4, FREQ_TOP + row as i16 * 4, 4, 4, pal().text);
+                    (api.fill_rect)(x + col * 4, FREQ_TOP + row as i16 * 4, 4, 4, color);
                 }
             }
         }
@@ -807,105 +818,173 @@ fn draw_big_frequency(api: &Api, value: &[u8]) {
 }
 
 fn draw_freq(api: &Api, snap: &Snap) {
-    if snap.input_len > 0 {
-        draw_freq_input(api, snap);
-    } else {
-        let mut buf = [0u8; 8];
-        let n = fmt_deci(api, snap.deci_mhz, &mut buf);
-        draw_big_frequency(api, &buf[..n]);
-    }
-    let unit = if snap.channel_mode && snap.input_len > 0 { b"CH " } else { b"MHz" };
-    text(api, 135, 47, unit, pal().dim, pal().bg, F6);
-    // A dial marker shows the tuned frequency within the broadcast band.
-    let offset = snap.deci_mhz.clamp(FREQ_LO_DECI_MHZ, FREQ_HI_DECI_MHZ) - FREQ_LO_DECI_MHZ;
-    let marker = 8 + (offset * 143 / (FREQ_HI_DECI_MHZ - FREQ_LO_DECI_MHZ)) as i16;
-    (api.fill_rect)(8, 65, 144, 2, pal().card_hi);
-    for x in [8, 44, 80, 116, 151] {
-        (api.fill_rect)(x, 67, 1, 3, pal().card_hi);
-    }
-    (api.fill_rect)(marker - 1, 62, 3, 8, pal().accent);
-}
-
-fn draw_freq_input(api: &Api, snap: &Snap) {
+    clear_strip(api, FREQ_CLEAR_Y, FREQ_CLEAR_H);
     let mut buf = [0u8; 8];
     let mut n = 0usize;
-    let len = snap.input_len;
-    if snap.channel_mode {
-        for pos in 0..CHANNEL_INPUT_DIGITS {
-            buf[n] = if pos < len {
-                b'0' + snap.input_digits[pos]
-            } else {
-                b'-'
-            };
-            n += 1;
-        }
-    } else {
-        for pos in 0..FREQ_INPUT_DIGITS {
-            if pos == 3 {
+    let typing = snap.input_len > 0;
+    if typing {
+        let (digits, point) = if snap.channel_mode {
+            (CHANNEL_INPUT_DIGITS, usize::MAX)
+        } else {
+            (FREQ_INPUT_DIGITS, 3)
+        };
+        for pos in 0..digits {
+            if pos == point {
                 buf[n] = b'.';
                 n += 1;
             }
-            buf[n] = if pos < len {
-                b'0' + snap.input_digits[pos]
-            } else {
-                b'-'
-            };
+            buf[n] = if pos < snap.input_len { b'0' + snap.input_digits[pos] } else { b'-' };
             n += 1;
         }
+    } else {
+        n = fmt_deci(api, snap.deci_mhz, &mut buf);
     }
-    draw_big_frequency(api, &buf[..n]);
+    draw_big_frequency(api, &buf[..n], if typing { pal().warn } else { pal().accent });
+    let unit = if snap.channel_mode && typing { b"CH " } else { b"MHz" };
+    text(api, 135, FREQ_TOP + 18, unit, pal().dim, pal().bg, F6);
 }
 
-fn draw_status(api: &Api, snap: &Snap) {
-    clear_strip(api, STATUS_CLEAR_Y, STATUS_CLEAR_H);
-    let mut label = *b"+00 ADDED";
-    let message: &[u8] = match snap.status {
-        Status::Signal(level) => {
-            text(api, 5, STATUS_TOP, b"SIGNAL", pal().dim, pal().bg, F6);
-            draw_signal_bars(api, level, 0..METER_THRESHOLDS.len() as u8);
-            return;
+fn dial_x(deci: u16) -> i16 {
+    let offset = deci.clamp(FREQ_LO_DECI_MHZ, FREQ_HI_DECI_MHZ) - FREQ_LO_DECI_MHZ;
+    DIAL_LEFT + (offset as i32 * DIAL_SPAN as i32 / (FREQ_HI_DECI_MHZ - FREQ_LO_DECI_MHZ) as i32) as i16
+}
+
+/// The band as a dial: a tick per MHz, labels every 4 MHz, saved presets as
+/// dots under the line and a needle at the tuned frequency.
+fn draw_dial(api: &Api, deci: u16) {
+    clear_strip(api, DIAL_CLEAR_Y, DIAL_CLEAR_H);
+    (api.fill_rect)(DIAL_LEFT, DIAL_LINE, DIAL_SPAN as u16 + 1, 1, pal().card_hi);
+    let mut mhz = 88u16;
+    while mhz <= 108 {
+        let x = dial_x(mhz * 10);
+        let major = mhz % 4 == 0;
+        let h = if major { 5 } else { 2 };
+        (api.fill_rect)(x, DIAL_LINE - h, 1, h as u16, if major { pal().dim } else { pal().card_hi });
+        if major {
+            let mut label = [0u8; 8];
+            let n = (api.fmt_u32)(mhz as u32, label.as_mut_ptr()) as usize;
+            text(api, x - n as i16 * 3, DIAL_LINE + 4, &label[..n], pal().dim, pal().bg, F6);
         }
+        mhz += 1;
+    }
+    for &f in channels().iter() {
+        if f != CHANNEL_EMPTY {
+            (api.fill_rect)(dial_x(f), DIAL_LINE + 1, 1, 2, pal().accent);
+        }
+    }
+    let x = dial_x(deci);
+    (api.fill_rect)(x - 1, DIAL_CLEAR_Y + 3, 3, (DIAL_LINE - DIAL_CLEAR_Y) as u16, pal().accent);
+}
+
+/// What UP/DN steps through, or a notice while one is showing.
+fn draw_strip(api: &Api, snap: &Snap) {
+    let bg = pal().card;
+    (api.fill_rect)(0, STRIP_Y, SCREEN_W as u16, STRIP_H as u16, bg);
+    let y = STRIP_Y + 4;
+    let mut found = *b"SCANNING  +00 FOUND";
+    let message: &[u8] = match snap.status {
         Status::Seeking => b"SEEKING...",
         Status::Scanning(added) => {
-            label[1..3].copy_from_slice(&two_digits(added));
-            text(api, 101, STATUS_TOP, &label, pal().text, pal().bg, F6);
-            b"SCANNING..."
+            found[11..13].copy_from_slice(&two_digits(added));
+            &found
         }
         Status::Notice(Notice::ScanDone { added, stopped }) => {
-            label[1..3].copy_from_slice(&two_digits(added));
-            text(api, 101, STATUS_TOP, &label, pal().text, pal().bg, F6);
-            if stopped { b"SCAN STOPPED" } else { b"SCAN DONE" }
+            let mut done = *b"SCAN DONE  +00 SAVED";
+            if stopped {
+                done[..9].copy_from_slice(b"STOPPED  ");
+            }
+            done[12..14].copy_from_slice(&two_digits(added));
+            centered(api, y, &done, pal().ok, bg);
+            return;
         }
-        Status::Notice(Notice::PresetsFull) => b"PRESETS FULL (30/30)",
-        Status::Notice(Notice::NoPresets) => b"NO PRESETS. HOLD # TO SCAN",
+        Status::Notice(Notice::PresetsFull) => b"ALL 30 PRESETS USED",
+        Status::Notice(Notice::NoPresets) => b"NO PRESETS - HOLD # SCAN",
         Status::Notice(Notice::Saved(slot)) => {
-            let mut saved = *b"SAVED TO PRESET 00";
+            let mut saved = *b"SAVED AS PRESET 00";
             saved[16..].copy_from_slice(&two_digits(slot));
-            text(api, 5, STATUS_TOP, &saved, pal().accent, pal().bg, F6);
+            centered(api, y, &saved, pal().ok, bg);
             return;
         }
         Status::Notice(Notice::SaveFailed) => b"COULD NOT SAVE PRESETS",
-        Status::Notice(Notice::None) => return,
+        Status::Notice(Notice::None) | Status::Idle => {
+            draw_presets(api, snap, y, bg);
+            return;
+        }
     };
-    text(api, 5, STATUS_TOP, message, pal().accent, pal().bg, F6);
+    centered(api, y, message, pal().accent, bg);
 }
 
-fn draw_signal_bars(api: &Api, level: u8, bars: core::ops::Range<u8>) {
-    for i in bars {
-        let color = if i < level { pal().accent } else { pal().card_hi };
-        (api.fill_rect)(56 + i16::from(i) * 10, STATUS_TOP + 2, 8, 6, color);
+fn draw_presets(api: &Api, snap: &Snap, y: i16, bg: u16) {
+    if snap.input_len > 0 {
+        let prompt: &[u8] = if snap.channel_mode { b"PRESET NUMBER 01-30" } else { b"FREQUENCY 87.5-108.0" };
+        centered(api, y, prompt, pal().warn, bg);
+        return;
+    }
+    let ch = channels();
+    let mut buf = [0u8; 8];
+    if snap.channel_mode {
+        let idx = snap.channel_index;
+        centered(api, y, &preset_label(idx), pal().accent, bg);
+        if let Some(p) = find_next_channel(&ch, idx, false).filter(|&p| p != idx) {
+            let n = fmt_deci(api, ch[p as usize], &mut buf);
+            text(api, 8, y, b"<", pal().dim, bg, F6);
+            text(api, 8 + FW6, y, &buf[..n], pal().dim, bg, F6);
+        }
+        if let Some(nx) = find_next_channel(&ch, idx, true).filter(|&nx| nx != idx) {
+            let n = fmt_deci(api, ch[nx as usize], &mut buf);
+            buf[n] = b'>';
+            text(api, SCREEN_W - RIGHT_MARGIN - (n as i16 + 1) * FW6, y, &buf[..n + 1], pal().dim, bg, F6);
+        }
+    } else {
+        text(api, 8, y, b"MANUAL", pal().accent, bg, F6);
+        let count = ch.iter().filter(|&&f| f != CHANNEL_EMPTY).count() as u8;
+        match ch.iter().position(|&f| f == snap.deci_mhz) {
+            Some(i) => {
+                let label = preset_label(i as u8);
+                text(api, SCREEN_W - RIGHT_MARGIN - 9 * FW6, y, &label, pal().ok, bg, F6);
+            }
+            None if count == 0 => {
+                text(api, SCREEN_W - RIGHT_MARGIN - 10 * FW6, y, b"NO PRESETS", pal().dim, bg, F6);
+            }
+            None => {
+                let mut saved = *b"00 PRESETS";
+                saved[..2].copy_from_slice(&two_digits(count));
+                text(api, SCREEN_W - RIGHT_MARGIN - 10 * FW6, y, &saved, pal().dim, bg, F6);
+            }
+        }
+    }
+}
+
+/// One line of key help, cycling through the keys every few seconds.
+fn draw_footer(api: &Api, snap: &Snap) {
+    let bg = pal().card;
+    (api.fill_rect)(0, FOOTER_Y, SCREEN_W as u16, (SCREEN_H - FOOTER_Y) as u16, bg);
+    let hint: &[u8] = if matches!(snap.status, Status::Scanning(_)) {
+        b"EXIT STOPS AND SAVES"
+    } else {
+        match (snap.hint, snap.channel_mode) {
+            (0, false) => b"UP/DN TUNE  HOLD SEEK",
+            (0, true) => b"UP/DN NEXT PRESET",
+            (1, false) => b"V/M PRESETS  MENU SAVE",
+            (1, true) => b"V/M MANUAL  MENU SAVE",
+            (2, _) => b"0-9 TYPE  HOLD # SCAN",
+            _ => b"EXIT CLOSES FM RADIO",
+        }
+    };
+    centered(api, FOOTER_Y + 3, hint, pal().dim, bg);
+    for i in 0..HINT_PAGES {
+        let color = if i == snap.hint { pal().accent } else { pal().card_hi };
+        (api.fill_rect)(SCREEN_W / 2 - 7 + i16::from(i) * 4, SCREEN_H - 4, 2, 2, color);
     }
 }
 
 fn full_redraw_picker(api: &Api, snap: &Snap) {
     clear_strip(api, 0, SCREEN_H);
-    (api.fill_rect)(0, 0, SCREEN_W as u16, HEADER_HEIGHT as u16, pal().card);
-    text(api, 5, 2, b"SAVE PRESET", pal().text, pal().card, F9);
     let mut freq = [0u8; 8];
     let len = fmt_deci(api, snap.deci_mhz, &mut freq);
-    text(api, SCREEN_W - RIGHT_MARGIN - len as i16 * FW6, 6, &freq[..len], pal().accent, pal().card, F6);
+    app_theme::title(api, b"SAVE AS", &freq[..len]);
     (api.fill_rect)(0, PICKER_FOOTER_Y, SCREEN_W as u16, (SCREEN_H - PICKER_FOOTER_Y) as u16, pal().card);
-    text(api, 5, PICKER_FOOTER_Y + 4, b"MENU SAVE     EXIT BACK", pal().text, pal().card, F6);
+    centered(api, PICKER_FOOTER_Y + 5, b"MENU SAVE   EXIT BACK", pal().dim, pal().card);
     draw_picker(api, snap);
 }
 
@@ -914,7 +993,7 @@ fn draw_picker(api: &Api, snap: &Snap) {
     let top = scroll_top(selected);
     for slot in 0..VISIBLE_ROWS {
         let index = top + slot;
-        let row_top = HEADER_HEIGHT + slot as i16 * ROW_HEIGHT;
+        let row_top = HEADER_H + 4 + slot as i16 * ROW_HEIGHT;
         draw_picker_row(api, index, selected, row_top);
     }
 }
@@ -931,42 +1010,23 @@ fn scroll_top(selected: usize) -> usize {
 
 fn draw_picker_row(api: &Api, index: usize, selected: usize, row_top: i16) {
     let is_sel = index == selected;
-    let bg = if is_sel { pal().card } else { pal().bg };
+    let bg = app_theme::row(api, row_top, ROW_HEIGHT as u16, is_sel);
     let fg = if is_sel { pal().accent } else { pal().text };
-    (api.fill_rect)(0, row_top, SCREEN_W as u16, ROW_HEIGHT as u16, bg);
-    if is_sel {
-        (api.fill_rect)(0, row_top, 2, ROW_HEIGHT as u16, pal().accent);
-    }
     let text_top = row_top + 2;
 
-    let mut label = *b"PRESET 00";
-    label[7..].copy_from_slice(&two_digits(index as u8 + 1));
-    text(api, 6, text_top, &label, fg, bg, F9);
+    let mut label = *b"P00";
+    label[1..].copy_from_slice(&two_digits(index as u8 + 1));
+    text(api, 8, text_top, &label, fg, bg, F9);
 
     let deci = channels()[index];
     if deci == CHANNEL_EMPTY {
-        text(
-            api,
-            SCREEN_W - RIGHT_MARGIN - 5 * FW9,
-            text_top,
-            b"EMPTY",
-            if is_sel { pal().accent } else { pal().dim },
-            bg,
-            F9,
-        );
+        let hint: &[u8] = if is_sel { b"EMPTY" } else { b"-" };
+        text(api, SCREEN_W - RIGHT_MARGIN - hint.len() as i16 * FW9, text_top, hint, pal().dim, bg, F9);
     } else {
         let mut buf = [0u8; 8];
         let m = fmt_deci(api, deci, &mut buf);
         let w = m as i16 * FW9;
-        text(
-            api,
-            SCREEN_W - RIGHT_MARGIN - w,
-            text_top,
-            &buf[..m],
-            fg,
-            bg,
-            F9,
-        );
+        text(api, SCREEN_W - RIGHT_MARGIN - w, text_top, &buf[..m], fg, bg, F9);
     }
 }
 

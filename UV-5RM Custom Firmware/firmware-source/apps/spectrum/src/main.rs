@@ -23,7 +23,9 @@ const GRAPH_TOP: i16 = 11;
 const GRAPH_BOTTOM: i16 = 71;
 const WF_TOP: i16 = 73;
 const WF_H: usize = 32;
-const LINE1_Y: i16 = 110;
+/// Text margin; the settings line needs all the width this leaves.
+const TEXT_X: i16 = 4;
+const LINE1_Y: i16 = 109;
 const LINE2_Y: i16 = 119;
 
 const WF_POOL: usize = 1024;
@@ -794,7 +796,7 @@ fn text(api: &Api, x: i16, y: i16, buf: &Buf, fg: u16) {
 
 fn text_line(api: &Api, y: i16, buf: &Buf, fg: u16) {
     (api.fill_rect)(0, y, SCREEN_W as u16, 8, pal().bg);
-    text(api, 0, y, buf, fg);
+    text(api, TEXT_X, y, buf, fg);
 }
 
 fn fill_color(y: i16) -> u16 {
@@ -928,12 +930,12 @@ fn draw_header(api: &Api, st: &State) {
 
     let mut left = Buf::new();
     left.freq(api, st.window_start_hz);
-    text(api, 0, HEADER_Y, &left, pal().text);
+    text(api, TEXT_X, HEADER_Y, &left, pal().text);
 
     let mut right = Buf::new();
     right.freq(api, st.window_start_hz + st.span_hz());
     let w = right.as_slice().len() as i16 * 5;
-    text(api, SCREEN_W as i16 - w, HEADER_Y, &right, pal().text);
+    text(api, SCREEN_W as i16 - TEXT_X - w, HEADER_Y, &right, pal().text);
 }
 
 fn draw_status(api: &Api, st: &State) {

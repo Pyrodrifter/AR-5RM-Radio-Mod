@@ -9,6 +9,7 @@
 #![no_std]
 #![no_main]
 
+use app_theme::pal;
 use bf5rh_abi::{Api, AppEvent, AppResult};
 
 #[cfg(target_os = "none")]
@@ -124,11 +125,6 @@ const CARRIERS: [u16; 8] = [0x6CE4, 0x70EC, 0x74F5, 0x78FD, 0x7D06, 0x810E, 0x85
 /// the factory's normal value.
 const DEVIATIONS: [u16; 3] = [0, 0x450, 0x4E0];
 
-const BLACK: u16 = 0x0000;
-const WHITE: u16 = 0xFFFF;
-const GRAY: u16 = 0x8410;
-const RED: u16 = 0xF800;
-const GREEN: u16 = 0x07E0;
 const F6: u8 = 1;
 
 struct State {
@@ -165,6 +161,7 @@ fn st() -> &'static mut State {
 
 #[no_mangle]
 pub extern "C" fn app_entry(api: &Api, ev: AppEvent) -> AppResult {
+    app_theme::load(api);
     unsafe { API_PTR = api as *const Api };
     match ev {
         AppEvent::Enter => enter(api),
@@ -297,7 +294,7 @@ impl Line {
 }
 
 fn text(api: &Api, y: i16, l: &Line, fg: u16) {
-    (api.draw_text)(4, y, l.buf.as_ptr(), l.len as u16, fg, BLACK, F6);
+    (api.draw_text)(8, y, l.buf.as_ptr(), l.len as u16, fg, pal().bg, F6);
 }
 
 fn draw(api: &Api) -> AppResult {
@@ -307,30 +304,28 @@ fn draw(api: &Api) -> AppResult {
         return AppResult::Continue;
     }
     s.drawn = Some(snap);
-    (api.fill_rect)(0, 0, 160, 128, BLACK);
+    (api.fill_rect)(0, 0, 160, 128, pal().bg);
 
-    let mut l = Line::new();
-    l.push(b"SCRAMBLE LAB");
-    text(api, 2, &l, WHITE);
-    let mut l = Line::new();
-    l.push(if s.tx { b"TRANSMITTING" } else if s.can_tx { b"RECEIVING" } else { b"RX ONLY: NO TX" });
-    (api.draw_text)(88, 2, l.buf.as_ptr(), l.len as u16, if s.tx { RED } else { GREEN }, BLACK, F6);
+    app_theme::title(api, b"SCRAMBLE LAB", if s.can_tx { b"RX" } else { b"RX ONLY" });
+    if s.tx {
+        (api.draw_text)(136, 2, b" TX".as_ptr(), 3, pal().alert, pal().bg, F6);
+    }
 
     let mut l = Line::new();
     l.push(b"R31 ");
     l.hex(s.seen[0]);
     l.push(b"  SCRAMBLE ");
     l.push(if s.seen[0] & 2 != 0 { b"ON" } else { b"OFF" });
-    text(api, 18, &l, WHITE);
+    text(api, 20, &l, pal().text);
 
     let mut l = Line::new();
     for b in (0..16).rev() {
         l.push(if s.seen[0] >> b & 1 != 0 { b"1" } else { b"0" });
     }
-    text(api, 30, &l, GRAY);
+    text(api, 34, &l, pal().dim);
     // A caret under the selected bit (MSB first).
-    let x = 4 + (15 - s.bit as i16) * 6;
-    (api.draw_text)(x, 39, b"^".as_ptr(), 1, RED, BLACK, F6);
+    let x = 8 + (15 - s.bit as i16) * 6;
+    (api.draw_text)(x, 43, b"^".as_ptr(), 1, pal().alert, pal().bg, F6);
 
     let mut l = Line::new();
     l.push(b"BIT ");
@@ -338,14 +333,14 @@ fn draw(api: &Api) -> AppResult {
     l.push(b": ");
     let mask = 1u16 << s.bit;
     l.push(if s.force_on & mask != 0 { b"FORCED ON" } else if s.force_off & mask != 0 { b"FORCED OFF" } else { b"LEFT ALONE" });
-    text(api, 50, &l, WHITE);
+    text(api, 54, &l, pal().text);
 
     let mut l = Line::new();
     l.push(b"R71 ");
     l.hex(s.seen[1]);
     l.push(b"  CARRIER ");
     l.num(s.carrier + 1);
-    text(api, 64, &l, WHITE);
+    text(api, 70, &l, pal().text);
 
     let mut l = Line::new();
     l.push(b"R40 ");
@@ -355,14 +350,14 @@ fn draw(api: &Api) -> AppResult {
         1 => b"  DEV 0450",
         _ => b"  DEV 04E0",
     });
-    text(api, 76, &l, WHITE);
+    text(api, 82, &l, pal().text);
 
     let mut l = Line::new();
     l.push(b"UP/DN BIT   MENU SET");
-    text(api, 96, &l, GRAY);
+    text(api, 102, &l, pal().dim);
     let mut l = Line::new();
     l.push(b"2 CARRIER  3 DEV  EXIT");
-    text(api, 108, &l, GRAY);
+    text(api, 114, &l, pal().dim);
     AppResult::Continue
 }
 

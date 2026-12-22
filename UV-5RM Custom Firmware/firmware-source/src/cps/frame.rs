@@ -15,6 +15,10 @@ pub const CMD_WRITE_LOGO: u8 = 0x6C; // 'l'
 pub const CMD_READ_BG: u8 = 0x42; // 'B'
 pub const CMD_WRITE_BG: u8 = 0x62; // 'b'
 
+/// A chunk of the startup animation (AR-5RM only), by its number.
+#[cfg(feature = "ar5rm-nrf")]
+pub const CMD_WRITE_ANIM: u8 = 0x6D; // 'm'
+
 pub const CMD_APP_ERASE: u8 = 0x41; // 'A'
 pub const CMD_APP_WRITE: u8 = 0x61; // 'a'
 

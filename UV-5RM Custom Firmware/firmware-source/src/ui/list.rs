@@ -6,6 +6,7 @@ use embedded_graphics::prelude::*;
 use embedded_graphics::primitives::Rectangle;
 use embedded_graphics::text::Text;
 
+use super::icons::draw_brackets;
 use super::theme;
 use super::{TextBuf, SCREEN_H, SCREEN_W};
 
@@ -16,7 +17,10 @@ const LIST_TOP: i32 = TITLE_HEIGHT;
 const VISIBLE_ROWS: usize = ((SCREEN_H - LIST_TOP) / ROW_HEIGHT) as usize;
 const PANEL_X: i32 = 2;
 const PANEL_W: i32 = SCREEN_W - 2 * PANEL_X;
-const RIGHT_MARGIN: i32 = 4;
+/// Clear of the selected row's brackets.
+const RIGHT_MARGIN: i32 = 9;
+/// Where titles and labels start, clear of the title's tick and the brackets.
+const TEXT_X: i32 = 11;
 
 const ARROW_GAP: i32 = 6;
 const CHAR_WIDTH: i32 = 7;
@@ -39,10 +43,12 @@ pub(crate) trait ListSource {
 }
 
 pub(crate) struct Cache {
+    /// The theme it was drawn in; SETTINGS changes that under its own list.
+    theme: u8,
     title: Option<TitleKey>,
-    selected: Option<usize>,
-    total: Option<usize>,
-    scroll_top: Option<usize>,
+    /// The selected row and how many there were. Small, because the app arena
+    /// starts where the firmware's statics end (see `memory.x`).
+    at: Option<(u16, u16)>,
     sel: Option<SelRender>,
 }
 
@@ -91,10 +97,9 @@ fn render_sel(
 impl Cache {
     pub fn new() -> Self {
         Cache {
+            theme: theme::loaded(),
             title: None,
-            selected: None,
-            total: None,
-            scroll_top: None,
+            at: None,
             sel: None,
         }
     }
@@ -120,18 +125,17 @@ pub(crate) fn draw_list<D>(
 ) where
     D: DrawTarget<Color = Rgb565>,
 {
+    if cache.theme != theme::loaded() {
+        *cache = Cache::new();
+    }
     let total = source.row_count();
     let top = scroll_top(total, selected);
 
     let title_changed = !cache.matches_title(title);
-    let first = cache.selected.is_none() || title_changed;
 
-    if first {
-        draw_full(lcd, title, source, selected, show_arrows, total, top);
-    } else {
-        let prev_selected = cache.selected.unwrap();
-        let prev_top = cache.scroll_top.unwrap();
-        let prev_total = cache.total.unwrap();
+    if let Some((prev_selected, prev_total)) = cache.at.filter(|_| !title_changed) {
+        let (prev_selected, prev_total) = (prev_selected as usize, prev_total as usize);
+        let prev_top = scroll_top(prev_total, prev_selected);
 
         // The title carries the position counter.
         if selected != prev_selected || total != prev_total {
@@ -181,12 +185,12 @@ pub(crate) fn draw_list<D>(
                 );
             }
         }
+    } else {
+        draw_full(lcd, title, source, selected, show_arrows, total, top);
     }
 
     cache.title = Some(TitleKey::of(title));
-    cache.selected = Some(selected);
-    cache.total = Some(total);
-    cache.scroll_top = Some(top);
+    cache.at = Some((selected as u16, total as u16));
     cache.sel = Some(render_sel(source, selected, show_arrows));
 }
 
@@ -238,18 +242,29 @@ fn draw_title<D>(lcd: &mut D, title: &str, selected: usize, total: usize)
 where
     D: DrawTarget<Color = Rgb565>,
 {
-    let t = theme::t();
-    fill(lcd, PANEL_X, 0, PANEL_W, TITLE_HEIGHT - 1, t.card);
-    fill(lcd, PANEL_X, TITLE_HEIGHT - 1, PANEL_W, 1, t.card_hi);
-    let baseline = FONT_6X10.baseline as i32 + 2;
-    txt(lcd, title, 6, baseline, t.accent);
+    let mut pos: TextBuf<10> = TextBuf::new();
     if total > 1 {
-        let mut pos: TextBuf<10> = TextBuf::new();
         super::num(&mut pos, selected as u32 + 1, 1);
         pos.write_str("/").ok();
         super::num(&mut pos, total as u32, 1);
-        draw_value(lcd, pos.as_str(), baseline, t.dim);
     }
+    title_bar(lcd, title, pos.as_str());
+}
+
+/// The bar at the top of a screen: its name after a tick in the theme's
+/// colour, `right` at the other end, over a rule.
+#[inline(never)]
+pub(super) fn title_bar<D>(lcd: &mut D, name: &str, right: &str)
+where
+    D: DrawTarget<Color = Rgb565>,
+{
+    let t = theme::t();
+    fill(lcd, PANEL_X, 0, PANEL_W, TITLE_HEIGHT - 1, t.bg);
+    fill(lcd, PANEL_X, 1, 3, TITLE_HEIGHT - 3, t.accent);
+    fill(lcd, PANEL_X, TITLE_HEIGHT - 1, PANEL_W, 1, t.line);
+    let baseline = FONT_6X10.baseline as i32 + 2;
+    txt(lcd, name, TEXT_X, baseline, t.text);
+    draw_value(lcd, right, baseline, t.dim);
 }
 
 fn draw_row<D>(
@@ -271,21 +286,23 @@ fn draw_row<D>(
     }
 
     let is_selected = index == selected;
-    fill(lcd, PANEL_X, row_top + 1, PANEL_W, ROW_HEIGHT - 1, if is_selected { t.card_hi } else { t.card });
+    // The selected row is a bracketed card; the rest have a hairline under them.
+    fill(lcd, PANEL_X, row_top + 1, PANEL_W, ROW_HEIGHT - 1, t.card);
     let baseline = row_top + FONT_6X10.baseline as i32 + 2;
     if is_selected {
-        fill(lcd, PANEL_X, row_top + 1, 2, ROW_HEIGHT - 1, t.accent);
+        draw_brackets(lcd, PANEL_X, row_top + 1, PANEL_W, ROW_HEIGHT - 1, 4, t.accent);
+    } else {
+        fill(lcd, PANEL_X, row_top + 1, PANEL_W, ROW_HEIGHT - 2, t.bg);
     }
-    let fg = if is_selected { t.value } else { t.text };
 
     let mut label: TextBuf<20> = TextBuf::new();
     source.label(index, &mut label);
     let label_is_empty = label.as_str().is_empty();
 
     if !label_is_empty {
-        txt(lcd, label.as_str(), 11, baseline, fg);
+        txt(lcd, label.as_str(), TEXT_X, baseline, t.text);
     }
-    let fg = if is_selected { t.value } else { t.accent };
+    let fg = if is_selected { t.accent } else { t.dim };
 
     let mut value: TextBuf<18> = TextBuf::new();
     if source.value(index, &mut value) {
@@ -341,7 +358,7 @@ fn draw_value_left<D>(lcd: &mut D, text: &str, baseline_y: i32, fg: Rgb565)
 where
     D: DrawTarget<Color = Rgb565>,
 {
-    txt(lcd, text, 6, baseline_y, fg);
+    txt(lcd, text, TEXT_X, baseline_y, fg);
 }
 
 fn draw_value_with_cursor<D>(
@@ -374,7 +391,7 @@ fn draw_value_with_cursor_left<D>(
     D: DrawTarget<Color = Rgb565>,
 {
     draw_value_left(lcd, text, baseline_y, fg);
-    draw_cursor_box(lcd, text, cursor_index, 6, row_top, baseline_y, fg);
+    draw_cursor_box(lcd, text, cursor_index, TEXT_X, row_top, baseline_y, fg);
 }
 
 fn draw_cursor_box<D>(

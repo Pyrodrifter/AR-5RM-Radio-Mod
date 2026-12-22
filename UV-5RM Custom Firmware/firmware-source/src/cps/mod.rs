@@ -13,6 +13,10 @@ use crate::ui;
 const HANDSHAKE: &[u8] = b"PROGRAMBF-5RH";
 const ACK: u8 = 0x06;
 const IDLE_TIMEOUT_MS: u32 = 2000;
+/// Wire address of the theme set (`ui::theme::THEMES_ADDR`). Firmware without
+/// loadable themes answers ERR_BAD_ADDR.
+#[cfg(feature = "ar5rm-nrf")]
+const THEMES_WIRE: u32 = 0xF000;
 /// Channels are slots 0-999; the 16 band records after them (see
 /// `app::modes`) are read and written the same way.
 const MAX_CHANNEL_NUM: u16 = 1015;
@@ -110,6 +114,8 @@ pub fn run_session(
                     handle_write_logo(app, frame.addr, frame.data, frame.cmd)
                 }
             }
+            #[cfg(feature = "ar5rm-nrf")]
+            frame::CMD_WRITE_ANIM => handle_write_anim(app, frame.addr, frame.data),
             frame::CMD_READ_LOGO => handle_read_logo(app, frame.addr, frame.cmd),
             frame::CMD_APP_ERASE => {
                 app_slot = handle_app_erase(app, frame.addr);
@@ -172,6 +178,13 @@ fn handle_read(app: &mut App<'_>, wire_addr: u16) {
         buf[..n].copy_from_slice(&raw);
         Some(n)
     } else {
+        #[cfg(feature = "ar5rm-nrf")]
+        if logical == THEMES_WIRE {
+            let set = &mut buf[..ui::theme::SET_BYTES];
+            app.storage_mut().read_raw(ui::theme::THEMES_ADDR, set);
+            send_response(frame::CMD_READ, wire_addr, set);
+            return;
+        }
         None
     };
 
@@ -254,6 +267,11 @@ fn handle_write(app: &mut App<'_>, wire_addr: u16, data: &[u8]) {
     {
         let raw: &[u8; flash_map::SETTINGS_BYTES] = data.try_into().unwrap();
         app.storage_mut().save_settings(&flash_map::Settings::from_bytes(raw));
+        send_response(frame::CMD_WRITE, wire_addr, &[]);
+    } else if logical == THEMES_WIRE && data.len() == ui::theme::SET_BYTES {
+        let storage = app.storage_mut();
+        storage.norflash.erase_sector(ui::theme::THEMES_ADDR);
+        storage.write_raw(ui::theme::THEMES_ADDR, data);
         send_response(frame::CMD_WRITE, wire_addr, &[]);
     } else {
         send_error(wire_addr, frame::ERR_BAD_ADDR);
@@ -352,6 +370,24 @@ fn handle_write_logo(app: &mut App<'_>, wire_addr: u16, data: &[u8], cmd: u8) {
     }
     app.storage_mut().write_raw(base + offset, data);
     send_response(cmd, wire_addr, &[]);
+}
+
+/// Chunk 0xFFFF without data only asks whether this firmware has animations.
+#[cfg(feature = "ar5rm-nrf")]
+fn handle_write_anim(app: &mut App<'_>, chunk: u16, data: &[u8]) {
+    if chunk != u16::MAX || !data.is_empty() {
+        let storage = app.storage_mut();
+        let Some(addr) = ui::anim::chunk_addr(chunk, data.len()).filter(|_| storage.norflash.user_data_ready())
+        else {
+            send_error(chunk, frame::ERR_BAD_ADDR);
+            return;
+        };
+        if addr.is_multiple_of(SECTOR_SIZE) {
+            storage.norflash.erase_sector(addr);
+        }
+        storage.write_raw(addr, data);
+    }
+    send_response(frame::CMD_WRITE_ANIM, chunk, &[]);
 }
 
 fn handle_app_erase(app: &mut App<'_>, wire_addr: u16) -> Option<u8> {

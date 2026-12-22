@@ -7,6 +7,7 @@
 //! every key-up and every return to receive, so the app checks them every 20 ms and
 //! puts its own values back.
 
+use app_theme::pal;
 use bf5rh_abi::{Api, AppEvent, AppResult};
 
 #[cfg(target_os = "none")]
@@ -117,14 +118,6 @@ const KEY_EXIT: u8 = 13;
 const KEY_UP: u8 = 14;
 const KEY_DOWN: u8 = 15;
 
-const BLACK: u16 = 0x0000;
-const WHITE: u16 = 0xFFFF;
-const GRAY: u16 = 0x8410;
-const GREEN: u16 = 0x07E0;
-const RED: u16 = 0xF800;
-const TITLE_BG: u16 = 0x5800;
-const SELECT_BG: u16 = 0x8000;
-const YELLOW: u16 = 0xFFE0;
 
 const F5: u8 = 0; // 5x8
 const F6: u8 = 1; // 6x10
@@ -231,6 +224,7 @@ fn st() -> &'static mut State {
 }
 
 pub fn entry(api: &Api, ev: AppEvent) -> AppResult {
+    app_theme::load(api);
     match ev {
         AppEvent::Enter => enter(api),
         AppEvent::Key { id, kind } => key(api, id, kind),
@@ -463,9 +457,9 @@ fn text(api: &Api, x: i16, y: i16, s: &[u8], fg: u16, bg: u16, font: u8) {
     (api.draw_text)(x, y, s.as_ptr(), s.len() as u16, fg, bg, font);
 }
 
-const ROW_Y: i16 = 26;
+const ROW_Y: i16 = 28;
 const ROW_H: i16 = 10;
-const VALUE_X: i16 = 100;
+const VALUE_X: i16 = 104;
 
 fn label(row: Row) -> &'static [u8] {
     match row {
@@ -513,27 +507,25 @@ fn draw(api: &Api) -> AppResult {
         return AppResult::Continue;
     }
     s.dirty = false;
-    (api.fill_rect)(0, 0, SCREEN_W, 128, BLACK);
-    (api.fill_rect)(0, 0, SCREEN_W, 12, TITLE_BG);
-    text(api, 4, 1, b"TX AUDIO LAB", WHITE, TITLE_BG, F6);
+    (api.fill_rect)(0, 0, SCREEN_W, 128, pal().bg);
+    app_theme::title(api, b"TX AUDIO LAB", b"");
     if s.was_tx {
-        text(api, 136, 1, b"TX", RED, TITLE_BG, F6);
+        text(api, 140, 2, b"TX", pal().alert, pal().bg, F6);
     }
 
     let mut f = [0u8; 12];
     let n = (api.fmt_freq)((api.get_master_freq)(), f.as_mut_ptr()) as usize;
-    text(api, 4, 14, &f[..n.min(f.len())], WHITE, BLACK, F6);
+    text(api, 8, 16, &f[..n.min(f.len())], pal().text, pal().bg, F6);
     let wide: &[u8] = if (api.get_master_wide)() { b"WIDE" } else { b"NARROW" };
-    text(api, 100, 14, wide, GRAY, BLACK, F6);
+    text(api, VALUE_X, 16, wide, pal().dim, pal().bg, F6);
 
     for (i, &row) in ROWS.iter().enumerate() {
         let y = ROW_Y + i as i16 * ROW_H;
-        let bg = if i == s.sel { SELECT_BG } else { BLACK };
-        (api.fill_rect)(0, y, SCREEN_W, ROW_H as u16, bg);
-        text(api, 4, y + 1, label(row), WHITE, bg, F5);
+        let bg = app_theme::row(api, y, ROW_H as u16, i == s.sel);
+        text(api, 8, y + 1, label(row), pal().text, bg, F5);
         let mut b = Buf::new();
         value(row, &s.now, &mut b);
-        let fg = if changed(row, &s.now, &s.found) { YELLOW } else { GREEN };
+        let fg = if changed(row, &s.now, &s.found) { pal().warn } else { pal().ok };
         text(api, VALUE_X, y + 1, &b.b[..b.n], fg, bg, F5);
     }
 
@@ -542,7 +534,7 @@ fn draw(api: &Api) -> AppResult {
     } else {
         b"*/# CHANGE 0 UNDO MENU ALL"
     };
-    text(api, 4, 118, hint, if s.refused { RED } else { GRAY }, BLACK, F5);
+    text(api, 8, 119, hint, if s.refused { pal().alert } else { pal().dim }, pal().bg, F5);
     AppResult::Continue
 }
 

@@ -493,35 +493,34 @@ impl Buf {
     }
 }
 
-fn text(api: &Api, x: i16, y: i16, s: &[u8], fg: u16, bg: u16, font: u8) {
-    (api.draw_text)(x, y, s.as_ptr(), s.len() as u16, fg, bg, font);
-}
-
 fn line(api: &Api, y: i16, h: u16, s: &[u8], fg: u16, font: u8) {
-    (api.fill_rect)(0, y, 4, h, pal().bg);
-    let end = (api.draw_text)(4, y, s.as_ptr(), s.len() as u16, fg, pal().bg, font);
+    let end = (api.draw_text)(8, y, s.as_ptr(), s.len() as u16, fg, pal().bg, font);
     (api.fill_rect)(end as i16, y, SCREEN_W - end, h, pal().bg);
 }
 
+/// The level's box, between the text margins.
+const BAR_X: i16 = 8;
+const BAR_W: u16 = SCREEN_W - 16;
+
 fn raw_to_x(raw: u16) -> u16 {
     let v = (raw as u32).saturating_sub(BAR_RAW_MIN).min(BAR_RAW_SPAN);
-    (v * (SCREEN_W as u32 - 2) / BAR_RAW_SPAN) as u16
+    (v * (BAR_W as u32 - 2) / BAR_RAW_SPAN) as u16
 }
 
 fn draw_bar(api: &Api, st: &State) {
     let (y, h) = (38i16, 12u16);
-    (api.fill_rect)(0, y, SCREEN_W, 1, pal().card_hi);
-    (api.fill_rect)(0, y + h as i16 - 1, SCREEN_W, 1, pal().card_hi);
-    (api.fill_rect)(0, y, 1, h, pal().card_hi);
-    (api.fill_rect)(SCREEN_W as i16 - 1, y, 1, h, pal().card_hi);
-    let inner = SCREEN_W - 2;
+    (api.fill_rect)(BAR_X, y, BAR_W, 1, pal().line);
+    (api.fill_rect)(BAR_X, y + h as i16 - 1, BAR_W, 1, pal().line);
+    (api.fill_rect)(BAR_X, y, 1, h, pal().line);
+    (api.fill_rect)(BAR_X + BAR_W as i16 - 1, y, 1, h, pal().line);
+    let inner = BAR_W - 2;
     let w = if st.has_reading { raw_to_x(st.level).min(inner) } else { 0 };
     let color = if st.present { pal().accent } else { pal().dim };
-    (api.fill_rect)(1, y + 1, w, h - 2, color);
-    (api.fill_rect)(1 + w as i16, y + 1, inner - w, h - 2, pal().bg);
+    (api.fill_rect)(BAR_X + 1, y + 1, w, h - 2, color);
+    (api.fill_rect)(BAR_X + 1 + w as i16, y + 1, inner - w, h - 2, pal().bg);
     if st.has_reading {
         let p = raw_to_x(st.peak).min(inner - 1);
-        (api.fill_rect)(1 + p as i16, y + 1, 1, h - 2, pal().text);
+        (api.fill_rect)(BAR_X + 1 + p as i16, y + 1, 1, h - 2, pal().text);
     }
 }
 
@@ -530,9 +529,9 @@ fn draw_level(api: &Api, st: &State) {
     if st.present {
         b.i(api, st.level as i32 - RSSI_DBM_BASE);
         b.s(b" DBM");
-        line(api, 16, 20, b.as_slice(), pal().text, F9);
+        line(api, 18, 20, b.as_slice(), pal().text, F9);
     } else {
-        line(api, 16, 20, b"NO SIGNAL", pal().dim, F9);
+        line(api, 18, 20, b"NO SIGNAL", pal().dim, F9);
     }
 }
 
@@ -588,7 +587,7 @@ fn draw_distance(api: &Api, st: &State) {
 
     let mut p = Buf::new();
     if st.has_reading {
-        p.s(b"pal().text ");
+        p.s(b"PEAK ");
         p.i(api, st.peak as i32 - RSSI_DBM_BASE);
     }
     if !st.audio {
@@ -637,12 +636,9 @@ fn draw(api: &Api) -> AppResult {
     }
     if st.full {
         (api.fill_rect)(0, 0, SCREEN_W, SCREEN_H, pal().bg);
-        (api.fill_rect)(0, 0, SCREEN_W, 14, pal().card);
-        text(api, 4, 2, b"FOX HUNT", pal().text, pal().card, F6);
         let mut f = Buf::new();
         f.freq(api, st.hz);
-        let x = SCREEN_W as i16 - f.as_slice().len() as i16 * 6 - 2;
-        text(api, x, 2, f.as_slice(), pal().text, pal().card, F6);
+        app_theme::title(api, b"FOX HUNT", f.as_slice());
         st.full = false;
     }
 
@@ -658,7 +654,7 @@ fn draw(api: &Api) -> AppResult {
             2 => line(api, 102, 9, b"NOT A VALID VALUE", pal().warn, F5),
             _ => (api.fill_rect)(0, 102, SCREEN_W, 9, pal().bg),
         }
-        line(api, 118, 9, b"1 AUDIO 5 FREQ 0 RESET MENU CAL", pal().dim, F5);
+        line(api, 118, 9, b"1 AUDIO 5 FREQ 0 RST MENU CAL", pal().dim, F5);
     }
     st.dirty = false;
     AppResult::Continue

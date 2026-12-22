@@ -11,7 +11,6 @@ const KEY_EXIT: u8 = 13;
 const KEY_UP: u8 = 14;
 const KEY_DOWN: u8 = 15;
 
-const F5: u8 = 0;
 const F6: u8 = 1;
 const F9: u8 = 2;
 
@@ -603,16 +602,12 @@ fn text(api: &Api, x: i16, y: i16, s: &[u8], fg: u16, bg: u16, font: u8) {
 
 fn line(api: &Api, y: i16, h: u16, s: &[u8], fg: u16, bg: u16, font: u8) {
     (api.fill_rect)(0, y, SCREEN_W as u16, h, bg);
-    text(api, 4, y + 1, s, fg, bg, font);
+    text(api, 8, y + 1, s, fg, bg, font);
 }
 
 fn draw_cand(api: &Api, st: &State, i: usize, y: i16) {
     let c = &st.cands[i];
-    let bg = if i == st.selected && st.n_cands > 1 {
-        pal().card_hi
-    } else {
-        pal().bg
-    };
+    let bg = app_theme::row(api, y, 24, i == st.selected && st.n_cands > 1);
 
     let mut a = Buf::new();
     a.freq(api, c.hz);
@@ -620,7 +615,7 @@ fn draw_cand(api: &Api, st: &State, i: usize, y: i16) {
     a.ch(if c.offset_khz < 0 { b'-' } else { b'+' });
     a.u(api, c.offset_khz.unsigned_abs());
     a.ch(b'K');
-    line(api, y, 12, a.as_slice(), pal().text, bg, F6);
+    text(api, 8, y + 2, a.as_slice(), pal().text, bg, F6);
 
     let mut b = Buf::new();
     b.s(b"SEEN ");
@@ -649,7 +644,7 @@ fn draw_cand(api: &Api, st: &State, i: usize, y: i16) {
         b.s(b" BUSY");
     }
     let fg = if c.idle > 0 { pal().warn } else { pal().text };
-    line(api, y + 12, 12, b.as_slice(), fg, bg, F6);
+    text(api, 8, y + 13, b.as_slice(), fg, bg, F6);
 }
 
 fn draw(api: &Api) -> AppResult {
@@ -659,11 +654,11 @@ fn draw(api: &Api) -> AppResult {
     }
     if st.full {
         (api.fill_rect)(0, 0, SCREEN_W as u16, SCREEN_H, pal().bg);
-        line(api, 0, 13, b"REPEATER FINDER", pal().text, pal().card, F6);
+        app_theme::title(api, b"REPEATER FINDER", b"");
         let mut out = Buf::new();
         out.freq(api, st.out_hz);
-        text(api, 4, 15, b"OUT", pal().dim, pal().bg, F5);
-        text(api, 24, 15, out.as_slice(), pal().text, pal().bg, F9);
+        text(api, 8, 22, b"OUT", pal().dim, pal().bg, F6);
+        text(api, 32, 16, out.as_slice(), pal().text, pal().bg, F9);
         st.full = false;
     }
 
@@ -686,10 +681,10 @@ fn draw(api: &Api) -> AppResult {
             }
         }
     }
-    line(api, 36, 12, status.as_slice(), pal().warn, pal().bg, F6);
+    line(api, 37, 12, status.as_slice(), pal().warn, pal().bg, F6);
 
     for i in 0..MAX_CANDS {
-        let y = 50 + i as i16 * 26;
+        let y = 54 + i as i16 * 28;
         if i < st.n_cands {
             draw_cand(api, st, i, y);
         } else {
@@ -713,7 +708,7 @@ fn draw(api: &Api) -> AppResult {
         _ if st.phase == Phase::NoPlan => hint.s(b"TUNE A REPEATER  EXIT"),
         _ => hint.s(b"MENU SAVE  EXIT"),
     }
-    line(api, 110, 12, hint.as_slice(), pal().dim, pal().bg, F6);
+    line(api, 113, 12, hint.as_slice(), pal().dim, pal().bg, F6);
     st.dirty = false;
     AppResult::Continue
 }

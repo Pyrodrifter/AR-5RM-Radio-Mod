@@ -31,7 +31,8 @@ pub(crate) const SLOT_COUNT: u8 = addr::OVERLAY_SLOT_COUNT;
 /// a segment's `.bss` starts wherever the arena does, and an app doing `f64`
 /// maths puts doubles there. A bare `[u8; N]` has alignment 1, so without this
 /// the arena would drift a byte at a time as the firmware's own `.bss` changes.
-#[repr(C, align(8))]
+/// Apps are linked for one address; `memory.x` checks that the arena is there.
+#[repr(C, align(16))]
 struct Arena([u8; ARENA_SIZE]);
 
 #[link_section = ".uninit.OVERLAY_ARENA"]
@@ -898,6 +899,8 @@ extern "C" fn api_settings_get(id: u16) -> u32 {
                 0
             }
         }
+        // The current theme's colours, for `app-theme`.
+        16.. => crate::ui::theme::color(id - 16) as u32,
         _ => 0,
     }
 }

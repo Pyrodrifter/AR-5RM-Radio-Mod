@@ -1,3 +1,5 @@
+#[cfg(feature = "ar5rm-nrf")]
+pub(crate) mod anim;
 pub(crate) mod boot;
 pub(crate) mod cps;
 mod backdrop;
@@ -14,7 +16,11 @@ pub(crate) use list::{draw_list, Cache, ListSource};
 
 use crate::app;
 use crate::device::display::Display;
+#[cfg(feature = "ar5rm-nrf")]
+use crate::device::{radio::BOOT_TUNE_PERIOD_MS, storage::Storage};
 use cortex_m::peripheral::SYST;
+#[cfg(feature = "ar5rm-nrf")]
+use cortex_m::peripheral::syst::SystClkSource;
 use embedded_graphics::pixelcolor::Rgb565;
 use embedded_graphics::prelude::*;
 
@@ -38,6 +44,47 @@ pub(crate) fn draw_boot_logo(
         return true;
     }
     false
+}
+
+/// Draws the first frame of the startup animation, if the CPS has loaded one.
+#[cfg(feature = "ar5rm-nrf")]
+#[cold]
+#[inline(never)]
+pub(crate) fn start_animation(display: &mut Display<'_>, storage: &mut Storage<'_>) -> Option<anim::Player> {
+    let mut header = [0u8; 8];
+    storage.read_raw(anim::HEADER, &mut header);
+    let mut player = anim::Player::new(&header)?;
+    while player.draw_line(display.as_draw_target(), &mut |addr, buf| storage.read_raw(addr, buf)) {}
+    Some(player)
+}
+
+/// Takes one `BOOT_TUNE_PERIOD_MS`, and goes on with the animation in it until
+/// `player` is empty. The clock runs on while lines are drawn, so the tune
+/// keeps its beat.
+#[cfg(feature = "ar5rm-nrf")]
+#[cold]
+#[inline(never)]
+pub(crate) fn animate(
+    display: &mut Display<'_>,
+    storage: &mut Storage<'_>,
+    player: &mut Option<anim::Player>,
+    syst: &mut SYST,
+) {
+    syst.set_clock_source(SystClkSource::Core);
+    syst.set_reload(crate::hal::clock::SCLK_HZ / 100 - 1);
+    syst.clear_current();
+    syst.enable_counter();
+    for _ in 0..BOOT_TUNE_PERIOD_MS / 10 {
+        while !syst.has_wrapped() {
+            if let Some(player) = player {
+                player.draw_line(display.as_draw_target(), &mut |addr, buf| storage.read_raw(addr, buf));
+            }
+        }
+        if player.as_mut().is_some_and(|player| !player.tick()) {
+            *player = None;
+        }
+    }
+    syst.disable_counter();
 }
 
 pub(crate) fn clear_strip<D>(lcd: &mut D, y: i32, h: i32)
@@ -166,7 +213,10 @@ pub fn draw(
     let lcd = display.as_draw_target();
     let mode = app.mode();
     // A new theme repaints everything, like a mode change does.
-    if theme::set(app.settings().theme) || state.last_mode != Some(mode) {
+    let index = app.settings().theme;
+    if theme::load(index, &mut |addr, buf| app.storage_mut().read_raw(addr, buf))
+        || state.last_mode != Some(mode)
+    {
         state.standby = standby::Cache::new();
         state.list = list::Cache::new();
         state.scan = scan::Cache::new();

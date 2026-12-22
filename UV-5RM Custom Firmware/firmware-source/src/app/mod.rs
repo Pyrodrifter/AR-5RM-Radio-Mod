@@ -972,6 +972,10 @@ impl<'a> App<'a> {
     pub fn radio_mut(&mut self) -> &mut Radio<'a> {
         &mut self.radio
     }
+    #[cfg(feature = "ar5rm-nrf")]
+    pub fn radio_and_storage(&mut self) -> (&mut Radio<'a>, &mut Storage<'a>) {
+        (&mut self.radio, &mut self.storage)
+    }
     pub fn storage_mut(&mut self) -> &mut Storage<'a> {
         &mut self.storage
     }

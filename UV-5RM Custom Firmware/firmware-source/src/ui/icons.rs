@@ -23,8 +23,26 @@ pub fn draw_outline<D>(
         .ok();
 }
 
+/// Corner brackets around a rectangle: arms of `len` pixels, two thick.
+#[inline(never)]
+pub fn draw_brackets<D>(target: &mut D, x: i32, y: i32, w: i32, h: i32, len: i32, color: Rgb565)
+where
+    D: DrawTarget<Color = Rgb565>,
+{
+    for right in [false, true] {
+        for bottom in [false, true] {
+            for (aw, ah) in [(len, 2), (2, len)] {
+                let ax = if right { x + w - aw } else { x };
+                let ay = if bottom { y + h - ah } else { y };
+                super::list::fill(target, ax, ay, aw, ah, color);
+            }
+        }
+    }
+}
+
 pub const BATTERY_W: i32 = 22;
-pub const BATTERY_H: i32 = 10;
+/// As tall as text plus a pixel around it, on the same middle line.
+pub const BATTERY_H: i32 = 9;
 const BATTERY_BODY_W: i32 = 20;
 const BATTERY_NUB_W: i32 = 2;
 const BATTERY_SEGMENTS: i32 = 4;
@@ -47,7 +65,7 @@ pub fn draw_battery<D>(
     );
     target.fill_solid(&Rectangle::new(
         Point::new(x + BATTERY_BODY_W, y + 3),
-        Size::new(BATTERY_NUB_W as u32, 4),
+        Size::new(BATTERY_NUB_W as u32, 3),
     ), shell)
     .ok();
 

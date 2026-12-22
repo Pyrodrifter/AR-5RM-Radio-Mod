@@ -15,16 +15,18 @@ const F9: u8 = 2; // 9x18
 
 const SCREEN_W: i16 = 160;
 
-const TITLE_Y: i16 = 4;
-const FREQ_CLEAR_Y: i16 = 26;
-const FREQ_CLEAR_H: i16 = 22;
-const FREQ_Y: i16 = 30;
-const STATUS_CLEAR_Y: i16 = 58;
+const FREQ_CLEAR_Y: i16 = 30;
+const FREQ_CLEAR_H: i16 = 20;
+const FREQ_Y: i16 = 31;
+/// The card with the readout.
+const CARD_Y: i16 = 24;
+const CARD_H: u16 = 50;
+const STATUS_CLEAR_Y: i16 = 55;
 const STATUS_CLEAR_H: i16 = 14;
-const STATUS_Y: i16 = 61;
+const STATUS_Y: i16 = 56;
 const TONE_X: i16 = 90;
-const HINT_Y: i16 = 111;
-const SWITCH_Y: i16 = 99;
+const HINT_Y: i16 = 114;
+const SWITCH_Y: i16 = 101;
 
 /// QT Scan is the first part of the SEARCH QT package.
 const SEG_QT: u8 = 0;
@@ -364,7 +366,7 @@ fn text(api: &Api, x: i16, y: i16, s: &[u8], fg: u16, bg: u16, font: u8) {
 }
 
 fn clear_strip(api: &Api, y: i16, h: i16) {
-    (api.fill_rect)(0, y, SCREEN_W as u16, h as u16, pal().bg);
+    (api.fill_rect)(8, y, SCREEN_W as u16 - 16, h as u16, pal().card);
 }
 
 fn draw(api: &Api) -> AppResult {
@@ -398,20 +400,14 @@ fn draw(api: &Api) -> AppResult {
 fn full_redraw(api: &Api, snap: &Snap) {
     (api.fill_rect)(0, 0, SCREEN_W as u16, 128, pal().bg);
     draw_header(api, snap);
+    app_theme::row(api, CARD_Y, CARD_H, true);
     draw_content(api, snap);
-    text(api, 4, SWITCH_Y, b"1 QT SCAN", pal().dim, pal().bg, F6);
-    text(api, 4, HINT_Y, b"AB BAND  MENU SAVE", pal().dim, pal().bg, F6);
+    text(api, 8, SWITCH_Y, b"1 QT SCAN", pal().dim, pal().bg, F6);
+    text(api, 8, HINT_Y, b"AB BAND  MENU SAVE", pal().dim, pal().bg, F6);
 }
 
 fn draw_header(api: &Api, snap: &Snap) {
-    clear_strip(api, TITLE_Y, 12);
-    let mut buf = [0u8; 20];
-    let prefix = b"SEARCH ";
-    buf[..prefix.len()].copy_from_slice(prefix);
-    let label = snap.band.label().as_bytes();
-    buf[prefix.len()..prefix.len() + label.len()].copy_from_slice(label);
-    let n = prefix.len() + label.len();
-    text(api, 4, TITLE_Y, &buf[..n], pal().text, pal().bg, F6);
+    app_theme::title(api, b"SEARCH", snap.band.label().as_bytes());
 }
 
 fn draw_content(api: &Api, snap: &Snap) {
@@ -420,19 +416,19 @@ fn draw_content(api: &Api, snap: &Snap) {
 
     match snap.phase.status() {
         Status::Hunting => {
-            text(api, 4, STATUS_Y, b"HUNTING...", pal().text, pal().bg, F6);
+            text(api, 8, STATUS_Y, b"HUNTING...", pal().text, pal().card, F6);
         }
         Status::Listening => {
             draw_freq(api, snap.found_freq_word);
-            text(api, 4, STATUS_Y, b"LISTEN", pal().text, pal().bg, F6);
+            text(api, 8, STATUS_Y, b"LISTEN", pal().text, pal().card, F6);
         }
         Status::Found => {
             draw_freq(api, snap.found_freq_word);
-            text(api, 4, STATUS_Y, b"FOUND", pal().text, pal().bg, F6);
+            text(api, 8, STATUS_Y, b"FOUND", pal().text, pal().card, F6);
             let mut buf = [0u8; 16];
             let n = (api.subaudio_format)(snap.tone_index, buf.as_mut_ptr(), 16)
                 as usize;
-            text(api, TONE_X, STATUS_Y, &buf[..n], pal().ok, pal().bg, F6);
+            text(api, TONE_X, STATUS_Y, &buf[..n], pal().ok, pal().card, F6);
         }
     }
 }
@@ -440,7 +436,7 @@ fn draw_content(api: &Api, snap: &Snap) {
 fn draw_freq(api: &Api, found_freq_word: u32) {
     let mut buf = [0u8; 12];
     let n = (api.fmt_freq)(found_freq_word * 10, buf.as_mut_ptr()) as usize;
-    text(api, 4, FREQ_Y, &buf[..n], pal().text, pal().bg, F9);
+    text(api, 8, FREQ_Y, &buf[..n], pal().text, pal().card, F9);
 }
 
 // Read-only views for the PC simulator; not part of the radio build.

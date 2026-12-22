@@ -24,10 +24,13 @@ pub(crate) const USER_BASE: u32 = 0x1A0000;
 #[cfg(feature = "ar5rm-nrf")]
 pub(crate) const USER_END: u32 = USER_BASE + 0x1A000;
 /// End of firmware-private NOR that apps may not write: the user region,
-/// the logo and the home-screen background after it.
+/// the logo, the home-screen background and the startup animation after it.
 #[cfg(feature = "ar5rm-nrf")]
-pub(crate) const PROTECTED_END: u32 =
-    USER_BASE + 0x10000 + 2 * crate::flash_map::BOOT_LOGO_SIZE as u32 + SECTOR_SIZE;
+pub(crate) const PROTECTED_END: u32 = crate::ui::anim::END;
+#[cfg(feature = "ar5rm-nrf")]
+const _: () = assert!(
+    crate::ui::anim::BASE == USER_BASE + 0x10000 + 2 * crate::flash_map::BOOT_LOGO_SIZE as u32 + SECTOR_SIZE
+);
 #[cfg(feature = "ar5rm-nrf")]
 const USER_MARKER: u32 = USER_BASE + crate::flash_map::addr::FIRST_BOOT_MARKER_ADDR;
 

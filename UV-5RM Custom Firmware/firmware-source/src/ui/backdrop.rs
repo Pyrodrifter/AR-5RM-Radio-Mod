@@ -150,7 +150,7 @@ pub(super) fn paint_background<D>(
         return;
     }
     if present {
-        let shift = if super::theme::sunlight() { 3 + card as u8 } else { 1 + card as u8 };
+        let shift = if super::theme::light() { 3 + card as u8 } else { 1 + card as u8 };
         paint_image(lcd, read, BACKGROUND_ADDR, x, y, w, h, shift);
     } else {
         fill(lcd, x, y, w, h, fallback);

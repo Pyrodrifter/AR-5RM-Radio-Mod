@@ -34,7 +34,7 @@ pub const BOOT_TUNE_HZ_DIV_10: [u16; 45] = [
 
 /// One period unit in an OpenGD77-style boot-tune `(tone_index, duration)`
 /// pair.
-const BOOT_TUNE_PERIOD_MS: u32 = 30;
+pub(crate) const BOOT_TUNE_PERIOD_MS: u32 = 30;
 
 /// `txOffTone`: what plays right after PTT release, before the tail
 /// elimination tone (if any) and the return to RX.
@@ -617,12 +617,15 @@ impl<'a> Radio<'a> {
     /// keys the transmitter) -- called once at boot, before the radio has
     /// entered RX. See `bfk6-fw/src/device/radio.rs`'s copy of this function
     /// for the full rationale (unchanged here).
+    ///
+    /// `period` waits out one `BOOT_TUNE_PERIOD_MS`, with whatever else there
+    /// is to do in it, and returns whether to stop the tune.
     #[inline(never)]
     pub fn play_boot_tune(
         &mut self,
         syst: &mut SYST,
         tune: &[(u8, u8); 48],
-        mut should_abort: impl FnMut(&mut SYST) -> bool,
+        mut period: impl FnMut(&mut SYST) -> bool,
     ) -> bool {
         let mut speaker_connected = false;
 
@@ -646,8 +649,7 @@ impl<'a> Radio<'a> {
             }
 
             for _ in 0..duration {
-                delay::ms(syst, BOOT_TUNE_PERIOD_MS);
-                if should_abort(syst) {
+                if period(syst) {
                     self.set_speaker(false);
                     self.fd6818.tx_single_tone_off(syst, false);
                     return true;

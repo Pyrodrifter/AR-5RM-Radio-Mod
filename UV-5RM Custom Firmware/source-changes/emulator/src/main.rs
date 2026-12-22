@@ -8,6 +8,7 @@
 
 mod app;
 mod appbuild;
+mod shots;
 mod skin;
 
 /// `crate::device::radio` as ui/standby.rs imports it.
@@ -18,8 +19,8 @@ mod device {
 }
 
 use bf5rh_abi::{Api, AppEntryFn, AppEvent, AppResult, ListRow, HANDOFF_SIZE};
-use ui::fonts::FONT_9X18;
-use embedded_graphics::mono_font::ascii::{FONT_5X8, FONT_6X10};
+use ui::fonts::{FONT_6X10, FONT_9X18};
+use embedded_graphics::mono_font::ascii::FONT_5X8;
 use embedded_graphics::mono_font::{MonoFont, MonoTextStyleBuilder};
 use embedded_graphics::pixelcolor::raw::RawU16;
 use embedded_graphics::pixelcolor::Rgb565;
@@ -108,6 +109,8 @@ pub mod ui {
         }
     }
 
+    #[path = "../../../../firmware-source/src/ui/anim.rs"]
+    pub mod anim;
     #[path = "../../../../firmware-source/src/ui/backdrop.rs"]
     #[allow(unused)]
     pub mod backdrop;
@@ -143,6 +146,31 @@ pub mod ui {
     #[path = "../../../../firmware-source/src/ui/standby.rs"]
     #[allow(unused, private_interfaces)]
     pub mod standby;
+
+    #[path = "../../../../firmware-source/src/ui/scan.rs"]
+    #[allow(unused, private_interfaces)]
+    pub mod scan;
+    #[path = "../../../../firmware-source/src/ui/modes.rs"]
+    #[allow(unused, private_interfaces)]
+    pub mod modes;
+    #[path = "../../../../firmware-source/src/ui/boot.rs"]
+    #[allow(unused)]
+    pub mod boot;
+    #[path = "../../../../firmware-source/src/ui/cps.rs"]
+    #[allow(unused)]
+    pub mod cps;
+
+    // Same as firmware-source/src/ui/mod.rs.
+    pub(crate) fn clear_strip<D>(lcd: &mut D, y: i32, h: i32)
+    where
+        D: embedded_graphics::prelude::DrawTarget<Color = embedded_graphics::pixelcolor::Rgb565>,
+    {
+        list::fill(lcd, 0, y, SCREEN_W, h, theme::t().bg);
+    }
+
+    pub fn ascii_str(bytes: &[u8]) -> &str {
+        if bytes.is_ascii() { core::str::from_utf8(bytes).unwrap_or("") } else { "" }
+    }
 
     /// The home screen's draw cache (crate-private in the firmware's ui module).
     pub struct HomeCache(standby::Cache);
@@ -480,6 +508,7 @@ extern "C" fn api_settings_get(id: u16) -> u32 {
         6 => s.obs_lon as u32,
         7 => emu().chip_id as u32,
         8 => s.theme as u32,
+        16.. => ui::theme::color(id - 16) as u32,
         _ => 0,
     }
 }
@@ -898,7 +927,7 @@ struct Host {
     load_counter: u32,
     status: String,
     screen: Screen,
-    home: app::App,
+    home: app::App<'static>,
     home_cache: ui::HomeCache,
     /// The running app was opened from the home screen (FM key), so leaving
     /// it goes back there, as the firmware does.
@@ -946,6 +975,11 @@ impl Host {
     }
 
     fn call(&mut self, ev: AppEvent) -> Outcome {
+        // The firmware's main loop does this before every draw, apps' included.
+        if matches!(ev, AppEvent::Draw) {
+            let index = flash_map::Settings::from_bytes(&emu().settings).theme;
+            ui::theme::load(index, &mut nor_read_into);
+        }
         let Some(app) = &self.app else { return Outcome::Continue };
         let entry = app.entry;
         if self.thread.tx.send(Call(entry, ev)).is_err() {
@@ -1065,7 +1099,7 @@ impl Host {
     fn draw_idle(&mut self) {
         let settings = flash_map::Settings::from_bytes(&emu().settings);
         let noise = rand();
-        if ui::theme::set(settings.theme) {
+        if ui::theme::load(settings.theme, &mut nor_read_into) {
             clear_screen();
             emu().list_cache = None;
             self.home_cache = ui::HomeCache::new();
@@ -1224,6 +1258,19 @@ fn fresh_nor(root: &Path) -> Vec<u8> {
         let a = chan_addr(i as u16);
         nor[a..a + 32].copy_from_slice(&demo_channel(name, *rx, *tx));
     }
+    // Tones and bandwidth for the home screen's symbols: the repeater uses
+    // TSQL 100.0, GMRS 1 is narrow with DCS 023N, 70 cm sends a 88.5 tone.
+    let mut set = |ch: u16, rx: u16, tx: u16, narrow: bool| {
+        let a = chan_addr(ch);
+        nor[a + 8..a + 10].copy_from_slice(&rx.to_le_bytes());
+        nor[a + 10..a + 12].copy_from_slice(&tx.to_le_bytes());
+        if narrow {
+            nor[a + 15] |= 0x40;
+        }
+    };
+    set(1, 1000, 1000, false);
+    set(3, 1, 1, true);
+    set(4, 0, 885, false);
     nor
 }
 
@@ -1351,6 +1398,26 @@ fn present(window: &mut Window, buf: &mut [u32]) {
     window.update_with_buffer(buf, p.skin.width, p.skin.height).ok();
 }
 
+/// The startup animation, if one is loaded, as the radio plays it at boot. Any
+/// key stops it, in place of the power key.
+fn play_animation(window: &mut Window, buf: &mut Vec<u32>) {
+    let Some(mut player) = shots::load_animation() else {
+        return;
+    };
+    let mut next = now_100us();
+    while window.is_open() && window.get_keys_pressed(minifb::KeyRepeat::No).is_empty() {
+        while player.draw_line(emu(), &mut nor_read_into) {}
+        present(window, buf);
+        while now_100us().wrapping_sub(next) as i32 >= 100 {
+            next = next.wrapping_add(100);
+            if !player.tick() {
+                return;
+            }
+            while player.draw_line(emu(), &mut nor_read_into) {}
+        }
+    }
+}
+
 /// Window pixels to skin pixels, allowing for the aspect-ratio letterbox.
 fn mouse_on_skin(window: &Window, skin: &Skin) -> Option<(i32, i32)> {
     let (mx, my) = window.get_unscaled_mouse_pos(MouseMode::Discard)?;
@@ -1407,8 +1474,9 @@ fn selftest(host: &mut Host, dir: &Path) -> bool {
         }
         Ok(())
     };
-    let mut ok = true;
+    let mut ok = shots::screens(dir);
     host.launcher_index = 0;
+    host.go(Screen::Menu);
     host.draw_launcher();
     save_bmp(&dir.join("00_menu.bmp"), &emu().fb, 4).ok();
     host.go(Screen::Home);
@@ -1428,6 +1496,23 @@ fn selftest(host: &mut Host, dir: &Path) -> bool {
     host.draw_idle();
     save_bmp(&dir.join("00_home_signal.bmp"), &emu().fb, 4).ok();
     emu().signal_held = false;
+    // Channels with tones, a shift and narrow bandwidth, single and dual.
+    let dual = emu().settings[5];
+    for (watch, tag) in [(0u8, "single"), (1, "dual")] {
+        emu().settings[5] = watch;
+        host.go(Screen::Home);
+        for (n, name) in [(1, "tsql"), (3, "dcs"), (4, "tone")] {
+            for _ in 0..n {
+                host.key(K_UP, KIND_SINGLE);
+            }
+            host.draw_idle();
+            save_bmp(&dir.join(format!("00_home_{tag}_{name}.bmp")), &emu().fb, 4).ok();
+            for _ in 0..n {
+                host.key(K_DOWN, KIND_SINGLE);
+            }
+        }
+    }
+    emu().settings[5] = dual;
 
     // Every theme: home (single and dual watch), the app list, SETTINGS.
     let saved = emu().settings;
@@ -1456,11 +1541,17 @@ fn selftest(host: &mut Host, dir: &Path) -> bool {
         save_bmp(&dir.join(format!("theme{theme}_menu.bmp")), &emu().fb, 4).ok();
         host.open(0);
         if host.app.is_some() {
-            for id in [K_DOWN, K_DOWN, K_MENU] {
+            for id in [K_DOWN, K_DOWN, K_DOWN, K_MENU] {
                 host.key(id, KIND_SINGLE);
             }
             let _ = run(host, 300);
             save_bmp(&dir.join(format!("theme{theme}_settings.bmp")), &emu().fb, 4).ok();
+            // Changing THEME there repaints at once.
+            for id in [K_MENU, K_UP, K_MENU] {
+                host.key(id, KIND_SINGLE);
+            }
+            let _ = run(host, 300);
+            save_bmp(&dir.join(format!("theme{theme}_settings_next.bmp")), &emu().fb, 4).ok();
         }
         host.app = None;
         host.back_to_launcher();
@@ -1475,6 +1566,24 @@ fn selftest(host: &mut Host, dir: &Path) -> bool {
     }
     emu().settings = saved;
     host.go(Screen::Home);
+    host.go(Screen::Home);
+    // Every page of SETTINGS, a screenful at a time.
+    for page in 0..7 {
+        host.open(0);
+        for _ in 0..page {
+            host.key(K_DOWN, KIND_SINGLE);
+        }
+        host.key(K_MENU, KIND_SINGLE);
+        for part in 0..3 {
+            let _ = run(host, 100);
+            save_bmp(&dir.join(format!("01_settings_{page}{part}.bmp")), &emu().fb, 4).ok();
+            for _ in 0..7 {
+                host.key(K_DOWN, KIND_SINGLE);
+            }
+        }
+        host.app = None;
+        host.back_to_launcher();
+    }
     host.go(Screen::Home);
     // The whole window, radio body and all, with MENU on the LCD.
     let skin = Skin::new(3);
@@ -1506,6 +1615,22 @@ fn selftest(host: &mut Host, dir: &Path) -> bool {
             if result.is_ok() && host.app.is_some() {
                 save_bmp(&dir.join(format!("{:02}_{file}_down.bmp", i + 1)), &emu().fb, 4).ok();
             }
+            // FM: the save picker, a saved preset and preset mode.
+            if name == "FM" {
+                for (keys, shot) in [
+                    (&[K_MENU][..], "picker"),
+                    (&[K_MENU][..], "saved"),
+                    (&[K_UP, K_UP, K_MENU, K_DOWN, K_MENU, K_VM][..], "presets"),
+                ] {
+                    for &k in keys {
+                        host.key(k, KIND_SINGLE);
+                        if result.is_ok() {
+                            result = run(host, 100);
+                        }
+                    }
+                    save_bmp(&dir.join(format!("{:02}_{file}_{shot}.bmp", i + 1)), &emu().fb, 4).ok();
+                }
+            }
         }
         match result {
             Ok(()) => println!("  ok    {name}"),
@@ -1519,6 +1644,301 @@ fn selftest(host: &mut Host, dir: &Path) -> bool {
         host.back_to_launcher();
     }
     ok
+}
+
+/// `--gametest DIR`: plays every game in the ARCADE and PUZZLES packs with a
+/// random-key bot. For each game it starts from the pack's menu, plays until
+/// a high score lands in flash (or time runs out), saves screenshots, returns
+/// to the menu with EXIT and checks the menu is back. Nothing is saved to
+/// `state/`.
+fn gametest(host: &mut Host, dir: &Path) -> bool {
+    const SLOT_BASE: usize = 0x14_C000;
+    const SLOT_SIZE: usize = 0x8000;
+    const AREA: usize = SLOT_SIZE - 0x1000;
+    std::fs::create_dir_all(dir).ok();
+    let run = |host: &mut Host, ms: u32| -> Result<(), String> {
+        let end = now_100us() + ms * 10;
+        let mut last = now_100us();
+        while now_100us() < end && host.app.is_some() {
+            std::thread::sleep(Duration::from_millis(16));
+            let now = now_100us();
+            let mut r = host.call(AppEvent::Tick { dt_100us: now - last });
+            last = now;
+            if host.app.is_some() {
+                r = host.call(AppEvent::Draw);
+            }
+            if let Outcome::Left(why) = r {
+                return Err(why);
+            }
+        }
+        Ok(())
+    };
+    let tap = |host: &mut Host, id: u8| {
+        host.key(id, KIND_PRESS);
+        host.key(id, KIND_SINGLE);
+        host.key(id, KIND_RELEASE);
+    };
+    let segment = |host: &Host| host.app.as_ref().map(|a| a.segment);
+    let mut ok = true;
+    for (slot, pack) in [(7usize, "ARCADE"), (8, "PUZZLES")] {
+        let Some(pi) = host.packages.iter().position(|p| p.name == pack) else {
+            println!("  skip  {pack}: not in pack_apps.py");
+            continue;
+        };
+        // A stand-in package header, so the games find their score sector.
+        let base = SLOT_BASE + slot * SLOT_SIZE;
+        let nor = &mut emu().nor;
+        nor[base..base + SLOT_SIZE].fill(0xFF);
+        let mut h = vec![0u8; 108];
+        h[..4].copy_from_slice(b"OVL1");
+        h[8] = 4;
+        h[12..12 + pack.len()].copy_from_slice(pack.as_bytes());
+        for i in 0..4 {
+            let o = 28 + i * 20;
+            h[o..o + 4].copy_from_slice(&(108u32 + i as u32 * 4096).to_le_bytes());
+            h[o + 4..o + 8].copy_from_slice(&4000u32.to_le_bytes());
+        }
+        nor[base..base + 108].copy_from_slice(&h);
+
+        host.status.clear();
+        host.open(pi);
+        if let Err(why) = run(host, 300) {
+            println!("  FAIL  {pack} menu: {why}");
+            ok = false;
+            continue;
+        }
+        save_bmp(&dir.join(format!("{pack}_0_menu.bmp")), &emu().fb, 4).ok();
+        for game in 1..=3u8 {
+            let name = format!("{pack} game {game}");
+            tap(host, game);
+            let mut result = run(host, 300);
+            if result.is_ok() && segment(host) != Some(game) {
+                result = Err(format!("menu key {game} did not open segment {game}"));
+            }
+            if result.is_ok() {
+                save_bmp(&dir.join(format!("{pack}_{game}_ready.bmp")), &emu().fb, 4).ok();
+                tap(host, 5);
+                result = run(host, 400);
+            }
+            // The bot: hold a random key for a random moment, repeatedly.
+            let start = now_100us();
+            let mut shots = 0;
+            let mut saved = false;
+            let mut last_dir = 6u8;
+            let sweeper = pack == "PUZZLES" && game == 2;
+            let mut cursor = (8i32, 6i32);
+            let mut known = [false; 192];
+            let limit = if sweeper { 90_0000 } else { 45_0000 };
+            while result.is_ok() && now_100us() - start < limit {
+                if sweeper {
+                    // Solve by reading the board off the screen.
+                    match mines_plan(&mut cursor, &mut known) {
+                        Some(keys) => {
+                            for k in keys {
+                                tap(host, k);
+                            }
+                        }
+                        None => tap(host, 5), // lost: new game
+                    }
+                    result = run(host, 50);
+                    if result.is_err() {
+                        break;
+                    }
+                    let area = &emu().nor[base + AREA..base + AREA + 0x1000];
+                    if area.chunks(8).any(|r| r[0] == 0xA5 && r[1] == game && r[2] == !game) {
+                        saved = true;
+                        result = run(host, 300);
+                        break;
+                    }
+                    let elapsed = now_100us() - start;
+                    if shots < 3 && elapsed > (shots + 1) * 3_0000 {
+                        shots += 1;
+                        save_bmp(&dir.join(format!("{pack}_{game}_play{shots}.bmp")), &emu().fb, 4).ok();
+                    }
+                    continue;
+                }
+                let mut key = [2u8, 4, 6, 8, 5, 5, 0, KEY_POUND_EMU][(rand() % 8) as usize];
+                // Snake: steer toward the food (found on screen by colour) for
+                // 25 s so it grows and scores, then random keys until it dies.
+                if pack == "ARCADE" && game == 1 && now_100us() - start < 25_0000 {
+                    if let Some(k) = chase(last_dir) {
+                        key = k;
+                        last_dir = k;
+                    }
+                }
+                host.key(key, KIND_PRESS);
+                result = run(host, 40 + rand() % 250);
+                host.key(key, KIND_SINGLE);
+                host.key(key, KIND_RELEASE);
+                if result.is_err() {
+                    break;
+                }
+                let elapsed = now_100us() - start;
+                if shots < 3 && elapsed > (shots + 1) * 5_0000 {
+                    shots += 1;
+                    save_bmp(&dir.join(format!("{pack}_{game}_play{shots}.bmp")), &emu().fb, 4).ok();
+                }
+                // A record for this game in the score sector means it ended with a score.
+                let area = &emu().nor[base + AREA..base + AREA + 0x1000];
+                if area.chunks(8).any(|r| r[0] == 0xA5 && r[1] == game && r[2] == !game) {
+                    saved = true;
+                    tap(host, 0); // let the game-over screen settle
+                    result = run(host, 500);
+                    break;
+                }
+                // Over without a score (e.g. a lost minesweeper): start again.
+                tap(host, 5);
+            }
+            if result.is_ok() {
+                save_bmp(&dir.join(format!("{pack}_{game}_end.bmp")), &emu().fb, 4).ok();
+                tap(host, K_EXIT);
+                result = run(host, 300);
+                if result.is_ok() && segment(host) != Some(0) {
+                    result = Err("EXIT did not return to the menu".into());
+                }
+            }
+            match result {
+                Ok(()) => println!("  ok    {name}{}", if saved { ", high score saved" } else { ", no score saved in 45 s" }),
+                Err(why) => {
+                    println!("  FAIL  {name}: {why}");
+                    ok = false;
+                    host.status.clear();
+                    host.open(pi);
+                    let _ = run(host, 200);
+                }
+            }
+        }
+        let _ = run(host, 300);
+        save_bmp(&dir.join(format!("{pack}_9_menu_after.bmp")), &emu().fb, 4).ok();
+        host.app = None;
+        host.back_to_launcher();
+    }
+    ok
+}
+
+const KEY_POUND_EMU: u8 = K_POUND;
+
+/// For the Minesweeper bot: reads the 16x12 board off the night-theme screen
+/// (hidden squares are card_hi, opened ones card, and the digit's colour gives
+/// 1-4) and returns the keys that move the cursor to a safe square and open
+/// it, guessing when nothing is certain. `known` holds deduced mines. None
+/// when the board shows a blown mine.
+fn mines_plan(cursor: &mut (i32, i32), known: &mut [bool; 192]) -> Option<Vec<u8>> {
+    const CARD: u16 = 0x10A3;
+    const CARD_HI: u16 = 0x2146;
+    const ALERT: u16 = 0xFA8A;
+    let digit = |c: u16| match c {
+        0x4D9F => 1,
+        0x3EF0 => 2,
+        ALERT => 3,
+        0xFE09 => 4,
+        _ => 9, // 5-8 share the text colour: unknown
+    };
+    let fb = &emu().fb;
+    // -1 hidden, 0..=4 count, 9 opened with an unknown count.
+    let mut grid = [0i8; 192];
+    for i in 0..192 {
+        let (x0, y0) = (8 + (i % 16) * 9, 17 + (i / 16) * 9);
+        let corner = fb[y0 * 160 + x0];
+        grid[i] = match corner {
+            CARD_HI => -1,
+            ALERT => return None,
+            CARD => {
+                let mut v = 0;
+                'scan: for y in y0..y0 + 8 {
+                    for x in x0..x0 + 8 {
+                        if fb[y * 160 + x] != CARD {
+                            v = digit(fb[y * 160 + x]);
+                            break 'scan;
+                        }
+                    }
+                }
+                v
+            }
+            _ => -1,
+        };
+    }
+    if grid.iter().all(|&g| g == -1) {
+        *known = [false; 192];
+        *cursor = (8, 6);
+    }
+    let around = |i: usize| {
+        let (x, y) = ((i % 16) as i32, (i / 16) as i32);
+        let mut out = Vec::new();
+        for dy in -1..=1 {
+            for dx in -1..=1 {
+                let (nx, ny) = (x + dx, y + dy);
+                if (dx, dy) != (0, 0) && (0..16).contains(&nx) && (0..12).contains(&ny) {
+                    out.push((ny * 16 + nx) as usize);
+                }
+            }
+        }
+        out
+    };
+    let mut target = None;
+    if grid.iter().all(|&g| g == -1) {
+        target = Some(6 * 16 + 8);
+    }
+    for _ in 0..4 {
+        if target.is_some() {
+            break;
+        }
+        for i in 0..192 {
+            let n = grid[i];
+            if !(0..=4).contains(&n) {
+                continue;
+            }
+            let hidden: Vec<usize> = around(i).into_iter().filter(|&j| grid[j] == -1).collect();
+            let mines = hidden.iter().filter(|&&j| known[j]).count() as i8;
+            let unknown: Vec<usize> = hidden.iter().copied().filter(|&j| !known[j]).collect();
+            if unknown.is_empty() {
+                continue;
+            }
+            if n == mines {
+                target = Some(unknown[0]);
+                break;
+            }
+            if n == mines + unknown.len() as i8 {
+                for j in unknown {
+                    known[j] = true;
+                }
+            }
+        }
+    }
+    let target = target.or_else(|| {
+        let open: Vec<usize> = (0..192).filter(|&j| grid[j] == -1 && !known[j]).collect();
+        open.get(rand() as usize % open.len().max(1)).copied()
+    })?;
+    let (tx, ty) = ((target % 16) as i32, (target / 16) as i32);
+    let mut keys = Vec::new();
+    for _ in 0..(tx - cursor.0).abs() {
+        keys.push(if tx > cursor.0 { 6 } else { 4 });
+    }
+    for _ in 0..(ty - cursor.1).abs() {
+        keys.push(if ty > cursor.1 { 8 } else { 2 });
+    }
+    keys.push(5);
+    *cursor = (tx, ty);
+    Some(keys)
+}
+
+/// For the Snake bot: finds the head (the night theme's accent) and the food
+/// (its warn colour) on screen and picks a key toward the food, never straight
+/// back over the neck. None when either isn't visible.
+fn chase(last: u8) -> Option<u8> {
+    const HEAD: u16 = 0x4D9F;
+    const FOOD: u16 = 0xFE09;
+    let fb = &emu().fb;
+    let find = |c: u16| (14 * 160..fb.len()).find(|&i| fb[i] == c).map(|i| ((i % 160) as i32, (i / 160) as i32));
+    let (hx, hy) = find(HEAD)?;
+    let (fx, fy) = find(FOOD)?;
+    let (dx, dy) = (fx - hx, fy - hy);
+    let opposite = |k: u8| match k { 2 => 8, 8 => 2, 4 => 6, _ => 4 };
+    let mut want = if dx.abs() > 2 { if dx > 0 { 6 } else { 4 } } else if dy > 0 { 8 } else { 2 };
+    if want == opposite(last) {
+        want = if want == 4 || want == 6 { if dy > 0 { 8 } else { 2 } } else if dx > 0 { 6 } else { 4 };
+    }
+    Some(want)
 }
 
 fn main() {
@@ -1535,7 +1955,7 @@ fn main() {
         .unwrap_or_else(|| std::env::temp_dir().join("uv5rm-emu"));
     let gen_root = scratch.join("apps");
     let run_dir = scratch.join("run");
-    let state_dir = root.join("state");
+    let state_dir = value("--state").map(PathBuf::from).unwrap_or_else(|| root.join("state"));
     std::fs::create_dir_all(&run_dir).ok();
     std::fs::create_dir_all(&state_dir).ok();
     for e in std::fs::read_dir(&run_dir).into_iter().flatten().flatten() {
@@ -1564,6 +1984,28 @@ fn main() {
                 let marker = addr::BACKGROUND_MARKER_ADDR as usize;
                 nor[marker..marker + 4].copy_from_slice(b"BG01");
             }
+            Err(e) => eprintln!("{file}: {e}"),
+        }
+    }
+    if let Some(file) = value("--themes") {
+        // A theme set as the CPS writes it (see firmware-source/src/ui/theme.rs).
+        match std::fs::read(&file) {
+            Ok(set) if set.len() == ui::theme::SET_BYTES => {
+                let a = ui::theme::THEMES_ADDR as usize;
+                nor[a..a + set.len()].copy_from_slice(&set);
+            }
+            _ => eprintln!("{file}: not a {}-byte theme set", ui::theme::SET_BYTES),
+        }
+    }
+    if let Some(file) = value("--animation") {
+        // The startup animation's region, as the CPS writes it (see STARTUP_ANIMATION.md).
+        let a = ui::anim::BASE as usize;
+        match std::fs::read(&file) {
+            Ok(region) if region.len() <= ui::anim::END as usize - a => {
+                nor[a..ui::anim::END as usize].fill(0xFF);
+                nor[a..a + region.len()].copy_from_slice(&region);
+            }
+            Ok(_) => eprintln!("{file}: longer than the animation region"),
             Err(e) => eprintln!("{file}: {e}"),
         }
     }
@@ -1614,6 +2056,10 @@ fn main() {
         });
     }
 
+    if let Some(dir) = value("--screens") {
+        std::process::exit(if shots::screens(Path::new(&dir)) { 0 } else { 1 });
+    }
+
     if let Some(dir) = value("--selftest") {
         if !build(&apps_dir, &gen_root, &packages, None) {
             std::process::exit(2);
@@ -1634,6 +2080,29 @@ fn main() {
         };
         println!("self-test, screenshots in {dir}:");
         let ok = selftest(&mut host, Path::new(&dir));
+        std::process::exit(if ok { 0 } else { 1 });
+    }
+
+    if let Some(dir) = value("--gametest") {
+        if !build(&apps_dir, &gen_root, &packages, None) {
+            std::process::exit(2);
+        }
+        let mut host = Host {
+            gen_root: gen_root.clone(),
+            run_dir,
+            packages,
+            thread: spawn_app_thread(),
+            app: None,
+            launcher_index: 0,
+            load_counter: 0,
+            status: String::new(),
+            screen: Screen::Menu,
+            home: app::App::new(flash_map::Settings::from_bytes(&emu().settings), emu().master_hz),
+            home_cache: ui::HomeCache::new(),
+            return_home: false,
+        };
+        println!("game test, screenshots in {dir}:");
+        let ok = gametest(&mut host, Path::new(&dir));
         std::process::exit(if ok { 0 } else { 1 });
     }
 
@@ -1689,6 +2158,7 @@ fn main() {
         home_cache: ui::HomeCache::new(),
         return_home: false,
     };
+    play_animation(&mut window, &mut buf);
     if built {
         clear_screen();
     }
@@ -1716,8 +2186,8 @@ fn main() {
         if window.is_key_pressed(Key::T, minifb::KeyRepeat::No) {
             // Next colour theme, as SETTINGS > DISP > THEME would set it.
             let s = &mut emu().settings;
-            let next = ((s[30] >> 2) + 1) % ui::theme::COUNT;
-            s[30] = (s[30] & 3) | next << 2;
+            let next = ((s[30] >> 2 & 3) + 1) % ui::theme::COUNT;
+            s[30] = (s[30] & !0x0C) | next << 2;
         }
         let rebuild = window.is_key_pressed(Key::F5, minifb::KeyRepeat::No) || clicked == Some(Action::Rebuild);
         let screenshot = window.is_key_pressed(Key::F12, minifb::KeyRepeat::No) || clicked == Some(Action::Shot);

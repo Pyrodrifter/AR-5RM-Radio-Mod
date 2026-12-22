@@ -33,7 +33,7 @@ present. The window can be resized.
 | `X` | side key 2 (flashlight) |
 | `Space` | PTT. Apps see it, nothing transmits |
 | hold `S` | pretend a strong signal is on frequency (meters, squelch). The SIGNAL button latches it on |
-| `T` | next colour theme (classic, blue, purple), as SETTINGS > DISP > THEME sets it |
+| `T` | next of the four loaded colour themes, as SETTINGS > DISP > THEME sets it |
 | `F5` | rebuild apps from source |
 | `F12` | screenshot to `source-changes/emulator/screenshots/` |
 
@@ -46,9 +46,21 @@ Holding a key for a second gives a long press, and holding Up/Down repeats, with
 - `--image FILE`: load channels from a `radio_read.py`/CHIRP image instead of the demo channels.
 - `--background FILE`: a home-screen background, as 40960 bytes of little-endian RGB565 (what the
   CPS tool uploads) or a 160x128 24-bit BMP.
+- `--themes FILE`: the four loaded themes, as the 132 bytes the CPS tool writes.
+- `--animation FILE`: a startup animation, as the bytes of its flash region (see
+  `../STARTUP_ANIMATION.md`). It plays when the window opens; any key stops it.
+- `--state DIR`: keep the emulated flash and settings in `DIR` instead of `state/`.
 - `--scale 2|3|4`: LCD pixel size inside the radio body (default 3).
 - `--selftest DIR`: no window. Opens every app, saves screenshots to `DIR` (including
-  `00_window.bmp`, the whole radio body), and exits non-zero if any app fails to load or faults.
+  `00_window.bmp`, the whole radio body, and everything `--screens` saves), and exits non-zero if any app fails to load or faults.
+- `--screens DIR`: no window. Saves the firmware's own screens (home in every state, layout and
+  theme, scan, modes, range, boot message, CPS) and frames of the startup animation. It exits
+  non-zero if a home screen drawn step by step differs from the same one drawn afresh.
+- `--gametest DIR`: no window. Plays every game in the ARCADE and PUZZLES packs from the pack's
+  menu with a bot (random keys; Snake chases the food and Minesweeper solves the board, both read
+  off the screen), until a high score is saved or time runs out. It saves screenshots, checks
+  EXIT returns to the menu, and exits non-zero on a load failure or fault. It writes a stand-in
+  package header into the emulated flash so scores have a slot, and saves nothing to `state/`.
 
 ## How it works
 

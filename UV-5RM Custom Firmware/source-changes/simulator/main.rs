@@ -12,15 +12,15 @@ use embedded_graphics::text::Text;
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
-#[path = "../apps_new/rptfind/src/logic.rs"]
+#[path = "../../firmware-source/apps/rptfind/src/logic.rs"]
 mod rptfind;
-#[path = "../apps_new/bandsweep/src/logic.rs"]
+#[path = "../../firmware-source/apps/bandsweep/src/logic.rs"]
 mod bandsweep;
-#[path = "../apps_new/foxhunt/src/logic.rs"]
+#[path = "../../firmware-source/apps/foxhunt/src/logic.rs"]
 mod foxhunt;
-#[path = "../apps_new/qtscan2/src/logic.rs"]
+#[path = "../../firmware-source/apps/qtscan2/src/logic.rs"]
 mod qtscan2;
-#[path = "../apps_new/search2/src/logic.rs"]
+#[path = "../../firmware-source/apps/search2/src/logic.rs"]
 mod search2;
 #[path = "../../firmware-source/apps/textapp/src/logic.rs"]
 mod textapp;
@@ -28,7 +28,7 @@ mod textapp;
 mod radiowatch;
 #[path = "../../firmware-source/apps/satrx/src/logic.rs"]
 mod satrx;
-#[path = "../apps_new/txlab/src/logic.rs"]
+#[path = "../../firmware-source/apps/txlab/src/logic.rs"]
 mod txlab;
 
 mod flash_map {
@@ -78,8 +78,13 @@ pub mod ui {
 
     #[path = "../../backdrop.rs"]
     pub mod backdrop;
+    #[path = "../../../firmware-source/src/ui/anim.rs"]
+    pub mod anim;
     #[path = "../../../firmware-source/src/ui/list.rs"]
     pub mod list;
+    #[path = "../../../firmware-source/src/ui/icons.rs"]
+    #[allow(dead_code)]
+    pub(crate) mod icons;
     #[path = "../../../firmware-source/src/ui/fonts.rs"]
     pub(crate) mod fonts;
     #[path = "../../../firmware-source/src/ui/theme.rs"]
@@ -392,11 +397,13 @@ extern "C" fn chan_read(num: u16, out: *mut u8, _len: u16) -> bool {
         None => false,
     }
 }
+/// What `settings_get(16 + i)` answers; empty is firmware from before loadable themes.
+static mut THEME_COLORS: Vec<u16> = Vec::new();
 extern "C" fn settings_get(id: u16) -> u32 {
-    if id == 0 {
-        3
-    } else {
-        0
+    match id {
+        0 => 3,
+        16.. => unsafe { (&*std::ptr::addr_of!(THEME_COLORS)).get(id as usize - 16).copied().unwrap_or(0) as u32 },
+        _ => 0,
     }
 }
 extern "C" fn app_fault(line: u32) -> ! {
@@ -706,6 +713,12 @@ fn hold(app: Entry, id: u8) -> bool {
     let r = app(&API, AppEvent::Key { id, kind: 3 });
     app(&API, AppEvent::Draw);
     matches!(r, AppResult::Exit)
+}
+
+/// Anything but the card's own colour on QT Scan's SAME AS row.
+fn sq_twin_row() -> bool {
+    let card = sim().fb[85 * W + 80];
+    (69..79).any(|y| (8..152).any(|x| sim().fb[y * W + x] != card))
 }
 
 fn screen_text() -> String {
@@ -1275,6 +1288,21 @@ fn test_menus() {
     ui::list::draw_list(sim(), "MODE", &mut menu, 8, false, &mut ui::list::Cache::new());
     check(scrolled == sim().fb, "scrolling matches a full redraw");
 
+    // Changing THEME in SETTINGS: the same list, new colours, no old ones left behind.
+    let blank = |_: u32, buf: &mut [u8]| buf.fill(0xFF);
+    reset(0);
+    let mut menu = Menu { rows: MODES, logo: logo.clone() };
+    let mut cache = ui::list::Cache::new();
+    ui::theme::load(1, &mut { blank });
+    ui::list::draw_list(sim(), "MODE", &mut menu, 2, false, &mut cache);
+    ui::theme::load(3, &mut { blank });
+    ui::list::draw_list(sim(), "MODE", &mut menu, 2, false, &mut cache);
+    let changed = sim().fb.clone();
+    reset(0);
+    ui::list::draw_list(sim(), "MODE", &mut menu, 2, false, &mut ui::list::Cache::new());
+    check(changed == sim().fb, "a theme change repaints the whole list");
+    ui::theme::load(0, &mut { blank });
+
     // Blank logo: text must still be readable rather than white on white.
     reset(0);
     let mut menu = Menu { rows: MODES, logo: vec![0xFF; 160 * 128 * 2] };
@@ -1375,14 +1403,14 @@ fn test_search_qt() {
     run(app, 1);
     shot("sq_6_qt_dcs_twin");
     check(qtscan2::debug_found() == d047n, "QT Scan finds it");
-    let twin_row = (74..84).any(|y| (90..160).any(|x| sim().fb[y * W + x] != 0));
+    let twin_row = sq_twin_row();
     check(twin_row, "and shows SAME AS D023I");
     check(press(app, KEY_MENU), "Menu saves and exits");
     check(sim().sub_saved == Some((8, false)), "saved D047N to receive only");
     sq_open(OUT);
     add(OUT, 120, IDX_100, |_| true);
     run(app, 1);
-    let twin_row = (74..84).any(|y| (0..160).any(|x| sim().fb[y * W + x] != 0));
+    let twin_row = sq_twin_row();
     check(!twin_row, "no SAME AS line for a CTCSS tone");
 
     println!("SEARCH QT: switching to Search");
@@ -2557,7 +2585,170 @@ fn test_txlab() {
     check(chip().regs == before, "every register as found");
 }
 
+/// Theme sets loaded by the CPS: four 32-byte records, then "THM1".
+fn test_themes() {
+    println!("Themes: built-in, loaded from flash, and in apps");
+    use ui::theme;
+    let blank = |_: u32, buf: &mut [u8]| buf.fill(0xFF);
+    theme::load(0, &mut { blank });
+    let night_ops = theme::color(6);
+    check(night_ops == 0xFD84, "blank flash: Night Ops amber");
+    check(!theme::light(), "blank flash: theme 0 is dark");
+    check(theme::load(3, &mut { blank }) && theme::light(), "blank flash: theme 3 is the light one");
+    check(!theme::load(3, &mut { blank }), "the same theme again changes nothing");
+
+    let mut flash = vec![0xFFu8; 132];
+    for slot in 0..4u16 {
+        for i in 0..10u16 {
+            let at = (slot * 32 + i * 2) as usize;
+            let word = if i == 0 && slot == 0 { 0xFFFF } else { 0x0100 * (slot + 1) + i };
+            flash[at..at + 2].copy_from_slice(&word.to_le_bytes());
+        }
+    }
+    flash[128..].copy_from_slice(b"THM1");
+    let good = flash.clone();
+    let mut read = move |addr: u32, buf: &mut [u8]| {
+        let at = (addr - theme::THEMES_ADDR) as usize;
+        buf.copy_from_slice(&good[at..at + buf.len()]);
+    };
+    check(theme::load(0, &mut read) && theme::color(6) == 0x0106, "a loaded set replaces the built-in colours");
+    check(theme::light(), "light follows the colours, not the place");
+    theme::load(3, &mut read);
+    check(theme::color(9) == 0x0409 && !theme::light(), "the fourth loaded theme can be dark");
+
+    flash[130] = 0xFF; // a write that was cut short
+    let mut torn = move |addr: u32, buf: &mut [u8]| {
+        let at = (addr - theme::THEMES_ADDR) as usize;
+        buf.copy_from_slice(&flash[at..at + buf.len()]);
+    };
+    theme::load(0, &mut torn);
+    check(theme::color(6) == night_ops, "an unfinished set falls back to the built-in themes");
+
+    let api = &API;
+    unsafe { THEME_COLORS = (0..10).map(|i| 0x2000 + i).collect() };
+    app_theme::load(api);
+    let p = app_theme::pal();
+    check((p.bg, p.card_hi, p.text, p.accent, p.alert) == (0x2000, 0x2002, 0x2004, 0x2006, 0x2009), "apps use the firmware's colours");
+    reset(146_520_000);
+    chip_reset();
+    txlab::entry(api, AppEvent::Enter);
+    txlab::entry(api, AppEvent::Draw);
+    let at = |x: usize, y: usize| sim().fb[y * W + x];
+    check((at(159, 0), at(157, 13), at(3, 5)) == (0x2000, 0x2003, 0x2006), "TX LAB follows the theme");
+    txlab::entry(api, AppEvent::Leave);
+    unsafe { THEME_COLORS.clear() };
+    app_theme::load(api);
+    let p = app_theme::pal();
+    check(p.text != p.bg && p.accent == night_ops, "apps on older firmware fall back to Night Ops");
+}
+
+/// The startup animation (STARTUP_ANIMATION.md): its header, frames, timing
+/// and upload addresses.
+fn test_animation() {
+    println!("Startup animation");
+    use ui::anim::{self, Player};
+    let header = |frames: u8, time: u8, plays: u8, scale: u8| [b'A', b'N', b'M', b'1', frames, time, plays, scale];
+    let ok = |h: [u8; 8]| Player::new(&h).is_some();
+    check(ok(header(1, 3, 1, 1)) && ok(header(16, 200, 10, 1)), "full size: 1 to 16 frames, 30 ms to 2 s, 1 to 10 plays");
+    check(ok(header(1, 3, 1, 2)) && ok(header(64, 200, 10, 2)), "half size: up to 64 frames");
+    check(!ok(header(0, 10, 1, 1)) && !ok(header(17, 10, 1, 1)), "full size: 0 or 17 frames is no animation");
+    check(!ok(header(0, 10, 1, 2)) && !ok(header(65, 10, 1, 2)), "half size: 0 or 65 frames is no animation");
+    check(!ok(header(4, 2, 1, 1)) && !ok(header(4, 201, 1, 1)), "20 ms or 2.01 s a frame is no animation");
+    check(!ok(header(4, 10, 0, 1)) && !ok(header(4, 10, 11, 1)), "0 or 11 plays is no animation");
+    check([0, 3, 0xFF].iter().all(|&s| !ok(header(4, 10, 1, s))), "scale 0, 3 or 255 is no animation");
+    check(!ok([0xFF; 8]) && !ok([0; 8]), "blank flash is no animation");
+    let good = header(4, 10, 1, 1);
+    let torn = (0..8).all(|n| {
+        let mut h = [0xFF; 8];
+        h[..n].copy_from_slice(&good[..n]);
+        !ok(h)
+    });
+    check(torn, "a header cut short after any byte is no animation");
+    let wrong_magic = (0..4).all(|i| {
+        let mut h = good;
+        h[i] ^= 1;
+        !ok(h)
+    });
+    check(wrong_magic, "every letter of ANM1 counts");
+
+    // Frame f's palette: colour c is 0x0841 * c + f. Its pixel at (x, y), in the
+    // frame's own size: x + 3y + 5f, so neighbours differ and so do frames.
+    let pixel = |f: usize, x: usize, y: usize| ((x + 3 * y + 5 * f) & 15) as u8;
+    let colour = |f: usize, c: u8| 0x0841 * c as u16 + f as u16;
+    for (scale, frames) in [(1usize, 16usize), (2, 64)] {
+        let (w, h) = (W / scale, H / scale);
+        let mut region = vec![0xFFu8; (anim::END - anim::BASE) as usize];
+        for f in 0..frames {
+            for c in 0..16u8 {
+                let at = f * 32 + c as usize * 2;
+                region[at..at + 2].copy_from_slice(&colour(f, c).to_le_bytes());
+            }
+            for y in 0..h {
+                for x in (0..w).step_by(2) {
+                    region[0x1000 + f * w * h / 2 + (y * w + x) / 2] = pixel(f, x, y) << 4 | pixel(f, x + 1, y);
+                }
+            }
+        }
+        let mut read = |addr: u32, buf: &mut [u8]| {
+            let at = (addr - anim::BASE) as usize;
+            buf.copy_from_slice(&region[at..at + buf.len()]);
+        };
+        let (time, plays) = (5u8, 2usize);
+        let Some(mut player) = Player::new(&header(frames as u8, time, plays as u8, scale as u8)) else {
+            check(false, "the player starts");
+            continue;
+        };
+        let mut wrong_frames = 0;
+        let mut ticks = 0;
+        for step in 0..frames * plays {
+            sim().fb.fill(0xF81F);
+            let mut lines = 0;
+            while player.draw_line(sim(), &mut read) {
+                lines += 1;
+            }
+            let f = step % frames;
+            let right = (0..H).all(|y| (0..W).all(|x| sim().fb[y * W + x] == colour(f, pixel(f, x / scale, y / scale))));
+            wrong_frames += usize::from(!right || lines != H);
+            let mut on = true;
+            for i in 0..time {
+                ticks += 1;
+                on = player.tick();
+                if i + 1 < time && (!on || player.draw_line(sim(), &mut read)) {
+                    wrong_frames += 1;
+                }
+            }
+            if on != (step + 1 < frames * plays) {
+                wrong_frames += 1;
+            }
+        }
+        check(wrong_frames == 0, &format!("scale {scale}: {frames} frames, twice: every pixel, palette and turn"));
+        check(ticks == frames * plays * time as usize, "each frame stays for its time");
+        check(!player.tick() && !player.draw_line(sim(), &mut read), "then it is over, with the last frame left on");
+    }
+
+    // A frame that takes longer to draw than its time is still drawn whole.
+    let mut read = |_: u32, buf: &mut [u8]| buf.fill(0);
+    if let Some(mut slow) = Player::new(&header(2, 3, 1, 1)) {
+        slow.draw_line(sim(), &mut read);
+        check((0..20).all(|_| slow.tick()), "slow to draw: it waits for the last line");
+        let mut lines = 1;
+        while slow.draw_line(sim(), &mut read) {
+            lines += 1;
+        }
+        check(lines == H, "and all lines come");
+        check(slow.tick() && slow.draw_line(sim(), &mut read), "then the next frame starts at once");
+    } else {
+        check(false, "the player starts");
+    }
+
+    check(anim::chunk_addr(0, 512) == Some(0x1C5000) && anim::chunk_addr(7, 512) == Some(0x1C5E00), "chunk 0 and the header chunk");
+    check(anim::chunk_addr(328, 512) == Some(0x1EE000) && anim::chunk_addr(335, 512) == Some(0x1EEE00), "the claim chunk and the last chunk");
+    check(anim::chunk_addr(336, 512).is_none() && anim::chunk_addr(0xFFFF, 512).is_none(), "no chunk past 335");
+    check([0, 1, 511, 513].iter().all(|&n| anim::chunk_addr(3, n).is_none()), "a chunk is 512 bytes, no more or less");
+}
+
 fn main() {
+    test_themes();
     test_txlab();
     test_repeater();
     test_sweep();
@@ -2567,6 +2758,7 @@ fn main() {
     test_radio_watch();
     test_satellite_rx();
     test_menus();
+    test_animation();
     check(unsafe { TONE_ON_CALLS } == 0, "no app called the transmitting tone function");
     unsafe {
         println!("\n{} passed, {} failed", PASSES, FAILS);

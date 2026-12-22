@@ -21,6 +21,7 @@ const F5: u8 = 0;
 
 const COLS: usize = 160;
 const SCREEN_H: u16 = 128;
+const TEXT_X: i16 = 4;
 const HEADER_Y: i16 = 0;
 const GRAPH_TOP: i16 = 9;
 const GRAPH_BOTTOM: i16 = 62;
@@ -717,7 +718,7 @@ fn text(api: &Api, x: i16, y: i16, s: &[u8], fg: u16, bg: u16, font: u8) {
 
 fn line(api: &Api, y: i16, s: &[u8], fg: u16, bg: u16) {
     (api.fill_rect)(0, y, COLS as u16, 8, bg);
-    text(api, 1, y, s, fg, bg, F5);
+    text(api, TEXT_X, y, s, fg, bg, F5);
 }
 
 fn raw_to_y(raw: u8, base: u8) -> i16 {
@@ -745,11 +746,11 @@ fn draw_header(api: &Api, st: &State) {
     (api.fill_rect)(0, HEADER_Y, COLS as u16, 8, pal().bg);
     let mut left = Buf::new();
     left.freq(api, lo);
-    text(api, 0, HEADER_Y, left.as_slice(), pal().text, pal().bg, F5);
+    text(api, TEXT_X, HEADER_Y, left.as_slice(), pal().text, pal().bg, F5);
     let mut right = Buf::new();
     right.freq(api, hi);
     let w = right.as_slice().len() as i16 * 5;
-    text(api, COLS as i16 - w, HEADER_Y, right.as_slice(), pal().text, pal().bg, F5);
+    text(api, COLS as i16 - TEXT_X - w, HEADER_Y, right.as_slice(), pal().text, pal().bg, F5);
 }
 
 fn draw_list(api: &Api, st: &mut State) {
@@ -764,7 +765,7 @@ fn draw_list(api: &Api, st: &mut State) {
         if i >= st.n_hits {
             (api.fill_rect)(0, y, COLS as u16, ROW_H as u16, pal().bg);
             if slot == 0 {
-                text(api, 1, y, b"NO SIGNALS YET", pal().dim, pal().bg, F5);
+                text(api, TEXT_X, y, b"NO SIGNALS YET", pal().dim, pal().bg, F5);
             }
             continue;
         }
@@ -777,7 +778,7 @@ fn draw_list(api: &Api, st: &mut State) {
         b.s(b"DBM X");
         b.u(api, h.count as u32);
         (api.fill_rect)(0, y, COLS as u16, ROW_H as u16, bg);
-        text(api, 1, y, b.as_slice(), pal().text, bg, F5);
+        text(api, TEXT_X, y, b.as_slice(), pal().text, bg, F5);
     }
 }
 

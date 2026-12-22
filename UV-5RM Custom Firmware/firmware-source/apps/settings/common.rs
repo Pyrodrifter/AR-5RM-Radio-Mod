@@ -793,6 +793,9 @@ static mut STATE: State = State {
 const ID_ADDR: u32 = 0x1F_4000;
 const ID_MAGIC: u8 = b'I';
 const ID_MAX: usize = 10;
+/// The firmware's `ui::theme::THEMES_ADDR`.
+#[cfg(feature = "g_disp")]
+const THEMES_ADDR: u32 = 0x1A_F000;
 const NO_TAP: u8 = 0xFF;
 /// Letters on each key, as in TEXT. Pausing this long moves on to the next letter.
 #[cfg(feature = "g_system")]
@@ -2020,15 +2023,26 @@ fn value_text_for(
             },
         ),
         #[cfg(feature = "g_disp")]
-        Theme => write_str(
-            out,
-            match current_value(api, st, item) {
-                1 => "NVG",
-                2 => "WHITE",
-                3 => "DAY",
-                _ => "NIGHT",
-            },
-        ),
+        Theme => {
+            let i = current_value(api, st, item) as u32;
+            // The CPS stores a theme's name after its colours, zero-padded.
+            let mut mark = [0u8; 4];
+            (api.nor_read)(THEMES_ADDR + 128, mark.as_mut_ptr(), 4);
+            if mark == *b"THM1" {
+                let name = &mut out[..12];
+                (api.nor_read)(THEMES_ADDR + i * 32 + 20, name.as_mut_ptr(), 12);
+                return name.iter().take_while(|&&b| b != 0).count();
+            }
+            write_str(
+                out,
+                match i {
+                    1 => "RECON",
+                    2 => "NAVAL",
+                    3 => "LIGHT",
+                    _ => "NIGHT OPS",
+                },
+            )
+        }
         #[cfg(feature = "g_disp")]
         Abr => write_str(
             out,

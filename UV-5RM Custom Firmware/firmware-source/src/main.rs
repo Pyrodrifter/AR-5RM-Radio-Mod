@@ -343,7 +343,17 @@ fn main() -> ! {
         } else {
             0
         };
-        let _animated = matches!(boot_mode, 1 | 2) && ui::draw_boot_logo(&mut display, &mut app, 0);
+        #[cfg(feature = "ar5rm-nrf")]
+        let mut animation = if matches!(boot_mode, 1 | 2) {
+            ui::start_animation(&mut display, app.storage_mut())
+        } else {
+            None
+        };
+        #[cfg(feature = "ar5rm-nrf")]
+        let still = animation.is_none();
+        #[cfg(not(feature = "ar5rm-nrf"))]
+        let still = true;
+        let _animated = still && matches!(boot_mode, 1 | 2) && ui::draw_boot_logo(&mut display, &mut app, 0);
         backlight.on();
         #[cfg(feature = "ar5rm-nrf")]
         if _animated {
@@ -353,15 +363,33 @@ fn main() -> ! {
             }
         }
         if boot_mode != 0 {
-            if app.settings().boot_sound_enabled {
-                let tune = app.settings().boot_tune;
-                app.radio_mut().play_boot_tune(&mut cp.SYST, &tune, |_| {
+            let sound = app.settings().boot_sound_enabled;
+            let tune = app.settings().boot_tune;
+            #[cfg(not(feature = "ar5rm-nrf"))]
+            if sound {
+                app.radio_mut().play_boot_tune(&mut cp.SYST, &tune, |syst| {
+                    hal::delay::ms(syst, device::radio::BOOT_TUNE_PERIOD_MS);
                     board::read_power_key(&dp.gpiob)
                 });
             }
+            // The animation goes on during the tune, and after it until its
+            // end. The power key stops both.
+            #[cfg(feature = "ar5rm-nrf")]
+            {
+                let (radio, storage) = app.radio_and_storage();
+                let mut stopped = sound
+                    && radio.play_boot_tune(&mut cp.SYST, &tune, |syst| {
+                        ui::animate(&mut display, storage, &mut animation, syst);
+                        board::read_power_key(&dp.gpiob)
+                    });
+                while animation.is_some() && !stopped {
+                    ui::animate(&mut display, storage, &mut animation, &mut cp.SYST);
+                    stopped = board::read_power_key(&dp.gpiob);
+                }
+            }
 
             #[cfg(feature = "ar5rm-nrf")]
-            if !app.settings().boot_sound_enabled {
+            if still && !sound {
                 delay_ms(if _animated { 200 } else { 650 });
             }
             #[cfg(not(feature = "ar5rm-nrf"))]
