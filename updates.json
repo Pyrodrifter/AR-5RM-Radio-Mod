@@ -1,0 +1,128 @@
+{
+  "format": "ar-5rm-updates-v1",
+  "version": "0.2.0",
+  "date": "2026-12-22",
+  "notes": "New home and FM screens, themes loaded from the CPS, startup animations, more apps, and a CPS for nine radios and firmwares. This firmware transmits on Low power only.",
+  "firmware": {
+    "name": "AR-5RM NRF baseline",
+    "path": "AR-5RM Firmware/AR-5RM_NRF_BASELINE.BF",
+    "size": 61112,
+    "sha256": "edb886a0c2bcce13923c6ab091fd3db919bd20adc51041d389ef10bb66dd0acf"
+  },
+  "apps": [
+    {
+      "name": "APRS RX",
+      "path": "UV-5RM Custom Firmware/apps/aprs rx.app",
+      "size": 4080,
+      "sha256": "da68da33fe0cbfb7acc8e8d41d7facf94a0f00ebf5637991c10876574d2f045d"
+    },
+    {
+      "name": "ARCADE",
+      "path": "UV-5RM Custom Firmware/apps/arcade.app",
+      "size": 19136,
+      "sha256": "8c625c00a707921b2cb04fa505cbb65ab3dc952396ab4c749d1687c7cdab8308"
+    },
+    {
+      "name": "BAND SWEEP",
+      "path": "UV-5RM Custom Firmware/apps/bandsweep.app",
+      "size": 6864,
+      "sha256": "6d4ff63fae730ffc8cec4c2fc7437a462cdc76a0eecebaa92ca0c66aff458ee0"
+    },
+    {
+      "name": "CHAN MGR",
+      "path": "UV-5RM Custom Firmware/apps/chanmgr.app",
+      "size": 7808,
+      "sha256": "6405addacc7ba4d0a91ad7ab0f7b0b0790f5efef8acbfdb8a8645dd0f949de0f"
+    },
+    {
+      "name": "FM",
+      "path": "UV-5RM Custom Firmware/apps/fm.app",
+      "size": 7880,
+      "sha256": "fef4dfd94dc16568dbb7ea4b75e587905d4aeb125737ec97cb1285be5b8f4740"
+    },
+    {
+      "name": "FOX HUNT",
+      "path": "UV-5RM Custom Firmware/apps/foxhunt.app",
+      "size": 5240,
+      "sha256": "86684cef74421ec62eba98329a0bd72493d0fd434d94e47380544bf50367cfe7"
+    },
+    {
+      "name": "PUZZLES",
+      "path": "UV-5RM Custom Firmware/apps/puzzles.app",
+      "size": 19278,
+      "sha256": "dfb90755ae106d548b317f162a7655e926d3a112561b4868042cfbb4bd674ecd"
+    },
+    {
+      "name": "RADIO WATCH",
+      "path": "UV-5RM Custom Firmware/apps/radio watch.app",
+      "size": 4772,
+      "sha256": "0c9b43593e520aee0fd4e017bbac8abc02b3be6ca2de53c6cbdef6b6bdbe2e91"
+    },
+    {
+      "name": "RPT FINDER",
+      "path": "UV-5RM Custom Firmware/apps/rptfinder.app",
+      "size": 5908,
+      "sha256": "3afc3cc3d7e0e4e6810492da471338d5520e60c8aac61200ad59e7c048137d57"
+    },
+    {
+      "name": "SATELLITE RX",
+      "path": "UV-5RM Custom Firmware/apps/satellite rx.app",
+      "size": 6648,
+      "sha256": "6b1c7622c3da7fd85c3821f2144b930840a646855b13d4fa52a1412ccd5c9b3a"
+    },
+    {
+      "name": "SCANQT",
+      "path": "UV-5RM Custom Firmware/apps/scanqt.app",
+      "size": 1476,
+      "sha256": "6806a68701a5b07faf7e713ca4a175ba891a9ca548d68b60f207e7d5353fa994"
+    },
+    {
+      "name": "SCRAMBLE LAB",
+      "path": "UV-5RM Custom Firmware/apps/scramblelab.app",
+      "size": 3284,
+      "sha256": "367210b14b8122a9da283175aa0456c71b5b6df6473072f59f956b546afe7b90"
+    },
+    {
+      "name": "SEARCH",
+      "path": "UV-5RM Custom Firmware/apps/search.app",
+      "size": 2180,
+      "sha256": "394ee5252299621ea614ed7d75da2fb58a6e53ae3c5bb0d923fb28fba86c5f4d"
+    },
+    {
+      "name": "SEARCH/QT SCAN",
+      "path": "UV-5RM Custom Firmware/apps/searchqt.app",
+      "size": 3936,
+      "sha256": "4370c388b551bdfa0106506d105895f8dc88a3d594e050902512548d91f979a0"
+    },
+    {
+      "name": "SETTINGS",
+      "path": "UV-5RM Custom Firmware/apps/settings.app",
+      "size": 23404,
+      "sha256": "1c5c2f57d14396f086268701a303a0c5fe4bd3f93fd1bd69ee2204b178e2b97b"
+    },
+    {
+      "name": "SPECTRUM",
+      "path": "UV-5RM Custom Firmware/apps/spectrum.app",
+      "size": 6328,
+      "sha256": "71d62c9a4132857ad5188aca81baa1a21a13a3509e71bac9468135c76940f3fe"
+    },
+    {
+      "name": "TEXT",
+      "path": "UV-5RM Custom Firmware/apps/text.app",
+      "size": 7780,
+      "sha256": "be5c9a5bffbbe7a56b2b2787249a142c3dbdb8556b0a83d418f90e480d76271e"
+    },
+    {
+      "name": "TX LAB",
+      "path": "UV-5RM Custom Firmware/apps/txlab.app",
+      "size": 4332,
+      "sha256": "c17dbcb1e34d38c4f8623d9ee1828f1b2c756653dd87d1c5420f54409a50cdad"
+    }
+  ],
+  "themes": [],
+  "cps": {
+    "path": "AR-5RM_CPS.html",
+    "size": 737935,
+    "sha256": "26132e151964e65d701725d4ea40cd04dcb71bb951173582efa1fccfa40d5803"
+  }
+}
