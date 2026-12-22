@@ -7,11 +7,22 @@ const externalLinks = new Set([
   "https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE",
   "https://www.ariss.org/current-status-of-iss-stations.html",
 ]);
+const repoPage = "https://github.com/Pyrodrifter/AR-5RM-Radio-Mod/";
+// What the page exports for the user gets a save dialog; everything else is a backup.
+const userFiles = [
+  { name: /\.csv$/i, title: "Save channels", filter: { name: "CHIRP CSV", extensions: ["csv"] } },
+  { name: /^theme-.*\.json$/i, title: "Export theme", filter: { name: "AR-5RM theme", extensions: ["json"] } },
+  { name: /^startup-animation-(?!backup-).*\.json$/i, title: "Save startup animation", filter: { name: "AR-5RM startup animation", extensions: ["json"] } },
+  { name: /\.bf$/i, title: "Save firmware", filter: { name: "Radio firmware", extensions: ["BF"] } },
+  { name: /\.html$/i, title: "Save the CPS page", filter: { name: "Web page", extensions: ["html"] } },
+];
 const csp = [
   "default-src 'none'",
   "script-src 'self'",
   "style-src 'unsafe-inline'",
   "img-src 'self' data: blob:",
+  "media-src blob:",
+  "connect-src https://api.github.com https://raw.githubusercontent.com",
   "base-uri 'none'",
   "form-action 'none'",
   "frame-ancestors 'none'",
@@ -155,18 +166,19 @@ function installBridge(win) {
   });
   ipcMain.handle("cps:save-file", async (event, name, data) => {
     if (!allowed(event)) throw new Error("The CPS window is required to save files.");
-    if (typeof name !== "string" || !/^[a-z0-9-]+\.(csv|bin|json|app)$/i.test(name)) {
+    if (typeof name !== "string" || !/^[a-z0-9][\w-]*(\.[\w-]+)*\.(csv|bin|json|app|html|bf)$/i.test(name)) {
       throw new Error("Invalid CPS file name.");
     }
     if (typeof data !== "string" && !ArrayBuffer.isView(data)) {
       throw new Error("Invalid CPS file data.");
     }
     const bytes = Buffer.from(data);
-    if (path.extname(name).toLowerCase() !== ".csv") return writeBackup(name, bytes);
+    const kind = userFiles.find(item => item.name.test(name));
+    if (!kind) return writeBackup(name, bytes);
     const result = await dialog.showSaveDialog(win, {
-      title: "Save channels",
+      title: kind.title,
       defaultPath: path.join(app.getPath("documents"), name),
-      filters: [{ name: "CHIRP CSV", extensions: ["csv"] }],
+      filters: [kind.filter],
     });
     if (result.canceled) return false;
     await fs.writeFile(result.filePath, bytes, { flush: true });
@@ -206,10 +218,10 @@ async function start() {
     height: 840,
     minWidth: 760,
     minHeight: 560,
-    backgroundColor: "#131110",
-    title: "AR-5RM CPS",
+    backgroundColor: "#2a323b",
+    title: "Radio Mod CPS",
     titleBarStyle: "hidden",
-    titleBarOverlay: { color: "#241b14", symbolColor: "#c9bdad", height: 48 },
+    titleBarOverlay: { color: "#2a323b", symbolColor: "#c4ced6", height: 72 },
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
@@ -221,7 +233,7 @@ async function start() {
   installMenu(win);
   win.webContents.on("will-navigate", event => event.preventDefault());
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (externalLinks.has(url)) shell.openExternal(url).catch(error => {
+    if (externalLinks.has(url) || (url.startsWith(repoPage) && !url.includes(".."))) shell.openExternal(url).catch(error => {
       dialog.showErrorBox("Could not open link", error.message);
     });
     return { action: "deny" };
@@ -236,7 +248,7 @@ async function start() {
 
 if (app.requestSingleInstanceLock()) {
   app.whenReady().then(start).catch(error => {
-    dialog.showErrorBox("Could not start AR-5RM CPS", error.message);
+    dialog.showErrorBox("Could not start Radio Mod CPS", error.message);
     app.exit(1);
   });
   app.on("window-all-closed", () => app.quit());

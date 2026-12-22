@@ -1,6 +1,7 @@
 """Build the offline Custom CPS page from the shared uploader template."""
 
 import base64
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -14,6 +15,18 @@ dcs = re.findall(r"0o(\d+)", dcs_table.group(1))
 assert len(dcs) == 105 and dcs[33] == "205"
 
 page = (source_changes / "uploader_template.html").read_text(encoding="utf-8")
+# Parts of the page with their own files. One that is missing leaves its page saying so.
+for marker, name in [("__CPS_RADIOS__", "cps_radios.js"), ("__CPS_APPS__", "cps_apps.js"), ("__CPS_UPDATES__", "cps_updates.js"), ("__CPS_ANIM__", "cps_anim.js")]:
+    module = source_changes / name
+    if not module.is_file():
+        print(f"{name} not found, so this build leaves it out")
+        continue
+    code = module.read_text(encoding="utf-8")
+    # The page is one <script>, and the tests cut it at the wiring line.
+    for reserved in ("</script", "<!--", "/* ---------- wiring"):
+        assert reserved not in code.lower(), f"{name} must not contain {reserved}"
+    assert page.count(f"/* {marker} */") == 1
+    page = page.replace(f"/* {marker} */", code)
 page = page.replace('url("__SKULL__")', "none")
 page = page.replace("__CSV__", '""').replace("__SECTIONS__", "[]")
 page = page.replace("__DCS__", json.dumps(dcs))
@@ -23,6 +36,19 @@ watch_app = (firmware / 'apps/radio watch.app').read_bytes()
 page = page.replace('__WATCH_APP__', base64.b64encode(watch_app).decode('ascii'))
 sat_app = (firmware / 'apps/satellite rx.app').read_bytes()
 page = page.replace('__SAT_RX_APP__', base64.b64encode(sat_app).decode('ascii'))
+# Apps & firmware: every app package in apps/, the standard nine first, and the baseline firmware.
+order = ['settings', 'text', 'chanmgr', 'searchqt', 'spectrum', 'bandsweep', 'foxhunt', 'rptfinder', 'fm']
+packages = sorted((firmware / 'apps').glob('*.app'),
+                  key=lambda f: (order.index(f.stem) if f.stem in order else len(order), f.stem))
+catalog = [base64.b64encode(f.read_bytes()).decode('ascii') for f in packages]
+page = page.replace('"__APP_CATALOG__"', json.dumps(json.dumps(catalog)))
+baseline = firmware.parent / 'AR-5RM Firmware' / 'AR-5RM_NRF_BASELINE.BF'
+if baseline.is_file():
+    raw = baseline.read_bytes()
+    bundled_fw = {'name': 'AR-5RM NRF baseline', 'sha256': hashlib.sha256(raw).hexdigest(),
+                  'b64': base64.b64encode(raw).decode('ascii')}
+    page = page.replace('"__BASELINE_FIRMWARE__"', json.dumps(json.dumps(bundled_fw)))
+print(f"Bundled {len(catalog)} app packages" + (" and the baseline firmware" if baseline.is_file() else ""))
 vendor = source_changes / 'vendor'
 orbit = '/*\n' + (vendor / 'satellite-LICENSE.md').read_text(encoding='utf-8') + '\n*/\n'
 orbit += (vendor / 'satellite-5.0.0.min.js').read_text(encoding='utf-8')

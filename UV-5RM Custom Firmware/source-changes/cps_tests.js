@@ -15,7 +15,7 @@ function run(body) {
     if (!controls.has(id)) controls.set(id, {
       value: "", classList: { toggle() {} },
       getContext: () => ({
-        clearRect() {}, putImageData() {},
+        clearRect() {}, putImageData() {}, fillRect() {}, fillText() {},
         createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
       }),
     });
@@ -23,7 +23,7 @@ function run(body) {
   } };
   const ctx = vm.createContext({
     assert, document, navigator: { serial: {} }, performance, setTimeout, clearTimeout,
-    TextEncoder, ReadableStream, WritableStream, atob, btoa,
+    TextEncoder, ReadableStream, WritableStream, atob, btoa, crypto: globalThis.crypto,
   });
   return vm.runInContext(`
     ${script}
@@ -40,6 +40,9 @@ function run(body) {
         this.settingsWrites = 0;
         this.corruptArtwork = false;
         this.backgroundPresent = true;
+        this.themes = new Uint8Array(THEME_SET_BYTES).fill(0xFF); // null: firmware without loadable themes
+        this.themeWrites = 0;
+        this.corruptThemes = false;
       }
       handle(cmd, addr, data, crc, body) {
         assert.equal(crc, crc16(body));
@@ -47,10 +50,22 @@ function run(body) {
           if (cmd === CMD_READ) return this.reply(this.frame(cmd, addr, this.settings));
           if (cmd === CMD_WRITE) {
             assert.equal(data.length, SETTINGS_BYTES);
+            assert.ok(downloads.length, "backup must precede settings writes");
             this.settings.set(data);
+            if (this.corruptSettings) this.settings[9] ^= 1;
             this.settingsWrites++;
             return this.reply(this.frame(cmd, addr));
           }
+        }
+        if (addr === THEME_SET_ADDR && (cmd === CMD_READ || cmd === CMD_WRITE)) {
+          if (!this.themes) return this.reply(this.frame(0xEE, addr, [2]));
+          if (cmd === CMD_READ) return this.reply(this.frame(cmd, addr, this.themes));
+          assert.equal(data.length, THEME_SET_BYTES);
+          assert.ok(downloads.length, "backup must precede theme writes");
+          this.themes.set(data);
+          if (this.corruptThemes) this.themes[0] ^= 1;
+          this.themeWrites++;
+          return this.reply(this.frame(cmd, addr));
         }
         for (const [kind, [read, write]] of Object.entries(ART_COMMANDS)) {
           if (cmd !== read && cmd !== write) continue;
@@ -408,4 +423,486 @@ test("theme backups preserve the last dark palette when restoring Sun", () => ru
   pendingDarkTheme = backup.darkTheme;
   await writeAppearance();
   assert.equal(port.settings[BOOT_THEME_BYTE], 0x2E);
+`));
+
+/* A radio with nine app slots that answers FLASH_READ, APP_ERASE and APP_WRITE like the firmware. */
+const SLOT_LINK = `
+  function slotRadio(names = []) {
+    const slots = Array.from({ length: SLOT_COUNT }, () => new Uint8Array(SLOT_BYTES).fill(255));
+    names.forEach((name, slot) => { if (name) slots[slot].set(catalogApp(name).bytes); });
+    const log = [];
+    let target = -1;
+    const link = {
+      async send(cmd, at, data) {
+        if (cmd === FLASH_READ) {
+          const offset = at * FLASH_BLOCK - SLOT_BASE, slot = Math.floor(offset / SLOT_BYTES), start = offset % SLOT_BYTES;
+          return { data: slots[slot].slice(start, start + FLASH_BLOCK) };
+        }
+        if (cmd === APP_ERASE) {
+          assert.ok(downloads.length, "the backup must be saved before the first erase");
+          target = at; slots[at].fill(255); log.push("erase " + at);
+        } else {
+          assert.equal(cmd, APP_WRITE);
+          assert.equal(data.length, APP_BLOCK);
+          slots[target].set(data, at); log.push("write " + target + ":" + at);
+        }
+        return { data: new Uint8Array() };
+      },
+    };
+    return { slots, log, link };
+  }
+`;
+
+test("the bundled catalog parses, and presets keep installed apps where they are", () => run(`
+  const names = appCatalog().map(a => a.name);
+  for (const name of STANDARD_APPS) assert.ok(names.includes(name), name);
+  assert.equal(new Set(appCatalog().map(a => a.hash)).size, 1, "every bundled app targets one firmware build");
+  assert.ok(appCatalog().every(a => a.size + a.tail <= SLOT_BYTES));
+  const state = Array.from({ length: SLOT_COUNT }, () => ({ name: "", size: 0, hash: 0, empty: true, unknown: false }));
+  state[6] = { name: "TEXT", size: 7000, hash: 1, empty: false, unknown: false };
+  state[2] = { name: "ARCADE", size: 19000, hash: 1, empty: false, unknown: false };
+  const plan = presetPlan(STANDARD_APPS, state);
+  assert.equal(plan[6], "app:TEXT", "TEXT stays in its slot so its drafts survive");
+  assert.equal(plan.filter(p => p.startsWith("app:")).length, 9);
+  assert.equal(new Set(plan).size, 9);
+  assert.deepEqual(presetPlan([], state), Array(SLOT_COUNT).fill("empty"));
+  const dup = Array(SLOT_COUNT).fill("keep");
+  dup[0] = "app:TEXT";
+  assert.match(checkSlotPlan(dup, state).errors[0], /TEXT would be in slots 1 and 7/);
+  assert.match(checkSlotPlan(dup, state).notes.join(" "), /different firmware/);
+`));
+
+test("writing apps backs up changed slots once, keeps app data on updates and empties slots", () => run(`
+  ${SLOT_LINK}
+  const { slots, log, link } = slotRadio(["SETTINGS", "TEXT", "SPECTRUM", "FM"]);
+  slots[1].set(encodeDrafts("OK\\nON MY WAY"), DRAFTS_OFFSET);       // TEXT drafts in its tail
+  slots[3][SLOT_BYTES - 1] = 0x42;                                    // stray byte in FM's slot
+  const before = slots.map(s => s.slice());
+  slotPlan = ["keep", "app:TEXT", "empty", "app:ARCADE", "keep", "app:RADIO WATCH", "keep", "keep", "keep"];
+  const result = await applySlotPlan(link, () => {});
+  assert.deepEqual(result.written, [2, 3, 5]);
+  assert.equal(downloads.length, 1);
+  const saved = unpackSlotBackup(downloads[0].data);
+  assert.deepEqual(Object.keys(saved).map(Number), [2, 3, 5]);
+  assert.ok(sameBytes(saved[3], before[3]));
+  assert.ok(sameBytes(slots[0], before[0]) && sameBytes(slots[1], before[1]), "unchanged slots are left alone");
+  assert.ok(slots[2].every(b => b === 255));
+  assert.equal(appSlotName(slots[3]), "ARCADE");
+  assert.equal(slots[3][SLOT_BYTES - 1], 255, "a different app doesn't inherit the old slot's data");
+  assert.equal(appSlotName(slots[5]), "RADIO WATCH");
+  const firstWrite = log.findIndex(l => l.startsWith("write 3"));
+  assert.equal(log.filter(l => l.startsWith("write 3")).at(-1), "write 3:0", "the header goes last");
+  assert.ok(firstWrite > log.indexOf("erase 3"));
+  assert.deepEqual(result.state.map(s => s.name), ["SETTINGS", "TEXT", "", "ARCADE", "", "RADIO WATCH", "", "", ""]);
+  // An update of the same app keeps its data tail.
+  const old = slots[1].slice();
+  old.fill(0, 200, 300);                                              // pretend an older TEXT build
+  slots[1].set(old);
+  slotPlan = Array(SLOT_COUNT).fill("keep"); slotPlan[1] = "app:TEXT";
+  const again = await applySlotPlan(link, () => {});
+  assert.deepEqual(again.written, [1]);
+  assert.equal(decodeDrafts(slots[1].subarray(DRAFTS_OFFSET)).join("|"), "OK|ON MY WAY");
+  assert.ok(sameBytes(slots[1].subarray(0, catalogApp("TEXT").size), catalogApp("TEXT").bytes));
+  // Nothing to do writes nothing and saves no backup.
+  const count = downloads.length;
+  assert.deepEqual((await applySlotPlan(link, () => {})).written, []);
+  assert.equal(downloads.length, count);
+  // A backup restores exactly.
+  slotBackups = unpackSlotBackup(downloads[0].data);
+  slotPlan = Array(SLOT_COUNT).fill("keep");
+  for (const s of Object.keys(slotBackups)) slotPlan[s] = "backup";
+  await applySlotPlan(link, () => {});
+  for (const s of [2, 3, 5]) assert.ok(sameBytes(slots[s], before[s]), "slot " + s);
+`));
+
+test("a plan that installs an app twice is refused before anything is erased", () => run(`
+  ${SLOT_LINK}
+  const { log, link } = slotRadio(["SETTINGS", "TEXT"]);
+  slotPlan = Array(SLOT_COUNT).fill("keep"); slotPlan[4] = "app:TEXT";
+  await assert.rejects(() => applySlotPlan(link, () => {}), /TEXT would be in slots 2 and 5/);
+  assert.equal(log.length, 0);
+  assert.equal(downloads.length, 0);
+`));
+
+test("firmware files are checked like flash_bf.py and the bundled baseline matches its SHA-256", () => run(`
+  const bundled = JSON.parse(BUNDLED_FIRMWARE);
+  const bytes = fromBase64(bundled.b64);
+  assert.equal(await sha256Hex(bytes), bundled.sha256);
+  const region = parseBf(bytes);
+  assert.equal(region.length, bytes.length - 16);
+  const bad = bytes.slice(); bad[0] = 2;
+  assert.throws(() => parseBf(bad), /single application/);
+  const badReset = bytes.slice(); badReset.set([0, 0, 0, 0], 20);
+  assert.throws(() => parseBf(badReset), /start address/);
+  assert.throws(() => parseBf(new Uint8Array(10)), /too short/);
+`));
+
+test("the bootloader flasher sends every page in order, skips echoes and stops on an error", () => run(`
+  class FakeBootloader {
+    constructor(failAt = -1) { this.pages = []; this.cmds = []; this.failAt = failAt; this.rx = []; }
+    get writable() { const self = this; return this._w || (this._w = new WritableStream({ write(c) { self.feed(c); } })); }
+    get readable() { const self = this; return this._r || (this._r = new ReadableStream({ start(c) { self.ctrl = c; } })); }
+    async open() { this._w = null; this._r = null; void this.writable; void this.readable; this.isOpen = true; }
+    async setSignals() {}
+    async close() { this.isOpen = false; }
+    send(bytes) { if (this.isOpen) this.ctrl.enqueue(Uint8Array.from(bytes)); }
+    feed(chunk) {
+      this.rx.push(...chunk);
+      while (this.rx.length >= 8) {
+        if (this.rx[0] !== BOOT_HEADER) { this.rx.shift(); continue; }
+        const n = this.rx[3] << 8 | this.rx[4];
+        if (this.rx.length < 8 + n) return;
+        const f = this.rx.splice(0, 8 + n);
+        assert.equal(f.at(-1), BOOT_FOOTER);
+        assert.equal(f[5 + n] << 8 | f[6 + n], crc16(f.slice(1, 5 + n)));
+        this.send(f);                                  // the bootloader echoes every frame
+        const [cmd, args] = [f[1], f[2]];
+        this.cmds.push(cmd);
+        if (cmd === BOOT_UPDATE) {
+          assert.equal(args, this.pages.length);
+          this.pages.push(f.slice(5, 5 + n));
+        }
+        const status = cmd === BOOT_UPDATE && args === this.failAt ? 0xE3 : BOOT_ACK;
+        const head = cmd === BOOT_UPDATE && status !== BOOT_ACK ? [0xE3, 0, 0, 0] : [cmd, status, 0, 0];
+        const c = crc16(head);
+        this.send([BOOT_HEADER, ...head, c >> 8, c & 255, BOOT_FOOTER]);
+      }
+    }
+  }
+  const region = Uint8Array.from({ length: 2500 }, (_, i) => i * 7 & 255);
+  const progress = [];
+  const boot = new FakeBootloader();
+  assert.equal(await flashFirmware(boot, region, f => progress.push(f)), 3);
+  assert.deepEqual(boot.cmds, [BOOT_HANDSHAKE, BOOT_PACKAGES, BOOT_UPDATE, BOOT_UPDATE, BOOT_UPDATE, BOOT_END]);
+  assert.equal(boot.pages.length, 3);
+  assert.ok(boot.pages.every(p => p.length === BOOT_CHUNK));
+  const sent = new Uint8Array(3 * BOOT_CHUNK); boot.pages.forEach((p, i) => sent.set(p, i * BOOT_CHUNK));
+  assert.ok(sameBytes(sent.subarray(0, region.length), region));
+  assert.ok(sent.subarray(region.length).every(b => b === 0));
+  assert.equal(progress.at(-1), 1);
+  const failing = new FakeBootloader(1);
+  await assert.rejects(() => flashFirmware(failing, region), /couldn't write its flash/);
+  assert.ok(!failing.cmds.includes(BOOT_END), "a failed page never sends the restart");
+`));
+
+// Loadable themes: four of the library's themes live on the radio.
+const rustDefaults = fs.readFileSync(path.resolve(__dirname, "../firmware-source/src/ui/theme.rs"), "utf8")
+  .match(/static THEMES[\s\S]*?\n\];/)[0].match(/c\(\d+, \d+, \d+\)/g).map(c => c.match(/\d+/g).map(Number));
+
+test("the default theme set is the one built into the firmware", () => run(`
+  const rust = ${JSON.stringify(rustDefaults)};
+  assert.equal(rust.length, 40);
+  const set = defaultThemes();
+  for (let slot = 0; slot < 4; slot++) {
+    for (let color = 0; color < 10; color++) {
+      const [r, g, b] = rust[slot * 10 + color];
+      const word = (r >> 3) << 11 | (g >> 2) << 5 | b >> 3;
+      assert.equal(set[slot][color * 2] | set[slot][color * 2 + 1] << 8, word, "slot " + slot + " color " + color);
+    }
+  }
+  assert.deepEqual(Array.from(set, themeName), ["NIGHT OPS", "RECON", "NAVAL", "LIGHT"]);
+`));
+
+test("every library theme stays readable in the screen's 16-bit color", () => run(`
+  const light = ([r, g, b]) => [r & 0xF8, g & 0xFC, b & 0xF8].map(v => v / 255)
+    .map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  assert.equal(THEME_LIBRARY.length, 7);
+  for (const { name, colors: c } of THEME_LIBRARY) {
+    for (const back of ["bg", "card", "card_hi"]) assert.ok(contrast(c.text, c[back]) >= 4, name + " text on " + back);
+    for (const key of ["accent", "alert"]) assert.ok(contrast(c[key], c.card) >= 3, name + " " + key + " on card");
+    assert.ok(name.length <= 12 && /^[A-Z ]+$/.test(name));
+  }
+`));
+
+test("a theme set survives packing and rejects damage", () => run(`
+  const set = [0, 2, 3, 1].map(i => themeRecord(THEME_LIBRARY[i]));
+  const bytes = packThemeSet(set);
+  assert.equal(bytes.length, 132);
+  assert.deepEqual(Array.from(unpackThemeSet(bytes), themeName), ["DARK", "HI CONTRAST", "NIGHT RED", "LIGHT"]);
+  assert.equal(unpackThemeSet(new Uint8Array(132).fill(255)), null);
+  bytes[128] ^= 1;
+  assert.equal(unpackThemeSet(bytes), null);
+`));
+
+test("reading appearance shows which themes are loaded", () => run(`
+  port = new AppearanceRadio(true);
+  await readAppearance();
+  assert.deepEqual(Array.from(appearance.themes, themeName), ["NIGHT OPS", "RECON", "NAVAL", "LIGHT"]);
+  port.themes.set(packThemeSet([4, 3, 0, 2].map(i => themeRecord(THEME_LIBRARY[i]))));
+  await readAppearance();
+  assert.deepEqual(Array.from(appearance.themes, themeName), ["NIGHT OPS", "NIGHT RED", "DARK", "HI CONTRAST"]);
+`));
+
+test("firmware without loadable themes keeps the rest of the dialog working", () => run(`
+  port = new AppearanceRadio(true);
+  port.themes = null;
+  await readAppearance();
+  assert.equal(appearance.themes, null);
+  $("radioTheme").value = "2";
+  await writeAppearance();
+  assert.match($("appearanceStatus").textContent, /verified/);
+  assert.equal((port.settings[BOOT_THEME_BYTE] >> 2) & 3, 2);
+`));
+
+test("choosing a theme that is already loaded swaps the two places", () => run(`
+  port = new AppearanceRadio(true);
+  await readAppearance();
+  chooseTheme(0, themeKey(themeRecord(THEME_LIBRARY[5]))); // Recon, now in place 1
+  assert.deepEqual(Array.from(pendingThemes, themeName), ["RECON", "NIGHT OPS", "NAVAL", "LIGHT"]);
+  chooseTheme(2, themeKey(themeRecord(THEME_LIBRARY[0])));
+  assert.deepEqual(Array.from(pendingThemes, themeName), ["RECON", "NIGHT OPS", "DARK", "LIGHT"]);
+  chooseTheme(2, themeKey(themeRecord(THEME_LIBRARY[6])));
+  chooseTheme(0, themeKey(themeRecord(THEME_LIBRARY[4])));
+  assert.equal(pendingThemes, null, "back to what the radio has, so nothing to write");
+`));
+
+test("loaded themes are backed up, written and read back without touching settings", () => run(`
+  port = new AppearanceRadio(true);
+  const settings = port.settings.slice();
+  await readAppearance();
+  chooseTheme(1, themeKey(themeRecord(THEME_LIBRARY[3])));
+  await writeAppearance();
+  assert.match($("appearanceStatus").textContent, /verified/);
+  assert.equal(port.themeWrites, 1);
+  assert.equal(port.settingsWrites, 0);
+  assert.ok(sameBytes(port.settings, settings));
+  assert.deepEqual(Array.from(unpackThemeSet(port.themes), themeName), ["NIGHT OPS", "NIGHT RED", "NAVAL", "LIGHT"]);
+  assert.deepEqual(Array.from(appearance.themes, themeName), ["NIGHT OPS", "NIGHT RED", "NAVAL", "LIGHT"]);
+  assert.equal(pendingThemes, null);
+  const backup = loadAppearanceBackup(JSON.parse(downloads[0].data));
+  assert.deepEqual(Array.from(backup.themes, themeName), ["NIGHT OPS", "RECON", "NAVAL", "LIGHT"]);
+  assert.throws(() => loadAppearanceBackup({ format: "baofeng-custom-cps-appearance-v1", themes: btoa("short") }), /themes/);
+`));
+
+test("a theme set that reads back wrong is reported", () => run(`
+  port = new AppearanceRadio(true);
+  await readAppearance();
+  port.corruptThemes = true;
+  chooseTheme(1, themeKey(themeRecord(THEME_LIBRARY[3])));
+  await writeAppearance();
+  assert.match($("appearanceStatus").textContent, /Themes failed read-back/);
+  assert.equal(downloads.length, 1);
+`));
+
+// One 168-byte settings record is shared by Radio settings, Side keys, Startup tone and Appearance.
+const firmware = path.resolve(__dirname, "../firmware-source");
+const keyFn = fs.readFileSync(path.join(firmware, "src/app/keyfn.rs"), "utf8");
+const settingsApp = fs.readFileSync(path.join(firmware, "apps/settings/common.rs"), "utf8");
+
+test("side key menus offer exactly the codes this firmware runs", () => {
+  // from_u8 in keyfn.rs, with POWER_CODE and TEXT_CODE resolved.
+  const consts = Object.fromEntries([...keyFn.matchAll(/const (\w+): u8 = (\d+);/g)].map(m => [m[1], Number(m[2])]));
+  const arms = keyFn.slice(keyFn.indexOf("fn from_u8")).split("_ => KeyFunction::None")[0];
+  const codes = [...arms.matchAll(/^\s*(\w+) => KeyFunction::(\w+),/gm)].map(m => Number(consts[m[1]] ?? m[1])).sort((a, b) => a - b);
+  assert.equal(codes.length, 11);
+  const labels = Object.fromEntries([...settingsApp.match(/fn key_function_label[\s\S]*?\n}/)[0].matchAll(/(\d+) => "([^"]+)"/g)].map(m => [m[1], m[2]]));
+  return run(`
+    const codes = ${JSON.stringify(codes)}, labels = ${JSON.stringify(labels)};
+    assert.deepEqual(keyChoices("short").map(f => f.code).sort((a, b) => a - b), [0, ...codes]);
+    assert.ok(!keyChoices("long").some(f => f.code === 4), "the repeater tone only works while a short-press key is held");
+    for (const code of codes) {
+      const f = KEY_FUNCTIONS.find(f => f.code === code);
+      assert.equal(f.menu, labels[code]);
+      assert.ok(f.name && f.about);
+    }
+  `);
+});
+
+test("settings decode like the firmware and change only their own bytes", () => run(`
+  const record = Uint8Array.from({ length: SETTINGS_BYTES }, (_, i) => (i * 37 + 11) & 255);
+  record.set([3, 1, 0, 0, 2, 1, 0, 5, 8, 1, 2, 7, 2, 1, 0xFE, 1, 3, 2, 0, 4, 5], 0);
+  record.set([5, 0, 8, 11, 6, 0], 23);
+  record[30] = 0xEE; record[31] = 1; record[66] = 40;
+  const expected = { sql: 3, tot: 8, dual: 1, rit: -2, backlight: 3, autolock: 2, roger: 2, mic: 40, s1short: 5, s2long: 11, bandlong: 0, bootscreen: 2 };
+  for (const [key, value] of Object.entries(expected)) assert.equal(settingValue(key, record), value, key);
+  const before = record.slice();
+  for (const field of SETTING_FIELDS) {
+    if (field.kind === "location") continue;
+    const now = settingValue(field.key, record);
+    const other = field.kind === "switch" ? 1 - now : now === field.min ? field.min + 1 : field.min;
+    const next = applySettingEdits(record, { [field.key]: other });
+    assert.equal(settingValue(field.key, next), other, field.key);
+    const touched = [...next.keys()].filter(i => next[i] !== record[i]);
+    assert.deepEqual(touched, field.key === "bootscreen" ? [30, 31] : [field.at], field.key);
+    assert.throws(() => applySettingEdits(record, { [field.key]: field.max + 1 }), /can't be/);
+  }
+  assert.ok(sameBytes(record, before), "the record passed in is left alone");
+  // The startup screen shares its byte with the theme, and None silences the startup sound as the radio does.
+  assert.equal(applySettingEdits(record, { bootscreen: 1 })[30], 0xED);
+  assert.equal(applySettingEdits(record, { bootscreen: 0 })[31], 0);
+  // Location: 1e-5 degrees, or not set.
+  const placed = applySettingEdits(record, { lat: 40.6892, lon: -74.0445 });
+  assert.equal(new DataView(placed.buffer).getInt32(32, true), 4068920);
+  assert.equal(new DataView(placed.buffer).getInt32(36, true), -7404450);
+  assert.equal(settingValue("lon", placed), -74.0445);
+  assert.equal(settingValue("lat", applySettingEdits(placed, { lat: null })), null);
+  assert.throws(() => applySettingEdits(record, { lat: 91 }), /can't be/);
+  // Never offered: battery calibration and the transmit band lock.
+  assert.ok(!SETTING_FIELDS.some(f => [21, 22, 29].includes(f.at)));
+`));
+
+test("settings ranges match the radio's own SETTINGS app", () => run(`
+  const src = ${JSON.stringify(settingsApp.slice(settingsApp.indexOf("fn adjust"), settingsApp.indexOf("fn scalar_floor")))};
+  const pairs = { Sql: "sql", Mic: "mic", Tot: "tot", ScanMd: "scanmode", Rit: "rit", Save: "save", ChDisp: "chdisp", Roge: "roger",
+    VoxDly: "voxdelay", VoxLv: "voxlevel", Rtone: "rtone", Rptrl: "rptrl", AutoLk: "autolock", Abr: "backlight", BootMode: "bootscreen" };
+  for (const [item, key] of Object.entries(pairs)) {
+    const m = src.match(new RegExp(item + " => clamp_step\\\\(cur, up, (-?\\\\d+), (\\\\d+)\\\\)"));
+    const f = settingField(key);
+    assert.deepEqual([f.min, f.max], [Number(m[1]), Number(m[2])], item);
+    if (f.options) assert.equal(f.options.length, f.max - f.min + 1, item);
+  }
+`));
+
+test("settings are re-read, backed up, written and read back, and nothing else moves", () => run(`
+  port = new AppearanceRadio(true);
+  await readSettings();
+  assert.ok(sameBytes(settingsRecord, port.settings));
+  editSetting("s1short", 8); editSetting("sql", 5); editSetting("sql", settingValue("sql", settingsRecord));
+  assert.deepEqual(Object.keys(settingEdits), ["s1short"], "an edit put back is no edit");
+  port.settings[100] = 0x33;                                  // changed on the radio since the read
+  const before = port.settings.slice();
+  await writeSettings();
+  assert.match($("settingsStatus").textContent, /verified/);
+  before[23] = 8;
+  assert.ok(sameBytes(port.settings, before));
+  assert.equal(port.settingsWrites, 1);
+  assert.equal(downloads.length, 1);
+  assert.deepEqual(Object.keys(settingEdits), []);
+  assert.ok(sameBytes(settingsRecord, before));
+  // Its backup stages the old values again.
+  stageSettingsBackup(JSON.parse(downloads[0].data));
+  assert.equal(settingEdits.s1short, settingValue("s1short", Uint8Array.of(...Array(23).fill(0), 0xF1)));
+  assert.throws(() => stageSettingsBackup({ format: "other" }), /settings backup/);
+`));
+
+test("settings that read back wrong are reported and stay pending", () => run(`
+  port = new AppearanceRadio(true);
+  await readSettings();
+  port.corruptSettings = true;
+  editSetting("beep", 0);
+  await writeSettings();
+  assert.match($("settingsStatus").textContent, /read back/);
+  assert.equal($("settingsStatus").className, "err");
+  assert.equal(downloads.length, 1);
+  assert.equal(settingEdits.beep, 0);
+`));
+
+test("a settings backup that isn't saved stops the write", () => run(`
+  port = new AppearanceRadio(true);
+  await readSettings();
+  editSetting("beep", 0);
+  saveFile = async () => false;
+  await writeSettings();
+  assert.match($("settingsStatus").textContent, /nothing was written/);
+  assert.equal(port.settingsWrites, 0);
+`));
+
+test("a startup tune can be written with the settings, without reading artwork", () => run(`
+  port = new AppearanceRadio(true);
+  port.settings[BOOT_THEME_BYTE] = 2;
+  await readSettings();
+  $("bootTune").value = "20, 4\\n0, 1"; tuneDirty = true;
+  $("bootSound").value = "0";
+  const before = port.settings.slice();
+  await writeSettings();
+  before.set(parseBootTune("20, 4\\n0, 1"), TUNE_OFFSET); before[BOOT_SOUND_BYTE] = 0;
+  assert.ok(sameBytes(port.settings, before));
+  assert.equal(tuneDirty, false);
+  $("bootSound").value = "1"; editSetting("bootscreen", 0);
+  await writeSettings();
+  assert.match($("settingsStatus").textContent, /startup screen/);
+  assert.equal(port.settingsWrites, 1);
+`));
+
+test("the note strip edits one note at a time within the radio's limits", () => run(`
+  let notes = tuneNotes("25, 4\\n0, 2\\n37, 255");
+  assert.deepEqual(notes, [{ note: 25, length: 4 }, { note: 0, length: 2 }, { note: 37, length: 255 }]);
+  assert.equal(noteName(1), "A2"); assert.equal(noteName(25), "A4"); assert.equal(noteName(45), "F6"); assert.equal(noteName(0), "Rest");
+  notes = changeNote(notes, 0, { note: 99, length: 0 });
+  assert.deepEqual(notes[0], { note: 45, length: 1 });
+  notes = insertNote(notes, 0);
+  assert.deepEqual(notes.length, 4); assert.deepEqual(notes[1], { note: 45, length: 1 });
+  notes = removeNote(notes, 1);
+  assert.equal(notesText(notes), "45, 1\\n0, 2\\n37, 255");
+  assert.throws(() => insertNote(Array(48).fill({ note: 1, length: 1 }), 3), /48/);
+  assert.equal(tuneNotes("not a tune"), null);
+`));
+
+test("theme files are checked before they reach the library", () => run(`
+  const theme = readThemeFile({ format: "ar5rm-theme-v1", name: "harbor 2", colors: { ...THEME_LIBRARY[0].colors, bg: "#0a141e" } });
+  assert.equal(theme.name, "HARBOR 2");
+  assert.deepEqual(Array.from(theme.colors.bg), [10, 20, 30]);
+  assert.deepEqual(readThemeFile(JSON.parse(themeFile(theme))), theme);
+  const bad = (patch, why) => assert.throws(() => readThemeFile({ format: "ar5rm-theme-v1", name: "OK", colors: THEME_LIBRARY[0].colors, ...patch }), why);
+  bad({ format: "x" }, /theme file/);
+  bad({ name: "" }, /name/); bad({ name: "THIRTEEN CHAR" }, /12/); bad({ name: "caf\\u00e9" }, /letters/);
+  bad({ colors: { ...THEME_LIBRARY[0].colors, bg: undefined } }, /Background/);
+  bad({ colors: { ...THEME_LIBRARY[0].colors, text: "white" } }, /Text/);
+  bad({ colors: { ...THEME_LIBRARY[0].colors, text: [0, 0, 256] } }, /Text/);
+  addThemes([{ name: "HARBOR", colors: THEME_LIBRARY[6].colors }]);
+  assert.throws(() => addThemes([{ name: "BAD", colors: {} }]), /Background/);
+  assert.equal(themeLibrary().length, THEME_LIBRARY.length + YETI_AS_AR5RM.length + 1);
+`));
+
+test("hard to read colors are named, and every library theme passes", () => run(`
+  for (const { name, colors } of THEME_LIBRARY) assert.deepEqual(themeWarnings(colors), [], name);
+  const colors = { ...THEME_LIBRARY[0].colors, text: [70, 70, 70], alert: [24, 25, 27] };
+  const warnings = themeWarnings(colors).join(" ");
+  assert.match(warnings, /Text is hard to read on/);
+  assert.match(warnings, /Alert/);
+`));
+
+test("a custom theme can be loaded in a slot and written", () => run(`
+  port = new AppearanceRadio(true);
+  await readAppearance();
+  const mine = { name: "HARBOR", colors: { ...THEME_LIBRARY[6].colors, accent: [0, 200, 200] } };
+  addThemes([mine]);
+  chooseTheme(1, themeKey(themeRecord(mine)));
+  await writeAppearance();
+  assert.match($("appearanceStatus").textContent, /verified/);
+  assert.equal(themeName(unpackThemeSet(port.themes)[1]), "HARBOR");
+`));
+
+test("downloaded apps update in place, then fill empty slots, and never displace another app", () => run(`
+  const slot = name => ({ name, size: 100, hash: 1, empty: !name, unknown: false });
+  const state = ["SETTINGS", "TEXT", "", "SPECTRUM", "FM", "ARCADE", "PUZZLES", "FOX HUNT", "BAND SWEEP"].map(slot);
+  const placed = placeApps(["TEXT", "RADIO WATCH", "RPT FINDER"], Array(9).fill("keep"), state);
+  assert.equal(placed.plan[1], "app:TEXT");
+  assert.equal(placed.plan[2], "app:RADIO WATCH");
+  assert.deepEqual(placed.left, ["RPT FINDER"]);
+  assert.equal(placed.plan.filter(p => p !== "keep").length, 2);
+  // Staging only chooses: nothing is sent to the radio.
+  const bytes = catalogApp("TEXT").bytes.slice(); bytes[bytes.length - 1] ^= 1;
+  stageApps([{ name: "text.app", bytes }], "release v9");
+  assert.ok(sameBytes(catalogApp("TEXT").bytes, bytes));
+  assert.throws(() => stageApps([{ name: "x", bytes: new Uint8Array(200) }], "release v9"), /isn't an app/);
+  const bundled = JSON.parse(BUNDLED_FIRMWARE), fw = fromBase64(bundled.b64);
+  await assert.rejects(() => stageFirmware({ name: "new.BF", bytes: fw, sha256: "00", source: "release v9" }), /SHA-256/);
+  assert.equal(firmwareChoice, null);
+  await stageFirmware({ name: "new.BF", bytes: fw, sha256: bundled.sha256.toUpperCase(), source: "release v9" });
+  assert.equal(firmwareChoice.sha, bundled.sha256);
+  assert.match(firmwareChoice.label, /release v9/);
+  // Apps staged after firmware keep the bootloader instruction on screen, slots read or not.
+  stageApps([{ name: "text.app", bytes }], "release v9");
+  assert.match($("appsStatus").textContent, /bootloader.*TEXT from release v9 is ready/);
+  slotState = state;
+  stageApps([{ name: "text.app", bytes }], "release v9");
+  assert.match($("appsStatus").textContent, /bootloader.*1 downloaded app is in the plan/);
+`));
+
+test("modules missing from a build leave the page whole", () => run(`
+  const box = { textContent: "", replaceChildren(...c) { this.children = c; } };
+  assert.equal(mountModule(undefined, box, {}, "Updates"), null);
+  assert.match($("updatesPanel") && box.textContent, /not included in this build/);
+`));
+
+test("one busy flag covers every radio action", () => run(`
+  port = new AppearanceRadio(true);
+  setBusy(true);
+  await readSettings();
+  assert.equal(settingsRecord, null);
+  assert.equal(port.handshakes, 0);
+  setBusy(false);
 `));

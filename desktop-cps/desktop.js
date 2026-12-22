@@ -7,7 +7,6 @@
   picker.setAttribute("aria-labelledby", "portTitle");
   picker.innerHTML = `
     <form method="dialog">
-      <p class="kicker">Radio transfer</p>
       <h2 id="portTitle">Choose the programming cable</h2>
       <p class="muted">Leave the radio on its normal screen while connecting.</p>
       <label class="stacked-field">Serial port
@@ -54,10 +53,14 @@
   });
 
   const backups = document.createElement("button");
-  backups.className = "quiet with-icon";
-  backups.innerHTML = icon("archive") + "Backups";
+  backups.type = "button";
+  backups.innerHTML = icon("archive") + "<span>Backups</span>";
   backups.title = "Open the backup folder";
-  document.getElementById("fileActions").append(backups);
+  const tools = document.createElement("div");
+  tools.className = "nav-group";
+  tools.style.marginTop = "auto";
+  tools.append(backups);
+  document.getElementById("nav").append(tools);
   backups.addEventListener("click", () => {
     bridge.openBackups().catch(error => setNotice(describeError(error), "err"));
   });
@@ -65,9 +68,9 @@
   const changePort = document.createElement("button");
   changePort.className = "quiet with-icon";
   changePort.innerHTML = icon("cable") + "Change port";
-  document.getElementById("readBtn").before(changePort);
+  document.getElementById("dockTools").append(changePort);
   changePort.addEventListener("click", () => {
-    if (busy || appearanceBusy || draftsBusy || watchBusy || satBusy) return;
+    if (busy) return;
     port = null;
     setNotice("Choose a port on your next radio operation.");
   });
