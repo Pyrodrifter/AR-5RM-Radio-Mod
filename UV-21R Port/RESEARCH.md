@@ -288,6 +288,11 @@ settings were not saved and the factory calibration was not used. TEST7 (2026-12
   Before it, a hold reached apps as "A/B held", which they ignore.
 - AM uses the UV-25 mod's setup for the FD6818 since TEST7: its own filter and AGC steps, and the
   calibrated volume instead of a fixed one. Not yet heard on the air.
+- Narrow FM: TEST10 (built, not flashed) goes back to the stock filter, 0x4048 (3.75 kHz). 0x2048 is
+  only 2.5 kHz on this chip according to the UV-25 mod. The AR-5RM build uses 0x2048 too.
+- For the transmit review, the UV-25 mod: refuses to key when the PA calibration byte is 0x00 or 0xFF,
+  unkeys if the chip ID stops reading 0x4819 (right after keying, then every 0.5 s), and wants PTT held
+  80 ms, because plugging a headset into PA10 keyed the radio. Its Low drive values match ours.
 - Lead for the VFO, A/B and OK keys: the pin-pair scan never drove PB0, PB8 or PA9 low. PB0 was left
   out as the power hold, which it is not.
 - Apps are linked for an arena at 0x200001D0. The theme's new statics moved it to 0x200001E0, which
