@@ -51,7 +51,7 @@ const TWO_KEYS = "Hold both small side buttons next to PTT, not PTT itself, and 
 const RADIOS = {
   ar5rm: { name: "AR-5RM", layout: "ar5rm", pages: EVERY_PAGE, keys: KEY_FUNCTIONS, settings: SETTING_FIELDS, slots: 9, abi: APP_ABI,
     flash: "5RHNRF", boot: TWO_KEYS,
-    has: ["bundled", "textApp", "background", "fourThemes", "animation", "sideKey2", "drawing"] },
+    has: ["bundled", "textApp", "background", "fourThemes", "animation", "readyArt", "sideKey2", "drawing"] },
   uv21r: { name: "UV-21R NRF", layout: "uv21r", pages: pagesWithout("drafts", "watch", "satellite"), slots: 9, abi: APP_ABI,
     keys: KEY_FUNCTIONS.filter(f => f.code !== 12), settings: settingsLike({ keys: KEY_FUNCTIONS.filter(f => f.code !== 12) }),
     art: { width: 128, height: 160 }, flash: "UV-21R with the NRF board",

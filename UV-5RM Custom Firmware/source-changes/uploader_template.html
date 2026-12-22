@@ -451,6 +451,12 @@ tbody td.note { color: var(--muted); }
 /* ---------- appearance ---------- */
 .artwork canvas { display: block; width: min(100%, 240px); height: auto; margin: 0 auto 14px; border: 6px solid #06090b; border-radius: var(--r); background: #000; image-rendering: pixelated; box-shadow: 0 0 0 1px var(--line-2); }
 .artwork .muted { overflow-wrap: anywhere; }
+.artwork .ready-title { margin: 16px 0 8px; }
+.ready-pictures { display: grid; grid-template-columns: repeat(auto-fit, minmax(78px, 1fr)); gap: 8px; }
+.ready-pictures button { display: grid; justify-items: center; gap: 6px; height: auto; padding: 8px 2px; font-size: 12px; }
+.ready-pictures img { display: block; border-radius: 4px; image-rendering: pixelated; }
+#animationPane .artwork:not([hidden]) + .panel { margin-top: 16px; }
+.ready-animations { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
 .artwork input:not([type=checkbox], [type=file], [type=color], [type=range]), .artwork textarea { width: 100%; }
 .picture .toolbar { justify-content: center; }
 .sstv canvas { width: min(100%, 372px); }
@@ -1037,6 +1043,10 @@ dialog .grid { margin-top: 14px; }
             <canvas id="startupPreview" width="160" height="128" role="img" aria-label="Startup picture preview"></canvas>
             <p id="startupLabel" class="muted">No picture chosen</p>
             <div class="toolbar"><label class="filebtn">Choose picture<input id="startupFile" type="file" accept="image/*,.rgb565"></label></div>
+            <div data-has="readyArt">
+              <p class="muted ready-title" id="readyTitle">Or use one made for the AR-5RM</p>
+              <div id="readyPictures" class="ready-pictures" role="group" aria-labelledby="readyTitle"><!-- __READY_PICTURES__ --></div>
+            </div>
           </section>
           <section class="artwork picture" aria-labelledby="backgroundTitle" data-has="background">
             <h3 id="backgroundTitle">Menu background</h3>
@@ -1106,7 +1116,13 @@ dialog .grid { margin-top: 14px; }
           </div>
         </section>
       </div>
-      <div id="animationPane" hidden><div id="animationPanel" class="panel pad"></div></div>
+      <div id="animationPane" hidden>
+        <section class="artwork" data-has="readyArt" aria-labelledby="readyAnimationsTitle">
+          <h3 id="readyAnimationsTitle">Made for the AR-5RM</h3>
+          <div id="readyAnimations" class="ready-pictures ready-animations" role="group" aria-labelledby="readyAnimationsTitle"><!-- __READY_ANIMATIONS__ --></div>
+        </section>
+        <div id="animationPanel" class="panel pad"></div>
+      </div>
     </section>
 
     <section class="page" id="page-tone" aria-labelledby="toneTitle" hidden>
@@ -4412,6 +4428,17 @@ for (const kind of ["startup", "background"]) {
     appearanceStatus("Picture ready. Write and verify puts it on the radio.");
   });
 }
+/* The ready-made pictures and animations go through the same code as files the user opens. */
+const readyFile = (button, type) => new File([fromBase64(button.querySelector("img").src.split(",")[1])], button.textContent.trim() + "." + type, { type: "image/" + type });
+for (const button of $("readyPictures").querySelectorAll?.("button") ?? []) button.addEventListener("click", async () => {
+  if (busy) return;
+  try {
+    const name = button.textContent.trim();
+    pendingArt.startup = { name, bytes: await loadArtwork(readyFile(button, "png"), "fit") };
+    appearanceStatus(`${name} is ready. ${appearance ? "Write and verify puts it on the radio." : "Read appearance, then write it."}`);
+  } catch (error) { appearanceStatus(describeError(error), "err"); }
+  renderAppearance();
+});
 onFile("appearanceBackup", appearanceStatus, async file => {
   const doc = JSON.parse(await file.text());
   if (doc?.format === YETI_FORMAT) {
@@ -4577,6 +4604,9 @@ function mountInto(id, mount, name) {
 modules.updates = mountInto("updatesPanel", typeof mountUpdates === "function" ? mountUpdates : undefined, "Updates are");
 modules.animation = mountInto("animationPanel", typeof mountAnimation === "function" ? mountAnimation : undefined, "The startup animation is");
 // A module's own edits change what is marked unsaved.
+for (const button of $("readyAnimations").querySelectorAll?.("button") ?? []) button.addEventListener("click", () => {
+  if (!busy) modules.animation?.open?.([readyFile(button, "gif")]);
+});
 for (const id of ["updatesPanel", "animationPanel"]) for (const type of ["input", "change", "click"]) $(id).addEventListener(type, () => setTimeout(renderPending));
 
 window.addEventListener("beforeunload", e => {

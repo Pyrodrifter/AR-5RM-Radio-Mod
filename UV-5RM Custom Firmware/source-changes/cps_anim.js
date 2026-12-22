@@ -1066,5 +1066,5 @@ function mountAnimation(element, host) {
   }
 
   sync();
-  return { refresh: sync, dirty: () => changed };
+  return { refresh: sync, dirty: () => changed, open: openMedia };
 }

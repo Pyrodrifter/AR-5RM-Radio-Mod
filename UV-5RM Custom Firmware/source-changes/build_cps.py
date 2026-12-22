@@ -57,6 +57,21 @@ orbit = '/*\n' + (vendor / 'satellite-LICENSE.md').read_text(encoding='utf-8') +
 orbit += (vendor / 'satellite-5.0.0.min.js').read_text(encoding='utf-8')
 page = page.replace('/* __ORBIT_LIBRARY__ */', orbit)
 
+# Startup pictures and animations made for this radio, drawn by the scripts in startup_art/.
+READY = {
+    "PICTURES": ("pictures", "png", {"sunset-tower": "Sunset tower", "carrier": "Carrier", "radar": "Radar", "night-pass": "Night pass", "beacon": "Beacon",
+                                     "city-lights": "City lights", "aurora": "Aurora", "ground-station": "Ground station", "terminal": "Terminal", "operator": "Operator"}),
+    "ANIMATIONS": ("animations", "gif", {"liftoff": "Liftoff", "campfire": "Campfire", "visitors": "Visitors", "lighthouse": "Lighthouse"}),
+}
+for marker, (folder, kind, titles) in READY.items():
+    buttons = ""
+    for name, title in titles.items():
+        data = base64.b64encode((source_changes / "startup_art" / folder / f"{name}.{kind}").read_bytes()).decode("ascii")
+        buttons += f'''
+                <button type="button" data-ready="{name}"><img src="data:image/{kind};base64,{data}" width="80" height="64" alt=""><span>{title}</span></button>'''
+    assert page.count(f"<!-- __READY_{marker}__ -->") == 1
+    page = page.replace(f"<!-- __READY_{marker}__ -->", buttons + "\n              ")
+
 output = firmware.parent / "AR-5RM_CPS.html"
 output.write_text(page, encoding="utf-8", newline="\n")
 print(f"Wrote {output}")

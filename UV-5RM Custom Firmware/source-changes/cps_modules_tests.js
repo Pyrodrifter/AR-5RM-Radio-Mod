@@ -913,3 +913,35 @@ test("the page lists the files with buttons, and the included firmware can be ch
   assert.equal(firmwareChoice.sha, JSON.parse(BUNDLED_FIRMWARE).sha256 ?? firmwareChoice.sha);
   assert.deepEqual(asked, [], "the included firmware needs no download");
 `));
+
+const readyArt = kind => [...page.matchAll(new RegExp(`data-ready="([^"]+)"><img src="data:image/${kind};base64,([^"]+)"`, "g"))];
+test("the ready-made pictures and animations are the files in startup_art", () => {
+  for (const [kind, folder, count] of [["png", "pictures", 10], ["gif", "animations", 4]]) {
+    const dir = path.join(__dirname, "startup_art", folder), found = readyArt(kind);
+    assert.equal(found.length, count);
+    assert.deepEqual(found.map(m => `${m[1]}.${kind}`).sort(), fs.readdirSync(dir).sort());
+    for (const [, name, data] of found) assert.ok(Buffer.from(data, "base64").equals(fs.readFileSync(path.join(dir, `${name}.${kind}`))), name);
+  }
+  for (const [, name, data] of readyArt("png")) {
+    const png = Buffer.from(data, "base64");
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [160, 128], name);
+  }
+  assert.ok(!page.includes("__READY_"));
+});
+
+test("the ready-made animations reach the radio's format pixel for pixel", () => run(`
+  for (const [name, data] of ready) {
+    const gif = animGif(Uint8Array.from(atob(data), c => c.charCodeAt(0))), plan = animPlan({ durations: gif.durations, start: 0, end: 3840, max: 64 });
+    assert.deepEqual([gif.width, gif.height, plan.count, plan.units].join(), "80,64,64,6");
+    const frames = [], want = [];
+    gif.play(rgba => {
+      frames.push(animQuantize(animResample(rgba, 80, 64, 80, 64, "fit"), 80, 64, { dither: true, previous: frames.at(-1) }));
+      want.push(Uint16Array.from({ length: 5120 }, (_, p) => (rgba[p * 4] >> 3) << 11 | (rgba[p * 4 + 1] >> 2) << 5 | rgba[p * 4 + 2] >> 3));
+    });
+    const doc = animDecode(animEncode({ frames, units: 6, repeats: 1, scale: 2 }));
+    for (const f of [0, 20, 63]) {
+      const screen = animScreen(doc, f);
+      for (let y = 0; y < 128; y++) for (let x = 0; x < 160; x++) if (screen[y * 160 + x] !== want[f][(y >> 1) * 80 + (x >> 1)]) throw new Error(name + " frame " + f);
+    }
+  }
+`, { ready: readyArt("gif").map(m => [m[1], m[2]]) }));

@@ -148,7 +148,7 @@ choose the radio yourself before writing apps or firmware.
 | **Channels** | Edit channels, change many at once, choose which are scanned, and import or export a CHIRP CSV. On firmware with bands, also edit the bands and which channels are in each. |
 | **Radio settings** | Everything the radio's own settings menu changes, except battery calibration, the band lock and the device ID. |
 | **Side keys** | Choose what the side keys and the BAND key do. |
-| **Appearance** | Startup picture, menu background, themes and startup animation. Pictures are fitted to the radio's screen. Themes can be edited, saved and shared as files. |
+| **Appearance** | Startup picture, menu background, themes and startup animation. Ten pictures and four pixel art animations are built in, or use your own. Pictures are fitted to the radio's screen. Themes can be edited, saved and shared as files. |
 | **Startup tone** | Load a built-in tune, import MIDI or RTTTL, or type notes, and hear it first. Up to 48 single notes and rests. |
 | **Text messages** | Up to eight drafts for the TEXT app, or the ten quick messages on firmware that has them. Up to 50 plain characters each. |
 | **Scan lists** | Up to six named lists of up to 32 channels for RADIO WATCH, for example `Local: 1, 3, 5-9`. The first write replaces SPECTRUM. |
@@ -156,6 +156,10 @@ choose the radio yourself before writing apps or firmware.
 | **SSTV picture** | Fit any image to 160 by 120, add your call sign, and write it to the SSTV app. Install SSTV from **Apps & firmware** first. |
 | **Apps & firmware** | Choose an app for each slot, open `.app` files, download firmware for your radio, and flash it. |
 | **Updates** | Checks this project's GitHub releases when you ask, and links to the other firmware projects. |
+
+![Startup pictures: Sunset tower, Carrier, Radar, Night pass, Beacon, City lights, Aurora, Ground station, Terminal and Operator](docs/screenshots/startup-pictures.png)
+
+![Startup animations: Liftoff, Campfire, Visitors and Lighthouse](docs/screenshots/startup-animations.gif)
 
 The CPS shows only the pages the chosen radio has.
 
