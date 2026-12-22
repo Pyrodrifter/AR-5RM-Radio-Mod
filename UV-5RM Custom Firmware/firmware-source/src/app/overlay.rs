@@ -531,6 +531,9 @@ extern "C" fn api_fill_rect(x: i16, y: i16, w: u16, h: u16, rgb565: u16) {
     }
     let lcd = unsafe { &mut *lcd_ptr };
     let color = Rgb565::from(RawU16::new(rgb565));
+    #[cfg(feature = "uv21r-nrf")]
+    super::portrait::fill_rect(lcd, x, y, w, h, color);
+    #[cfg(not(feature = "uv21r-nrf"))]
     lcd.fill_solid(&Rectangle::new(
         Point::new(x as i32, y as i32),
         Size::new(w as u32, h as u32),
@@ -547,6 +550,11 @@ extern "C" fn api_blit(x: i16, y: i16, w: u16, h: u16, px: *const u16) {
     let lcd = unsafe { &mut *lcd_ptr };
     let n = w as usize * h as usize;
     let pixels = unsafe { core::slice::from_raw_parts(px, n) };
+    if cfg!(feature = "uv21r-nrf") {
+        #[cfg(feature = "uv21r-nrf")]
+        super::portrait::blit(lcd, x, y, w, h, pixels);
+        return;
+    }
     let area = Rectangle::new(
         Point::new(x as i32, y as i32),
         Size::new(w as u32, h as u32),
@@ -643,6 +651,9 @@ extern "C" fn api_draw_text(
     let s = crate::ui::ascii_str(bytes);
     let fg = Rgb565::from(RawU16::new(fg));
     let bg = Rgb565::from(RawU16::new(bg));
+    #[cfg(feature = "uv21r-nrf")]
+    return super::portrait::text(lcd, s, x, y, font, fg, bg, &FONT_9X18, &FONT_5X8);
+    #[cfg(not(feature = "uv21r-nrf"))]
     match font {
         2 => draw_text_with_font(lcd, s, x, y, &FONT_9X18, fg, bg),
         1 => draw_text_with_font(lcd, s, x, y, &FONT_6X10, fg, bg),

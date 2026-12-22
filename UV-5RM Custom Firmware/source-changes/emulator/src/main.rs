@@ -7,6 +7,9 @@
 #![allow(static_mut_refs, dead_code, clippy::missing_safety_doc)]
 
 mod app;
+#[cfg(feature = "uv21r-nrf")]
+#[path = "../../../firmware-source/src/app/portrait.rs"]
+mod portrait;
 mod appbuild;
 mod skin;
 
@@ -307,6 +310,9 @@ extern "C" fn api_delay_ms(ms: u32) {
     std::thread::sleep(Duration::from_millis(ms as u64));
 }
 extern "C" fn api_fill_rect(x: i16, y: i16, w: u16, h: u16, c: u16) {
+    #[cfg(feature = "uv21r-nrf")]
+    return portrait::fill_rect(emu(), x, y, w, h, Rgb565::from(RawU16::new(c)));
+    #[cfg(not(feature = "uv21r-nrf"))]
     Rectangle::new(Point::new(x as i32, y as i32), Size::new(w as u32, h as u32))
         .into_styled(PrimitiveStyle::with_fill(Rgb565::from(RawU16::new(c))))
         .draw(emu())
@@ -317,6 +323,10 @@ extern "C" fn api_blit(x: i16, y: i16, w: u16, h: u16, px: *const u16) {
         return;
     }
     let pixels = unsafe { std::slice::from_raw_parts(px, w as usize * h as usize) };
+    #[cfg(feature = "uv21r-nrf")]
+    if true {
+        return portrait::blit(emu(), x, y, w, h, pixels);
+    }
     let area = Rectangle::new(Point::new(x as i32, y as i32), Size::new(w as u32, h as u32));
     emu().fill_contiguous(&area, pixels.iter().map(|&r| Rgb565::from(RawU16::new(r)))).ok();
 }
@@ -340,6 +350,11 @@ extern "C" fn api_draw_text(x: i16, y: i16, t: *const u8, len: u16, fg: u16, bg:
     }
     let bytes = unsafe { std::slice::from_raw_parts(t, len as usize) };
     let s = std::str::from_utf8(bytes).unwrap_or("");
+    #[cfg(feature = "uv21r-nrf")]
+    if true {
+        let (fg, bg) = (Rgb565::from(RawU16::new(fg)), Rgb565::from(RawU16::new(bg)));
+        return portrait::text(emu(), s, x, y, font, fg, bg, &FONT_9X18, &FONT_5X8);
+    }
     let f: &MonoFont<'_> = match font {
         2 => &FONT_9X18,
         1 => &FONT_6X10,

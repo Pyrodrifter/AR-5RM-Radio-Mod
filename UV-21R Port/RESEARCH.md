@@ -3,10 +3,50 @@
 Written 2026-12-20. **Update, same day:** the user flashed the UV-21R. Its stock application is
 gone; the KDH bootloader is untouched and always re-enters flash mode. The probe results in
 "Bring-up on hardware" below replace the guesses about the MCU, LCD, keys and NOR. The custom
-firmware now boots to an upright home screen, with the RF chip still not found.
+firmware now receives, and "Pin map" below replaces every pin guess in this document.
 
 Legend: **CONFIRMED** = seen directly (photo, a byte-for-byte comparison, or a protocol reply).
 **LIKELY** = strong indirect evidence. **GUESS** = assumed from the AR-5RM and not checked.
+
+## Pin map (2026-12-21, measured on the radio)
+
+| Function | UV-21R | How it was found |
+|---|---|---|
+| RF chip (ID `4819`) | SCK **PB5**, SDIO **PB6**, LE **PB3** | bus search; receives |
+| FM chip (RDA5807, ID `5804`) | SCL **PA4**, SDA **PB6** (shared with the RF chip) | bus search; a station was heard |
+| Speaker amp | **PB2**, active high | heard |
+| Torch | **PB7**, active high | seen |
+| LCD | SCK PB13, MOSI PB15, DC PC15, CS PB12, reset **PB8**, backlight PF7 | search, seen |
+| Red / green LED | RF chip **GPIO5 / GPIO4** (REG 0x33), not MCU pins | seen |
+| Keypad columns | **PB4, PB10, PB11, PB9** | key log |
+| Keypad rows | **PF6** UP DOWN MENU EXIT, **PC13** 1 2 3 \*, **PC14** 4 5 6 0, **PB14** 7 8 9 # | key log |
+| Side keys | ground a row: top PC14, middle PB14, bottom PF6 | key log |
+| PTT | PA10 | press count |
+| Knob switch | **PA15** low = on, high = off | log |
+| Power hold | **PA8**, which is also the NOR chip select | log, see below |
+| NOR | PA5/PA6/PA7, CS PA8, 2 MB | JEDEC ID |
+
+- **Power off:** with the knob off, PA8 high alone keeps the radio on. In both runs of probe 15 it
+  survived PB0 being dropped for 2.5 s and died right after PA8 was dropped. The firmware drops PA8
+  after saving. The user confirmed that switching off and on works.
+- **VFO, A/B and centre OK keys:** no change on any of the 39 GPIOs, with pull-ups, pull-downs or a
+  charge-and-float test. VFO and A/B worked on the stock firmware, so they are wired somewhere. The
+  side keys stand in: bottom short = A/B, bottom long = VFO/channel, middle = BAND.
+- **Receive band switches:** none needed. Over 88-470 MHz, PA2, PA3, PA11, PA12, PB0, PF0, PF1 and RF
+  GPIO0/1/2/6 made no difference. RF GPIO3 high costs 13 dB at 88 MHz, so it stays low. It may be a
+  transmit switch.
+- **AM is faint.** Airband opens the squelch (noise 37-48 with a signal, 47-60 idle, opening at 44 on
+  level 3), but the audio is weak. The driver notes the same symptom on the BK4829, fixed there by
+  the chip's own AM demodulator. A build that compares six AM setups by ear is ready but untested.
+- **Transmit is locked** in `Radio::enter_tx` and `Radio::rtone_on` until the TX path is checked.
+
+## Apps
+
+Apps draw for 160x128. `src/app/portrait.rs` scales their rectangles, text and blits to 128x160 (x by
+4/5, y by 5/4, with fonts that fit), and the native list was already portrait. All 19 apps open in
+the emulator, which uses the same file. TEXT, SCRAMBLE LAB, TX LAB and APRS RX drive the RF chip's pins
+themselves, so they need a UV-21R build: `sh build_apps.sh`. **Do not install their AR-5RM builds.**
+No app has been installed on the radio yet.
 
 ## Summary
 
@@ -179,12 +219,9 @@ C:/t/emu-u21/release/emu.exe --selftest C:/t/u21-shots
 dual watch, dual watch on the purple theme, typing a frequency, the app MENU, and SETTINGS. All
 are drawn by the firmware's real `ui/standby.rs` and `ui/list.rs` at 128x160.
 
-**Not ported:** the overlay apps (`.app` files in NOR slots) still draw for 160x128, so on the UV-21R
-their right-hand 32 columns are cut off and the bottom 32 rows are left unused. Each app needs a
-portrait layout of its own, or an ABI field that tells it the screen size. The centre key and side
-key 3 are not wired.
-
 ## Bring-up on hardware (2026-12-20)
+
+This is the first evening's log. Where it disagrees with "Pin map" above, the pin map is right.
 
 The user chose to flash after the research, since the KDH bootloader cannot be overwritten by an
 application flash and always comes back. **Flash mode** is a dark screen with the torch on. Enter
@@ -230,14 +267,10 @@ running.
 **The radio cannot receive or transmit on this image.** Do not press PTT: the RF chip is not on the
 pins the firmware drives, and the TX path has not been checked on this board.
 
-## Hardware checks still to do
+## Still to do
 
-1. **Find the FD6818 bus.** Candidates left: pins the search skipped (PB0, PB1, PA15, PC13 as SDIO,
-   PA0/PA1, PA13/PA14), a chip that needs an enable pin first (PB0 is high in the bootloader), or a
-   different read sequence. Tracing the FD6818's SCK/SDIO/SEN pins to the MCU on the board photos,
-   or with a meter, would settle it.
-2. **Find the keypad matrix** (the centre OK key and MENU did not show up as direct inputs), the
-   torch pin, the power switch/latch, the speaker amp enable and the FM chip.
-3. **Calibration:** check that the AR-5RM calibration layout (0xF210 block, 448-byte wire image)
-   means the same thing on this board, once the RF chip answers.
-4. **Overlay apps** still draw for 160x128.
+1. Install the apps and test them on the radio.
+2. Fix the faint AM audio.
+3. Check the transmit path (PA, band switches, power levels), then unlock it.
+4. Find the VFO, A/B and centre keys.
+5. Check that the AR-5RM calibration layout means the same thing on this board.

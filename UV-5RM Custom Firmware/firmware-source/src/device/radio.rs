@@ -737,6 +737,10 @@ impl<'a> Radio<'a> {
     }
 
     pub fn rtone_on(&mut self, syst: &mut SYST, hz_div_10: u16) {
+        // Keys the chip's transmitter without going through `enter_tx`.
+        if cfg!(feature = "uv21r-nrf") {
+            return;
+        }
         self.fd6818.tx_single_tone_on(syst, hz_div_10, true);
     }
 

@@ -4,6 +4,8 @@ mod keyfn;
 mod keys;
 mod launcher;
 mod modes;
+#[cfg(feature = "uv21r-nrf")]
+mod portrait;
 pub(crate) mod overlay;
 mod scan;
 mod settings;

@@ -17,17 +17,25 @@ use app_theme::pal;
 mod bus {
     use core::ptr::{read_volatile, write_volatile};
 
+    #[cfg(not(uv21r))]
     const A: usize = 0x4800_0000;
+    #[cfg(not(uv21r))]
     const C: usize = 0x4800_0800;
     const CFGR: usize = 0x00;
     const PULL: usize = 0x0C;
     const IDT: usize = 0x10;
     const SCR: usize = 0x18;
     const CLR: usize = 0x28;
-    const LE: u32 = 1 << 13; // PC13
-    const SCK: u32 = 1 << 2; // PA2
-    const SDA: u32 = 1 << 3; // PA3
-    const SDA_FIELD: u32 = 3 << 6;
+    // The UV-21R (built with `--cfg uv21r`) has all three on port B.
+    #[cfg(uv21r)]
+    const A: usize = 0x4800_0400;
+    #[cfg(uv21r)]
+    const C: usize = A;
+    const LE: u32 = 1 << if cfg!(uv21r) { 3 } else { 13 }; // PB3 / PC13
+    const SDA_PIN: u32 = if cfg!(uv21r) { 6 } else { 3 }; // PB6 / PA3
+    const SCK: u32 = 1 << if cfg!(uv21r) { 5 } else { 2 }; // PB5 / PA2
+    const SDA: u32 = 1 << SDA_PIN;
+    const SDA_FIELD: u32 = 3 << (2 * SDA_PIN);
 
     fn set(port: usize, bit: u32, high: bool) {
         let reg = port + if high { SCR } else { CLR };
@@ -56,9 +64,9 @@ mod bus {
     fn sda_output(output: bool) {
         unsafe {
             let cfg = read_volatile((A + CFGR) as *const u32) & !SDA_FIELD;
-            write_volatile((A + CFGR) as *mut u32, cfg | if output { 1 << 6 } else { 0 });
+            write_volatile((A + CFGR) as *mut u32, cfg | if output { 1 << (2 * SDA_PIN) } else { 0 });
             let pull = read_volatile((A + PULL) as *const u32) & !SDA_FIELD;
-            write_volatile((A + PULL) as *mut u32, pull | if output { 0 } else { 1 << 6 });
+            write_volatile((A + PULL) as *mut u32, pull | if output { 0 } else { 1 << (2 * SDA_PIN) });
         }
     }
 
