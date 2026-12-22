@@ -55,14 +55,14 @@ The CPS, with sample data:
 - **On the radio:** a redesigned home screen with symbols for bandwidth, power and tones,
   a new FM radio screen, and themes that are loaded from the CPS.
 
-The baseline firmware transmits on Low, Mid and High. The output power hasn't been
-measured, so check it into a dummy load first. The download in release v0.2.0 is Low power only.
+The baseline firmware transmits on Low, Mid and High. On December 22, 2026 it was flashed
+to an AR-5RM v0.22 with the command-line tool, and all three power levels transmitted. The
+output hasn't been measured, so check it into a dummy load first. The channels, settings and
+calibration stayed the same.
 
-On December 22, 2026 that Low-power version was flashed to an AR-5RM v0.22 with the
-command-line tool. Its channels, settings and calibration stayed the same, and nine apps
-opened and closed normally: SETTINGS, TEXT, CHAN MGR, SEARCH/QT SCAN, SATELLITE RX,
-SCRAMBLE LAB, ARCADE, TX LAB and FM. Transmitting and the other apps haven't been tested
-on this version yet.
+Nine apps opened and closed normally on v0.2.0, which is the same firmware limited to Low
+power: SETTINGS, TEXT, CHAN MGR, SEARCH/QT SCAN, SATELLITE RX, SCRAMBLE LAB, ARCADE, TX LAB
+and FM. The other apps haven't been tested on this version yet.
 
 ### From upstream (December 20, 2026)
 
@@ -249,7 +249,7 @@ Run them from the `UV-5RM Custom Firmware` folder.
 
 | Firmware file | What it is |
 |---|---|
-| [AR-5RM_NRF_BASELINE.BF](AR-5RM%20Firmware/AR-5RM_NRF_BASELINE.BF) | The newest, and the one in the CPS. No apps installed. Low, Mid and High power. The same firmware limited to Low power was tested on v0.22. |
+| [AR-5RM_NRF_BASELINE.BF](AR-5RM%20Firmware/AR-5RM_NRF_BASELINE.BF) | The newest, and the one in the CPS. No apps installed. Low, Mid and High power. Tested on v0.22. |
 | [AR-5RM_NRF_CLEAN.BF](AR-5RM%20Firmware/AR-5RM_NRF_CLEAN.BF) | The previous design, in use on v0.21 and v0.22 |
 | [AR-5RM_NRF_ROUNDED.BF](AR-5RM%20Firmware/AR-5RM_NRF_ROUNDED.BF) | The oldest, tested on v0.21 and v0.22 |
 
