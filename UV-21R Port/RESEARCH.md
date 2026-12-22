@@ -29,7 +29,7 @@ Legend: **CONFIRMED** = seen directly (photo, a byte-for-byte comparison, or a p
 - **Power off:** with the knob off, PA8 high alone keeps the radio on. In both runs of probe 15 it
   survived PB0 being dropped for 2.5 s and died right after PA8 was dropped. The firmware drops PA8
   after saving. The user confirmed that switching off and on works.
-- **VFO, A/B and centre OK keys:** on **PB0**, the fifth keypad line: VFO = row PC14, A/B = PB14, OK = PC13.
+- **VFO, A/B and centre OK keys:** on **PB0**, the fifth keypad line: VFO/MR = row PC13, OK = PC14, A/B = PB14.
   Earlier scans left PB0 out because the bootloader drives it high and it was taken for a power hold.
 - **Band switches**, wired as on the UV-K6: receive **PA14** (below 300 MHz) and **PA13** (above), transmit RF
   **GPIO3** (below) and **GPIO2** (above). Everything is off between the two, and PA13/PA14 must be off while
