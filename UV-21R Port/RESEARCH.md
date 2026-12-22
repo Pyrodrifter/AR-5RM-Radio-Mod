@@ -29,16 +29,23 @@ Legend: **CONFIRMED** = seen directly (photo, a byte-for-byte comparison, or a p
 - **Power off:** with the knob off, PA8 high alone keeps the radio on. In both runs of probe 15 it
   survived PB0 being dropped for 2.5 s and died right after PA8 was dropped. The firmware drops PA8
   after saving. The user confirmed that switching off and on works.
-- **VFO, A/B and centre OK keys:** no change on any of the 39 GPIOs, with pull-ups, pull-downs or a
-  charge-and-float test. VFO and A/B worked on the stock firmware, so they are wired somewhere. The
-  side keys stand in: bottom short = A/B, bottom long = VFO/channel, middle = BAND.
-- **Receive band switches:** none needed. Over 88-470 MHz, PA2, PA3, PA11, PA12, PB0, PF0, PF1 and RF
-  GPIO0/1/2/6 made no difference. RF GPIO3 high costs 13 dB at 88 MHz, so it stays low. It may be a
-  transmit switch.
+- **VFO, A/B and centre OK keys:** on **PB0**, the fifth keypad line: VFO = row PC14, A/B = PC13, OK = PB14.
+  Earlier scans left PB0 out because the bootloader drives it high and it was taken for a power hold.
+- **Band switches**, wired as on the UV-K6: receive **PA14** (below 300 MHz) and **PA13** (above), transmit RF
+  **GPIO3** (below) and **GPIO2** (above). Everything is off between the two, and PA13/PA14 must be off while
+  transmitting. Measured on the radio (mean RSSI, dB): PA14 adds 18-21 at 88-163 MHz, PA13 adds 5-6 at
+  430-470 MHz. Firmware up to TEST11 left both at their SWD defaults, so VHF receive was about 20 dB down.
 - **AM is faint.** Airband opens the squelch (noise 37-48 with a signal, 47-60 idle, opening at 44 on
   level 3), but the audio is weak. The driver notes the same symptom on the BK4829, fixed there by
   the chip's own AM demodulator. A build that compares six AM setups by ear is ready but untested.
-- **Transmit is locked** in `Radio::enter_tx` and `Radio::rtone_on` until the TX path is checked.
+- **Transmit works** on VHF and UHF at low power (TEST12, 2026-12-22, into a dummy load; the user reports
+  clean audio on both). PTT must be held 40 ms, because PA10 is also the cable's data line. Output power has
+  not been measured.
+- **Reference:** the board matches the UV-K6 / K61. Baofeng's vendor source
+  ([cnt7/BAOFENG-UV-K6-Firmware](https://github.com/cnt7/BAOFENG-UV-K6-Firmware): `BSP/Board.c`,
+  `BSP/BoardFun.c`, `Driver/keyboard.c`, `Driver/DevFD6818.c`) and
+  [bf-k61-firmware-aura](https://github.com/sophiel-meow/bf-k61-firmware-aura) give every pin above. Its
+  power tables are at the same flash addresses (0xF000 high, 0xF040 mid, 0xF080 low).
 
 ## Apps
 
@@ -271,8 +278,8 @@ pins the firmware drives, and the TX path has not been checked on this board.
 
 1. Install the apps and test them on the radio.
 2. Fix the faint AM audio.
-3. Check the transmit path (PA, band switches, power levels), then unlock it.
-4. Find the VFO, A/B and centre keys.
+3. Measure transmit power at low, mid and high.
+4. ~~Find the VFO, A/B and centre keys.~~ Done, see the pin map.
 5. Check that the AR-5RM calibration layout means the same thing on this board.
 
 ### NOR access before TEST7
