@@ -13,7 +13,8 @@ APPS = [("SETTINGS", ["menu", "radio", "system"]), ("CHAN MGR", ["chanmgr"]), ("
         ("SCRAMBLE LAB", ["scramblelab"]), ("TX LAB", ["txlab"]),
         ("SNAKE", ["snake"]),
         ("ARCADE", ["arcmenu", "snakeii", "spaceimp", "rapidroll"]),
-        ("PUZZLES", ["puzmenu", "blocks", "mines", "twenty48"]), ("APRS RX", ["aprs-rx"])]
+        ("PUZZLES", ["puzmenu", "blocks", "mines", "twenty48"]), ("APRS RX", ["aprs-rx"]),
+        ("WEATHER", ["weather"]), ("SIGNAL GRAPH", ["siggraph"]), ("SSTV", ["sstv"])]
 # Game packs keep high scores in the last 4 KB of their slot (game-kit/src/scores.rs).
 GAME_PACKS = ('ARCADE', 'PUZZLES')
 
@@ -71,7 +72,7 @@ for title, parts in APPS:
     for part in parts:
         image, bss, entry_off = read_elf(os.path.join(elf_dir, part))
         total = len(image) + bss
-        assert total <= (ARENA_SIZE if title in ('TEXT', 'RADIO WATCH', 'SATELLITE RX', 'SNAKE', 'APRS RX') + GAME_PACKS else ARENA_MAX), (part, total)
+        assert total <= (ARENA_SIZE if title in ('TEXT', 'RADIO WATCH', 'SATELLITE RX', 'SNAKE', 'APRS RX', 'WEATHER', 'SIGNAL GRAPH', 'SSTV') + GAME_PACKS else ARENA_MAX), (part, total)
         body += b"\0" * (-len(body) % 4)
         offset = HEADER_SIZE + len(body)
         body += image
@@ -87,6 +88,8 @@ for title, parts in APPS:
         assert len(pkg) <= SLOT_SIZE - 512, 'App code overlaps the CPS settings block'
     if title == 'SATELLITE RX':
         assert len(pkg) <= SLOT_SIZE - 4096, 'App code overlaps the CPS pass plan'
+    if title == 'SSTV':
+        assert len(pkg) <= SLOT_SIZE - 24576, 'App code overlaps the CPS picture'
     if title in GAME_PACKS:
         assert len(pkg) <= SLOT_SIZE - 4096, 'Game code overlaps the high-score sector'
     out = os.path.join(out_dir, title.lower().replace("/", " ") + ".app")

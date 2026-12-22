@@ -16,6 +16,8 @@ raw_chunk = int(raw_chunk)
 data = open(app_path, "rb").read()
 assert data[:4] == b"OVL1" and len(data) <= SLOT_SIZE
 new_name = data[12:28].split(b"\0")[0].decode()
+if old_name == "SETTINGS":
+    raise SystemExit("SETTINGS is permanent and can't be replaced; nothing changed")
 cps = Cps(port)
 
 

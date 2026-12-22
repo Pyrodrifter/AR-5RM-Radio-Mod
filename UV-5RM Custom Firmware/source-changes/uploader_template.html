@@ -453,6 +453,8 @@ tbody td.note { color: var(--muted); }
 .artwork .muted { overflow-wrap: anywhere; }
 .artwork input:not([type=checkbox], [type=file], [type=color], [type=range]), .artwork textarea { width: 100%; }
 .picture .toolbar { justify-content: center; }
+.sstv canvas { width: min(100%, 372px); }
+.sstv .grid { margin-top: 18px; }
 .picture > p { margin: 0 0 12px; text-align: center; }
 .sizing { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 280px); gap: 10px 24px; align-items: center; padding: 14px 18px; }
 .sizing label { font-weight: 600; }
@@ -705,6 +707,7 @@ dialog .grid { margin-top: 14px; }
   <symbol id="icon-music" viewBox="0 0 24 24"><path d="M9 18V6l11-3v12M9 9l11-3"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="17" cy="15" rx="3" ry="2"/></symbol>
   <symbol id="icon-text" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 3v-4a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z"/><path d="M7 9h10M7 13h6"/></symbol>
   <symbol id="icon-scan" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v8l5-4m-5 4h.01M4 12h2m12 0h2m-8 6v2"/></symbol>
+  <symbol id="icon-picture" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9.5" r="1.5"/><path d="m4 18 5-5 3 3 4-5 5 6"/></symbol>
   <symbol id="icon-satellite" viewBox="0 0 24 24"><path d="m8 5 3-3 3 3-3 3-3-3Zm2 8 4-4 4 4-4 4-4-4Zm5 6 3-3 3 3-3 3-3-3ZM4 13a7 7 0 0 0 7 7M4 18a2 2 0 0 0 2 2"/></symbol>
   <symbol id="icon-folder" viewBox="0 0 24 24"><path d="M3 18V7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/><path d="M3 10h18"/></symbol>
   <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></symbol>
@@ -742,6 +745,7 @@ dialog .grid { margin-top: 14px; }
         <p id="draftsStatus" hidden></p>
         <p id="watchStatus" hidden></p>
         <p id="satStatus" hidden></p>
+        <p id="pictureStatus" hidden></p>
         <p id="appsStatus" hidden></p>
       </div>
       <p id="pendingNote"></p>
@@ -774,6 +778,10 @@ dialog .grid { margin-top: 14px; }
       <button id="satCalculate">Calculate passes</button>
       <button id="satWrite" class="primary"><svg class="icon" aria-hidden="true"><use href="#icon-upload"/></svg>Write and verify</button>
     </div>
+    <div id="dock-picture" class="dock-actions" hidden>
+      <button id="pictureRead"><svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg>Read picture</button>
+      <button id="pictureWrite" class="primary"><svg class="icon" aria-hidden="true"><use href="#icon-upload"/></svg>Write and verify</button>
+    </div>
     <div id="dock-apps" class="dock-actions" hidden>
       <button id="slotsRead"><svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg>Read slots</button>
       <button id="slotsWrite" class="primary"><svg class="icon" aria-hidden="true"><use href="#icon-upload"/></svg>Write apps</button>
@@ -797,6 +805,7 @@ dialog .grid { margin-top: 14px; }
         <button id="draftsBtn" type="button" data-page="drafts" title="Text messages"><svg class="icon" aria-hidden="true"><use href="#icon-text"/></svg><span>Text messages</span></button>
         <button id="watchBtn" type="button" data-page="watch" title="Scan lists"><svg class="icon" aria-hidden="true"><use href="#icon-scan"/></svg><span>Scan lists</span></button>
         <button id="satBtn" type="button" data-page="satellite" title="Satellite passes"><svg class="icon" aria-hidden="true"><use href="#icon-satellite"/></svg><span>Satellite passes</span></button>
+        <button id="pictureBtn" type="button" data-page="picture" title="SSTV picture"><svg class="icon" aria-hidden="true"><use href="#icon-picture"/></svg><span>SSTV picture</span></button>
     </div>
     <div class="nav-group">
       <h2>Radio software</h2>
@@ -1230,6 +1239,36 @@ dialog .grid { margin-top: 14px; }
       </div>
     </section>
 
+    <section class="page" id="page-picture" aria-labelledby="pictureTitle" hidden>
+      <header class="page-head"><div>
+        <h1 id="pictureTitle" tabindex="-1">SSTV picture</h1>
+        <p>Put a picture on the radio for its SSTV app, which sends it over the air in 37 seconds.</p>
+      </div></header>
+      <div class="with-aside">
+        <section class="artwork picture sstv" aria-label="Picture to send">
+          <canvas id="picturePreview" width="160" height="120" role="img" aria-label="Preview of the picture as it will be received"></canvas>
+          <p id="pictureLabel" class="muted" aria-live="polite">No picture chosen</p>
+          <div class="toolbar"><label class="filebtn">Choose picture<input id="pictureFile" type="file" accept="image/*"></label></div>
+          <div class="grid">
+            <label>Call sign or text <input id="pictureText" maxlength="24" placeholder="Your call sign"></label>
+            <label>Text position <select id="picturePlace"><option value="top">Top</option><option value="bottom">Bottom</option></select></label>
+            <label>Sizing <select id="pictureFit"><option value="fill">Fill and crop to center</option><option value="fit">Fit with black borders</option></select></label>
+            <label>Slant correction, % <input id="pictureSlant" type="number" value="0" min="-3" max="3" step="0.01"></label>
+          </div>
+        </section>
+        <aside class="panel pad">
+          <h2>Good to know</h2>
+          <ul class="howto" style="margin-top:12px">
+            <li>Install SSTV on the Apps &amp; firmware page first. It needs a slot of its own.</li>
+            <li>On the radio, choose the frequency on the home screen, open SSTV and press MENU twice to send. PTT stops it.</li>
+            <li>The picture goes out as Robot 36, at Low power. Most SSTV apps for phones and PCs recognize it by themselves.</li>
+            <li>Sending needs an amateur radio license, a frequency where SSTV is allowed, and your call sign in the picture.</li>
+            <li>If the received picture leans right toward the bottom, lower the slant correction. If it leans left, raise it.</li>
+          </ul>
+        </aside>
+      </div>
+    </section>
+
     <section class="page" id="page-satellite" aria-labelledby="satTitle" hidden>
       <header class="page-head"><div>
         <h1 id="satTitle" tabindex="-1">Satellite passes</h1>
@@ -1273,7 +1312,7 @@ dialog .grid { margin-top: 14px; }
           <div class="toolbar">
             <button id="slotsAdd">Open app files</button>
             <button id="slotsStandard" data-has="bundled">Standard nine</button>
-            <button id="slotsNone">No apps</button>
+            <button id="slotsNone">Only SETTINGS</button>
             <button id="slotsReset">Keep all</button>
             <button id="slotsRestore">Restore backup</button>
           </div>
@@ -1813,7 +1852,7 @@ const modules = {};               // what mountUpdates and mountAnimation return
 const hasApps = () => typeof appCatalog === "function";
 
 /* One line in the radio bar shows the last thing any page said. */
-const STATUS_LINES = ["notice", "settingsStatus", "appearanceStatus", "draftsStatus", "watchStatus", "satStatus", "appsStatus"];
+const STATUS_LINES = ["notice", "settingsStatus", "appearanceStatus", "draftsStatus", "watchStatus", "satStatus", "pictureStatus", "appsStatus"];
 function say(id, message, kind = "") {
   $(id).textContent = message;
   $(id).className = kind;
@@ -1877,11 +1916,13 @@ function refreshControls() {
   const serial = "serial" in navigator;
   const set = (off, ...ids) => { for (const id of ids) $(id).disabled = busy || off; };
   set(false, "useRadio", "bandsBtn", "openFile", "saveCsv", "addCh", "bulkEdit", "bulkScanOn", "bulkScanOff", "bulkDelete", "emptyOpen", "textDrafts", "watchLists",
-    "satCalculate", "satName", "satFreq", "satLat", "satLon", "satAlt", "satNarrow", "satTle");
-  set(!serial, "readBtn", "uploadBtn", "emptyRead", "draftsRead", "watchRead", "settingsRead", "settingsEmptyRead", "keysEmptyRead");
+    "satCalculate", "satName", "satFreq", "satLat", "satLon", "satAlt", "satNarrow", "satTle",
+    "pictureFile", "pictureText", "picturePlace", "pictureFit", "pictureSlant");
+  set(!serial, "readBtn", "uploadBtn", "emptyRead", "draftsRead", "watchRead", "pictureRead", "settingsRead", "settingsEmptyRead", "keysEmptyRead");
   set(!serial || !quickMessages() && BUNDLED_TEXT.startsWith("__"), "draftsWrite");
   set(!serial || BUNDLED_WATCH.startsWith("__"), "watchWrite");
   set(!serial || BUNDLED_SAT_RX.startsWith("__"), "satWrite");
+  set(!serial || !sstv.bytes, "pictureWrite");
   renderRadio();
   renderSettings();
   renderTune();
@@ -3724,6 +3765,161 @@ function runWatchAction(write) {
   });
 }
 
+/* ---------- SSTV picture ---------- */
+const SSTV_APP = "SSTV", SSTV_TAIL = 24576, SSTV_OFFSET = SLOT_BYTES - SSTV_TAIL;
+const SSTV_MAGIC = Uint8Array.of(83, 83, 84, 49); // SST1
+const SSTV_W = 160, SSTV_H = 120, SSTV_HEADER = 32, SSTV_NAME = 16, SSTV_SLANT_MAX = 300;
+const SSTV_LUMA = SSTV_W * SSTV_H, SSTV_CHROMA = SSTV_LUMA / 8, SSTV_BYTES = SSTV_HEADER + SSTV_LUMA + 2 * SSTV_CHROMA;
+let sstv = { source: null, name: "", bytes: null };   // the opened image, and what will be written
+
+/* Robot 36 sends brightness for every dot, and each color difference for blocks of 4 by 2. Slant is in 0.01%. */
+function encodePicture(rgba, name = "", slant = 0) {
+  const bytes = new Uint8Array(SSTV_BYTES), luma = SSTV_HEADER, red = luma + SSTV_LUMA, blue = red + SSTV_CHROMA;
+  if (rgba.length !== SSTV_LUMA * 4) throw new Error("The picture must be 160 by 120.");
+  if (!Number.isInteger(slant) || Math.abs(slant) > SSTV_SLANT_MAX) throw new Error("Slant must be between -3% and 3%.");
+  for (let y = 0; y < SSTV_H; y += 2) for (let x = 0; x < SSTV_W; x += 4) {
+    let cr = 0, cb = 0;
+    for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 4; dx++) {
+      const dot = (y + dy) * SSTV_W + x + dx, [r, g, b] = rgba.subarray(dot * 4, dot * 4 + 3);
+      bytes[luma + dot] = Math.round(16 + (65.738 * r + 129.057 * g + 25.064 * b) / 256);
+      cr += 112.439 * r - 94.154 * g - 18.285 * b;
+      cb += 112.439 * b - 74.494 * g - 37.945 * r;
+    }
+    const block = y / 2 * (SSTV_W / 4) + x / 4;
+    bytes[red + block] = Math.round(128 + cr / 2048);
+    bytes[blue + block] = Math.round(128 + cb / 2048);
+  }
+  bytes.set(SSTV_MAGIC);
+  const view = new DataView(bytes.buffer);
+  view.setInt16(4, slant, true);
+  view.setUint16(6, crc16(bytes.subarray(SSTV_HEADER)), true);
+  const label = name.replace(/\.[^.]*$/, "").toUpperCase().replace(/[^\x20-\x7E]+/g, " ").trim().slice(0, SSTV_NAME);
+  bytes.set(new TextEncoder().encode(label), 8);
+  return bytes;
+}
+
+/* What a receiver would show, or null when there is no whole picture. */
+function decodePicture(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (bytes.length < SSTV_BYTES || !sameBytes(bytes.subarray(0, 4), SSTV_MAGIC)
+      || crc16(bytes.subarray(SSTV_HEADER, SSTV_BYTES)) !== view.getUint16(6, true)) return null;
+  const rgba = new Uint8ClampedArray(SSTV_LUMA * 4), red = SSTV_HEADER + SSTV_LUMA, blue = red + SSTV_CHROMA;
+  for (let dot = 0; dot < SSTV_LUMA; dot++) {
+    const block = Math.floor(dot / SSTV_W / 2) * (SSTV_W / 4) + Math.floor(dot % SSTV_W / 4);
+    const l = 1.16438 * (bytes[SSTV_HEADER + dot] - 16), cr = bytes[red + block] - 128, cb = bytes[blue + block] - 128;
+    rgba.set([l + 1.59603 * cr, l - 0.39176 * cb - 0.81297 * cr, l + 2.01723 * cb, 255], dot * 4);
+  }
+  return { rgba, slant: view.getInt16(4, true), name: String.fromCharCode(...bytes.subarray(8, 8 + SSTV_NAME)).split("\0", 1)[0] };
+}
+
+async function findSstv(link) {
+  try { return await findAppSlot(link, SSTV_APP); } catch (e) {
+    if (/does not have/.test(e.message)) throw new Error("SSTV isn't on this radio yet. Put it in a slot on the Apps & firmware page first.");
+    throw e;
+  }
+}
+
+/* Changes only the picture. The app in front of it stays as it is. */
+async function writePicture(link, picture, status) {
+  const app = await findSstv(link);
+  const current = await readFlash(link, app.address, SLOT_BYTES);
+  if (!sameBytes(app.header, current.subarray(0, FLASH_BLOCK))) throw new Error("The app slot changed during the read.");
+  if (appImageEnd(current, SSTV_APP) > SSTV_OFFSET) throw new Error("This SSTV app leaves no room for a picture.");
+  const next = current.slice();
+  next.fill(255, SSTV_OFFSET);
+  next.set(picture, SSTV_OFFSET);
+  if (sameBytes(current, next)) return false;
+  await rewriteAppSlot(link, app, current, next, status);
+  return true;
+}
+
+function drawPicture() {
+  const { source } = sstv;
+  if (!source) return;
+  const canvas = document.createElement("canvas");
+  canvas.width = SSTV_W; canvas.height = SSTV_H;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.fillRect(0, 0, SSTV_W, SSTV_H);
+  ctx.imageSmoothingQuality = "high";
+  const scale = ($("pictureFit").value === "fit" ? Math.min : Math.max)(SSTV_W / source.width, SSTV_H / source.height);
+  const w = source.width * scale, h = source.height * scale;
+  ctx.drawImage(source, (SSTV_W - w) / 2, (SSTV_H - h) / 2, w, h);
+  const text = $("pictureText").value.trim();
+  if (text) {
+    let size = 22;
+    const font = () => (ctx.font = `bold ${size}px Arial, sans-serif`);
+    for (font(); size > 9 && ctx.measureText(text).width > SSTV_W - 12; font()) size--;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#000";
+    ctx.fillStyle = "#fff";
+    const y = $("picturePlace").value === "top" ? size / 2 + 5 : SSTV_H - size / 2 - 4;
+    ctx.strokeText(text, SSTV_W / 2, y, SSTV_W - 8);
+    ctx.fillText(text, SSTV_W / 2, y, SSTV_W - 8);
+  }
+  try {
+    const slant = Math.round(Number($("pictureSlant").value) * 100);
+    sstv.bytes = encodePicture(ctx.getImageData(0, 0, SSTV_W, SSTV_H).data, sstv.name, slant);
+    $("pictureLabel").textContent = `Ready to write: ${sstv.name}`;
+    $("pictureLabel").className = "muted";
+  } catch (e) {
+    sstv.bytes = null;
+    $("pictureLabel").textContent = e.message;
+    $("pictureLabel").className = "live err";
+  }
+  showPicture();
+}
+
+/* The preview is the encoded picture decoded again, so it looks as it will on the air. */
+function showPicture() {
+  const shown = sstv.bytes && decodePicture(sstv.bytes);
+  if (shown) {
+    const ctx = $("picturePreview").getContext("2d"), image = ctx.createImageData(SSTV_W, SSTV_H);
+    image.data.set(shown.rgba);
+    ctx.putImageData(image, 0, 0);
+  }
+  refreshControls();
+}
+
+async function openPicture(file) {
+  try {
+    sstv = { source: await createImageBitmap(file), name: file.name, bytes: null };
+    drawPicture();
+    say("pictureStatus", `Opened ${file.name}.`, "ok");
+  } catch { say("pictureStatus", `${file.name} isn't an image this browser can open.`, "err"); }
+}
+
+function runPictureAction(write) {
+  const status = (message, kind) => say("pictureStatus", message, kind);
+  const picture = sstv.bytes;
+  if (write && !picture) return status("Choose a picture first.", "err");
+  return radioAction("pictureStatus", "Connecting and looking for the SSTV app…", async link => {
+    if (write) {
+      const changed = await writePicture(link, picture, status);
+      status(changed ? "Picture written and verified. The radio is restarting." : "This picture is already on the radio.", "ok");
+      return;
+    }
+    const app = await findSstv(link);
+    const bytes = (await readFlash(link, app.address + SSTV_OFFSET, SSTV_TAIL)).slice(0, SSTV_BYTES);
+    const shown = decodePicture(bytes);
+    if (!shown) return status("No picture on this radio yet.", "ok");
+    const source = document.createElement("canvas");
+    source.width = SSTV_W; source.height = SSTV_H;
+    const ctx = source.getContext("2d"), image = ctx.createImageData(SSTV_W, SSTV_H);
+    image.data.set(shown.rgba);
+    ctx.putImageData(image, 0, 0);
+    sstv = { source, name: shown.name, bytes };
+    $("pictureText").value = "";
+    $("pictureSlant").value = (shown.slant / 100).toFixed(2);
+    $("pictureLabel").textContent = "On the radio now";
+    $("pictureLabel").className = "muted";
+    showPicture();
+    status("Read the picture from the radio.", "ok");
+  });
+}
+
 /* ---------- Satellite RX pass planning ---------- */
 const BUNDLED_SAT_RX = "__SAT_RX_APP__";
 const SAT_RX = "SATELLITE RX", SAT_REPLACES = "BAND SWEEP";
@@ -3986,11 +4182,11 @@ async function bulkDelete() {
 
 /* ---------- pages ---------- */
 const PAGES = { channels: "channelsBtn", settings: "settingsBtn", keys: "keysBtn", appearance: "appearanceBtn", tone: "startupToneBtn",
-  drafts: "draftsBtn", watch: "watchBtn", satellite: "satBtn", apps: "appsBtn", updates: "updatesBtn" };
+  drafts: "draftsBtn", watch: "watchBtn", satellite: "satBtn", picture: "pictureBtn", apps: "appsBtn", updates: "updatesBtn" };
 const PAGE_STATUS = { channels: "notice", settings: "settingsStatus", keys: "settingsStatus", tone: "settingsStatus", appearance: "appearanceStatus",
-  drafts: "draftsStatus", watch: "watchStatus", satellite: "satStatus", apps: "appsStatus", updates: "notice" };
+  drafts: "draftsStatus", watch: "watchStatus", satellite: "satStatus", picture: "pictureStatus", apps: "appsStatus", updates: "notice" };
 const DOCKS = { channels: "dock-channels", settings: "dock-record", keys: "dock-record", tone: "dock-record", appearance: "dock-appearance",
-  drafts: "dock-drafts", watch: "dock-watch", satellite: "dock-satellite", apps: "dock-apps" };
+  drafts: "dock-drafts", watch: "dock-watch", satellite: "dock-satellite", picture: "dock-picture", apps: "dock-apps" };
 
 function showPage(name) {
   page = name;
@@ -4356,6 +4552,10 @@ $("textDrafts").addEventListener("input", countDrafts);
 $("watchRead").addEventListener("click", () => runWatchAction(false));
 $("watchWrite").addEventListener("click", () => runWatchAction(true));
 $("watchLists").addEventListener("input", countWatch);
+$("pictureRead").addEventListener("click", () => runPictureAction(false));
+$("pictureWrite").addEventListener("click", () => runPictureAction(true));
+$("pictureFile").addEventListener("change", async e => { const [file] = e.target.files; if (file) await openPicture(file); e.target.value = ""; });
+for (const id of ["pictureText", "picturePlace", "pictureFit", "pictureSlant"]) $(id).addEventListener("input", drawPicture);
 $("satCalculate").addEventListener("click", () => runSatAction(false));
 $("satWrite").addEventListener("click", () => runSatAction(true));
 

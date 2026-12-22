@@ -233,6 +233,46 @@ test("Radio Watch replaces Spectrum only after checking saved channels", () => r
   assert.equal(erased, 1);
 `));
 
+test("an SSTV picture goes into the app's own slot and nowhere else", () => run(`
+  assert.equal(crc16(new TextEncoder().encode("123456789")), 0x31C3);   // the check the radio's app makes
+  const rgba = new Uint8ClampedArray(160 * 120 * 4).fill(255);
+  for (let i = 0; i < 160 * 120; i++) rgba.set(i % 160 < 80 ? [255, 0, 0] : [20, 90, 200], i * 4);
+  const picture = encodePicture(rgba, "My dög.final.jpeg", -12);
+  assert.equal(picture.length, 24032);
+  assert.deepEqual([...picture.subarray(0, 6)], [83, 83, 84, 49, 244, 255]);
+  assert.deepEqual([picture[32], picture[32 + 19200], picture[32 + 21600]], [81, 240, 90]);   // red in BT.601
+  const back = decodePicture(picture);
+  assert.equal(back.name, "MY D G.FINAL");
+  assert.equal(back.slant, -12);
+  for (const x of [3, 120]) for (let c = 0; c < 3; c++) assert.ok(Math.abs(back.rgba[(160 * 60 + x) * 4 + c] - rgba[(160 * 60 + x) * 4 + c]) <= 3);
+  assert.throws(() => encodePicture(rgba, "", 301), /Slant/);
+  const torn = picture.slice(); torn[900] ^= 1;
+  assert.equal(decodePicture(torn), null);
+
+  const app = bundledApps().find(a => a.name === "SSTV");
+  assert.ok(app.size <= SSTV_OFFSET && app.tail === SSTV_TAIL);
+  const slots = Array.from({ length: SLOT_COUNT }, () => new Uint8Array(SLOT_BYTES).fill(255));
+  const erased = [];
+  const link = { async send(cmd, at, data) {
+    if (cmd === FLASH_READ) {
+      const offset = at * FLASH_BLOCK - SLOT_BASE, start = offset % SLOT_BYTES;
+      return { data: slots[Math.floor(offset / SLOT_BYTES)].slice(start, start + FLASH_BLOCK) };
+    }
+    if (cmd === APP_ERASE) { assert.ok(downloads.length); erased.push(at); slots[at].fill(255); }
+    else { assert.equal(cmd, APP_WRITE); slots[erased.at(-1)].set(data, at); }
+    return { data: new Uint8Array() };
+  } };
+  await assert.rejects(() => writePicture(link, picture, () => {}), /Apps & firmware page first/);
+  assert.equal(erased.length, 0);
+  slots[6].set(app.bytes);
+  assert.equal(await writePicture(link, picture, () => {}), true);
+  assert.deepEqual([...erased], [6]);
+  assert.ok(sameBytes(slots[6].subarray(0, app.size), app.bytes));
+  assert.ok(sameBytes(slots[6].subarray(SSTV_OFFSET, SSTV_OFFSET + SSTV_BYTES), picture));
+  assert.equal(await writePicture(link, picture, () => {}), false);
+  assert.equal(erased.length, 1);
+`));
+
 test("Satellite RX predicts timed passes and packs signed Doppler correction", () => run(`
   const tle = "1 25544U 98067A   26311.20783432  .00014294  00000+0  26479-3 0  9992\\n"
     + "2 25544  51.6321 312.3516 0007247 357.8301   2.2655 15.49235271593925";
@@ -465,7 +505,7 @@ test("the bundled catalog parses, and presets keep installed apps where they are
   assert.equal(plan[6], "app:TEXT", "TEXT stays in its slot so its drafts survive");
   assert.equal(plan.filter(p => p.startsWith("app:")).length, 9);
   assert.equal(new Set(plan).size, 9);
-  assert.deepEqual(presetPlan([], state), Array(SLOT_COUNT).fill("empty"));
+  assert.deepEqual(presetPlan([], state), ["app:SETTINGS", ...Array(SLOT_COUNT - 1).fill("empty")], "SETTINGS is always part of a preset");
   const dup = Array(SLOT_COUNT).fill("keep");
   dup[0] = "app:TEXT";
   assert.match(checkSlotPlan(dup, state).errors[0], /TEXT would be in slots 1 and 7/);
@@ -513,6 +553,56 @@ test("writing apps backs up changed slots once, keeps app data on updates and em
   for (const s of Object.keys(slotBackups)) slotPlan[s] = "backup";
   await applySlotPlan(link, () => {});
   for (const s of [2, 3, 5]) assert.ok(sameBytes(slots[s], before[s]), "slot " + s);
+`));
+
+test("SETTINGS is permanent: its slot can only be kept or updated", () => run(`
+  ${SLOT_LINK}
+  const { slots, log, link } = slotRadio(["TEXT", "", "SETTINGS", "FM"]);
+  const before = slots.map(s => s.slice());
+  slotBackups = { 2: slots[3].slice() };
+  for (const choice of ["empty", "app:ARCADE", "backup"]) {
+    slotPlan = Array(SLOT_COUNT).fill("keep"); slotPlan[2] = choice;
+    // The page may not have read the slots yet: the write reads them itself and must still refuse.
+    await assert.rejects(() => applySlotPlan(link, () => {}), /SETTINGS is permanent.*slot 3/, choice);
+  }
+  // Moving it would erase the working copy first, so that is refused too.
+  slotPlan = Array(SLOT_COUNT).fill("keep"); slotPlan[2] = "app:ARCADE"; slotPlan[5] = "app:SETTINGS";
+  await assert.rejects(() => applySlotPlan(link, () => {}), /SETTINGS is permanent/);
+  assert.equal(log.length, 0); assert.equal(downloads.length, 0);
+  slots.forEach((s, i) => assert.ok(sameBytes(s, before[i])));
+  // The menus for that slot offer nothing else; other slots don't offer SETTINGS.
+  slotState = await readSlotState(link);
+  assert.deepEqual(slotOffers(2).apps.map(a => a.name), ["SETTINGS"]);
+  assert.equal(slotOffers(2).empty, false);
+  assert.equal(slotOffers(0).empty, true);
+  assert.ok(slotOffers(0).apps.length > 5 && !slotOffers(0).apps.some(a => a.name === "SETTINGS"));
+  // Clearing the radio leaves SETTINGS where it is, and it can still be updated.
+  slotPlan = presetPlan([]);
+  assert.equal(slotPlan[2], "app:SETTINGS");
+  slots[2][200] ^= 1;
+  const result = await applySlotPlan(link, () => {});
+  assert.deepEqual(result.written, [0, 2, 3]);
+  assert.deepEqual(result.state.map(s => s.name).filter(Boolean), ["SETTINGS"]);
+  assert.ok(sameBytes(slots[2], before[2]));
+`));
+
+test("a radio without SETTINGS gets it back before other apps are written", () => run(`
+  ${SLOT_LINK}
+  const { slots, log, link } = slotRadio(["TEXT"]);
+  slotState = await readSlotState(link);
+  slotPlan = Array(SLOT_COUNT).fill("keep"); slotPlan[1] = "app:FM";
+  await assert.rejects(() => applySlotPlan(link, () => {}), /SETTINGS is permanent.*Choose a slot/);
+  assert.equal(log.length, 0);
+  slotPlan = lockSettings(slotPlan, slotState);
+  assert.deepEqual(slotPlan.slice(0, 4), ["keep", "app:FM", "app:SETTINGS", "keep"]);
+  const { state } = await applySlotPlan(link, () => {});
+  assert.deepEqual(state.map(s => s.name).slice(0, 4), ["TEXT", "FM", "SETTINGS", ""]);
+  // A plan made before reading is put right once the radio's own SETTINGS slot is known.
+  assert.deepEqual(lockSettings(["app:SETTINGS", "keep", "empty", "app:ARCADE", ...Array(5).fill("keep")], state).slice(0, 4),
+    ["keep", "keep", "keep", "app:ARCADE"]);
+  // No free slot: the plan is left alone and the check explains it.
+  const full = Array.from({ length: SLOT_COUNT }, (_, i) => ({ name: "APP" + i, size: 10, hash: 1, empty: false, unknown: false }));
+  assert.deepEqual(lockSettings(Array(SLOT_COUNT).fill("keep"), full), Array(SLOT_COUNT).fill("keep"));
 `));
 
 test("a plan that installs an app twice is refused before anything is erased", () => run(`

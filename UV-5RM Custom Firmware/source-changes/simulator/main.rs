@@ -30,6 +30,12 @@ mod radiowatch;
 mod satrx;
 #[path = "../../firmware-source/apps/txlab/src/logic.rs"]
 mod txlab;
+#[path = "../../firmware-source/apps/weather/src/logic.rs"]
+mod weather;
+#[path = "../../firmware-source/apps/siggraph/src/logic.rs"]
+mod siggraph;
+#[path = "../../firmware-source/apps/sstv/src/logic.rs"]
+mod sstv;
 
 mod flash_map {
     pub mod addr {
@@ -144,6 +150,7 @@ struct Sim {
     tx_enabled: bool,
     tx_block: bool,
     power: u8,
+    tx_freq: u32,
 }
 
 static mut SIM: Option<Sim> = None;
@@ -184,6 +191,7 @@ fn reset(master: u32) {
             tx_enabled: false,
             tx_block: false,
             power: 0xFF,
+            tx_freq: 0,
         });
     }
 }
@@ -262,7 +270,16 @@ extern "C" fn fill_rect(x: i16, y: i16, w: u16, h: u16, c: u16) {
         }
     }
 }
-extern "C" fn blit(_x: i16, _y: i16, _w: u16, _h: u16, _p: *const u16) {}
+extern "C" fn blit(x: i16, y: i16, w: u16, h: u16, p: *const u16) {
+    for row in 0..h as usize {
+        for col in 0..w as usize {
+            let (px, py) = (x as usize + col, y as usize + row);
+            if px < W && py < H {
+                sim().fb[py * W + px] = unsafe { *p.add(row * w as usize + col) };
+            }
+        }
+    }
+}
 extern "C" fn draw_text(x: i16, y: i16, t: *const u8, len: u16, fg: u16, bg: u16, font: u8) -> u16 {
     let bytes = unsafe { std::slice::from_raw_parts(t, len as usize) };
     let text = std::str::from_utf8(bytes).unwrap();
@@ -288,7 +305,9 @@ extern "C" fn draw_circle(_: i16, _: i16, _: u16, _: u16, _: bool) {}
 extern "C" fn set_rx_freq(hz: u32) {
     sim().cfg_rx = hz;
 }
-extern "C" fn set_tx_freq(_: u32) {}
+extern "C" fn set_tx_freq(hz: u32) {
+    sim().tx_freq = hz;
+}
 extern "C" fn set_ptt(on: bool) {
     let s = sim();
     s.ptt_calls += 1;
@@ -1541,6 +1560,10 @@ struct Chip {
     tx_key_time: u32,
     state_writes: Vec<u16>,
     tones: Vec<u16>,
+    /// Every tone change: when, the tone, and whether the radio was transmitting.
+    timed: Vec<(u32, u16, bool)>,
+    /// SSTV sees PTT pressed after this many tones.
+    ptt_after: usize,
 }
 
 static mut CHIP: Option<Chip> = None;
@@ -1571,6 +1594,8 @@ fn chip_reset() {
             tx_key_time: 0,
             state_writes: Vec::new(),
             tones: Vec::new(),
+            timed: Vec::new(),
+            ptt_after: usize::MAX,
         });
     }
 }
@@ -1616,6 +1641,7 @@ pub(crate) fn sim_rf_write(addr: u8, value: u16) {
             c.regs[0x30] = value;
         }
         0x71 => {
+            c.timed.push((sim().now, value, sim().transmitting));
             if value != 0 {
                 c.tones.push(value);
             }
@@ -1652,6 +1678,7 @@ pub(crate) fn sim_rf_read(addr: u8) -> u16 {
         }
         0x02 => c.latched,
         0x5F => c.rx_fifo.pop_front().unwrap_or(0),
+        0x7F => (c.timed.len() > c.ptt_after) as u16,
         _ => c.regs[addr as usize],
     }
 }
@@ -2747,8 +2774,199 @@ fn test_animation() {
     check([0, 1, 511, 513].iter().all(|&n| anim::chunk_addr(3, n).is_none()), "a chunk is 512 bytes, no more or less");
 }
 
+fn test_weather() {
+    println!("WEATHER: finds and plays the strongest NOAA channel");
+    let app: Entry = weather::entry;
+    reset(OUT);
+    chip_reset();
+    add(162_475_000, 88, -1, |_| true); // WX3, weak
+    add(162_550_000, 124, -1, |_| true); // WX1, strong
+    app(&API, AppEvent::Enter);
+    app(&API, AppEvent::Draw);
+    check(!sim().holds_rx, "silent while it measures the channels");
+    shot("weather_1_scan");
+    run(app, 3);
+    check(sim().tuned == 162_550_000 && sim().holds_rx, "tunes the strongest channel and plays it");
+    shot("weather_2_playing");
+    press(app, 3);
+    check(sim().tuned == 162_475_000, "3 plays WX3 by the number people know it by");
+    press(app, 14);
+    check(sim().tuned == 162_450_000, "UP goes one channel lower");
+    run(app, 2);
+    shot("weather_3_weak");
+    for _ in 0..9 {
+        press(app, 15);
+    }
+    check(sim().tuned == 162_550_000, "DOWN stops at the last channel");
+    sim().signals.clear();
+    add(162_400_000, 110, -1, |_| true);
+    press(app, 12);
+    run(app, 3);
+    check(sim().tuned == 162_400_000, "MENU measures again");
+    press(app, 12);
+    press(app, 2);
+    run(app, 3);
+    check(sim().tuned == 162_400_000 && sim().holds_rx, "choosing a channel during the scan ends the scan");
+    check(press(app, 13), "EXIT closes it");
+    check(sim().ptt_calls == 0 && sim().tx_enable_calls == 0, "never enables TX");
+}
+
+fn test_siggraph() {
+    println!("SIGNAL GRAPH: strength over time and A/B readings");
+    let app: Entry = siggraph::entry;
+    reset(OUT);
+    chip_reset();
+    let start = sim().now;
+    add(OUT, 140, -1, move |t| t.wrapping_sub(start) < 100_000);
+    add(OUT, 100, -1, |_| true);
+    app(&API, AppEvent::Enter);
+    app(&API, AppEvent::Draw);
+    check(sim().tuned == OUT, "listens to the home screen's frequency");
+    shot("graph_1_empty");
+    run(app, 8);
+    press(app, 12);
+    let ab = |x: usize| (96..110).flat_map(|y| (x..x + 8).map(move |x| y * W + x)).filter(|&i| sim().fb[i] == app_theme::pal().ok).count();
+    check(ab(98) == 0, "one reading alone compares nothing");
+    run(app, 6);
+    press(app, 12);
+    shot("graph_2_ab");
+    check(ab(98) > 0, "a second reading shows the difference");
+    // The trace: tall for the strong signal, shorter for the weak one.
+    let column = |x: usize| (46..94).filter(|&y| sim().fb[y * W + x] == app_theme::pal().accent).count();
+    let (tall, short) = (column(6 + 20), column(6 + 62));
+    check((44..=48).contains(&tall) && (26..=31).contains(&short), &format!("column height follows the signal ({tall}, {short})"));
+    run(app, 25);
+    shot("graph_3_wrapped");
+    check((26..=31).contains(&column(6 + 10)), "the trace starts over from the left");
+    press(app, 10);
+    check(column(6 + 62) == 0, "* changes the time span and starts a new trace");
+    shot("graph_4_span");
+    press(app, 0);
+    check(ab(98) == 0, "0 clears the readings");
+    check(press(app, 13), "EXIT closes it");
+    check(sim().ptt_calls == 0 && sim().tx_enable_calls == 0, "never enables TX");
+}
+
+/// The test picture: color bars over a brightness ramp, as (y, cr, cb).
+fn sstv_pixel(x: usize, y: usize) -> (u8, u8, u8) {
+    const BARS: [(u8, u8, u8); 8] = [
+        (235, 128, 128), (210, 146, 16), (170, 16, 166), (145, 34, 54), (106, 222, 202), (81, 240, 90), (41, 110, 240), (16, 128, 128),
+    ];
+    if y < 80 { BARS[x / 20] } else { ((16 + x * 219 / 159) as u8, 128, 128) }
+}
+
+fn sstv_install(trim: i16) {
+    nor_clear();
+    let slot = 0x14_C000 + 6 * 0x8000;
+    nor()[slot..slot + 4].copy_from_slice(b"OVL1");
+    nor()[slot + 12..slot + 17].copy_from_slice(b"SSTV\0");
+    let mut body = Vec::new();
+    for y in 0..120 {
+        for x in 0..160 {
+            body.push(sstv_pixel(x, y).0);
+        }
+    }
+    for blue in [false, true] {
+        for y in 0..60 {
+            for x in 0..40 {
+                let p = sstv_pixel(x * 4 + 2, y * 2);
+                body.push(if blue { p.2 } else { p.1 });
+            }
+        }
+    }
+    let mut crc = 0u16;
+    for &b in &body {
+        crc ^= u16::from(b) << 8;
+        for _ in 0..8 {
+            crc = (crc << 1) ^ if crc & 0x8000 != 0 { 0x1021 } else { 0 };
+        }
+    }
+    let at = slot + 0x2000;
+    nor()[at..at + 32].fill(0);
+    nor()[at..at + 4].copy_from_slice(b"SST1");
+    nor()[at + 4..at + 6].copy_from_slice(&trim.to_le_bytes());
+    nor()[at + 6..at + 8].copy_from_slice(&crc.to_le_bytes());
+    nor()[at + 8..at + 17].copy_from_slice(b"TEST CARD");
+    nor()[at + 32..at + 32 + body.len()].copy_from_slice(&body);
+}
+
+fn sstv_open(trim: i16) -> Entry {
+    reset(146_520_000);
+    chip_reset();
+    sstv_install(trim);
+    let app: Entry = sstv::entry;
+    app(&API, AppEvent::Enter);
+    app(&API, AppEvent::Draw);
+    app
+}
+
+fn test_sstv() {
+    println!("SSTV: a picture as Robot 36");
+    let app = sstv_open(0);
+    shot("sstv_1_picture");
+    check(sim().fb[40 * W + 110] == 0xF800 && sim().fb[40 * W + 130] == 0x001F && sim().fb[40 * W + 70] == 0x07E0, "shows the picture in its true colors");
+    press(app, 12);
+    shot("sstv_2_confirm");
+    check(sim().ptt_calls == 0, "one MENU press only asks");
+    press(app, 13);
+    check(sim().ptt_calls == 0, "EXIT goes back without sending");
+    press(app, 12);
+    press(app, 12);
+    shot("sstv_3_sent");
+    let aired = std::mem::take(&mut chip().timed);
+    check(aired.iter().all(|t| t.2 || t.1 == 0) && aired.len() > 48_000, "every tone goes out while keyed");
+    check(!sim().transmitting && !sim().tx_enabled, "unkeys and locks PTT again when done");
+    check(sim().power == 2 && sim().tx_freq == 146_520_000, "Low power, on the home screen's frequency");
+    check(chip().state_writes.ends_with(&[0, 0xC3FA]), "keys the tone the way the firmware does");
+    check(chip().regs[0x2B] == 0x0300 && chip().regs[0x70] == 0 && chip().regs[0x71] == 0, "puts the chip's audio settings back");
+    let took = aired.last().unwrap().0.wrapping_sub(aired[1].0) as f64 / 10_000.0;
+    check((36.8..37.2).contains(&took), &format!("takes {took:.1} s"));
+    let dir = std::env::args().nth(1).unwrap();
+    let list: String = aired.iter().map(|t| format!("{} {}\n", t.0.wrapping_sub(aired[0].0), t.1)).collect();
+    std::fs::write(format!("{dir}/sstv_tones.txt"), list).unwrap();
+
+    let app = sstv_open(98);
+    press(app, 12);
+    press(app, 14);
+    press(app, 14);
+    press(app, 12);
+    let slow = &chip().timed;
+    let slow = slow.last().unwrap().0.wrapping_sub(slow[1].0) as f64 / 10_000.0;
+    check((slow / took - 1.01).abs() < 0.00005, "slant from the CPS and from UP/DOWN stretches the lines");
+
+    let app = sstv_open(0);
+    chip().ptt_after = 5_000;
+    press(app, 12);
+    press(app, 12);
+    shot("sstv_4_stopped");
+    let n = chip().timed.len();
+    check(n < 5_100 && !sim().transmitting && !sim().tx_enabled, "pressing PTT stops it at once");
+
+    let app = sstv_open(0);
+    sim().tx_block = true;
+    press(app, 12);
+    press(app, 12);
+    shot("sstv_5_blocked");
+    check(chip().timed.is_empty() && !sim().tx_enabled, "sends no tones when the radio refuses to transmit");
+
+    reset(146_520_000);
+    chip_reset();
+    sstv_install(0);
+    nor()[0x14_C000 + 6 * 0x8000 + 0x2000 + 999] ^= 1;
+    app(&API, AppEvent::Enter);
+    app(&API, AppEvent::Draw);
+    shot("sstv_6_empty");
+    press(app, 12);
+    press(app, 12);
+    check(sim().ptt_calls == 0, "a damaged picture can't be sent");
+    check(press(app, 13), "EXIT closes it");
+}
+
 fn main() {
     test_themes();
+    test_weather();
+    test_siggraph();
+    test_sstv();
     test_txlab();
     test_repeater();
     test_sweep();

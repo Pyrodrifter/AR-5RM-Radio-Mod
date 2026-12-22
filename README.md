@@ -48,7 +48,8 @@ The CPS, with sample data:
   radios and firmwares. See [Supported radios](#supported-radios-and-firmware).
 - **A new look for the CPS**, and new pages for radio settings, side keys, apps and updates.
 - **Choose your apps.** The baseline firmware comes with none installed. Pick an app for
-  each of the nine slots, or leave them empty.
+  each of the nine slots, or leave them empty. SETTINGS is permanent: the CPS adds it if
+  it's missing and won't remove it. The same goes for the UV-21R.
 - **Startup animations** from a GIF, pictures or a short video.
 - **More themes:** make your own, or pick from 20, including 13 adapted from
   [Yetifeng5RM](https://github.com/bryceroyal/Yetifeng5RM).
@@ -93,6 +94,9 @@ simulator, but haven't been tested on the air yet.
 | **TEXT** | Sends messages up to 50 characters, retries delivery, saves messages, and alerts on receipt. Load up to eight reusable drafts from the CPS. |
 | **RADIO WATCH** | Scans named lists of saved channels and lets you listen to recent hits. |
 | **SATELLITE RX** | Uses a pass plan from the CPS to track an FM downlink with Doppler correction. |
+| **WEATHER (not yet tried on a radio)** | Checks the seven NOAA weather channels and plays the strongest. |
+| **SIGNAL GRAPH (not yet tried on a radio)** | Draws signal strength over time and compares two readings, for antennas or places. |
+| **SSTV (not yet tried on a radio)** | Sends a picture from the CPS over the air in 37 seconds, as Robot 36. Needs an amateur radio license. |
 | **APRS RX (experimental)** | Listens for 1200-baud APRS on 144.390 MHz and displays the last valid packet on AR-5RM NRF. Available as a separate app package. |
 | **FM RADIO** | Broadcast FM with a tuning scale, a signal meter and an auto-scan that fills empty preset slots. |
 | **Channel groups** | Step through and scan only Marine, MURS, FRS, GMRS, PMR446 or local channels, or scan a range you type |
@@ -149,6 +153,7 @@ choose the radio yourself before writing apps or firmware.
 | **Text messages** | Up to eight drafts for the TEXT app, or the ten quick messages on firmware that has them. Up to 50 plain characters each. |
 | **Scan lists** | Up to six named lists of up to 32 channels for RADIO WATCH, for example `Local: 1, 3, 5-9`. The first write replaces SPECTRUM. |
 | **Satellite passes** | Works out passes for the next 48 hours from a location and current orbital elements (TLE), for SATELLITE RX. The first write replaces BAND SWEEP. |
+| **SSTV picture** | Fit any image to 160 by 120, add your call sign, and write it to the SSTV app. Install SSTV from **Apps & firmware** first. |
 | **Apps & firmware** | Choose an app for each slot, open `.app` files, download firmware for your radio, and flash it. |
 | **Updates** | Checks this project's GitHub releases when you ask, and links to the other firmware projects. |
 
@@ -276,8 +281,9 @@ under a minute. Don't touch the radio or the cable until it's done. If it stops 
 back to step 4 and flash again.
 
 **6. Add apps.** When the radio shows its normal screen, select **Read slots**. Choose an app
-for each slot, or select **Standard nine**, then select **Write apps**. The CPS saves a backup
-of every slot it changes.
+for each slot, or select **Standard nine**, then select **Write apps**. SETTINGS is always
+installed: its slot can be updated but not emptied or given to another app. The CPS saves a
+backup of every slot it changes.
 
 ![Choosing an app for each of the nine slots](docs/screenshots/cps-apps.png)
 

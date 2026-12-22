@@ -2,9 +2,10 @@
 /* build_cps.py puts this file into the CPS page, and the bundled packages and baseline firmware into it. */
 const BUNDLED_APPS = "__APP_CATALOG__";
 const BUNDLED_FIRMWARE = "__BASELINE_FIRMWARE__";
+const UV21R_SETTINGS = "__UV21R_SETTINGS__";
 const APP_HEADER_BYTES = 108, APP_SEGMENT_BYTES = 20, APP_MAX_SEGMENTS = 4;
 /* Data an app keeps at the end of its own slot. A same-app update keeps it. */
-const APP_DATA_TAIL = { "TEXT": 512, "RADIO WATCH": 512, "SATELLITE RX": 4096, "ARCADE": 4096, "PUZZLES": 4096 };
+const APP_DATA_TAIL = { "TEXT": 512, "RADIO WATCH": 512, "SATELLITE RX": 4096, "ARCADE": 4096, "PUZZLES": 4096, "SSTV": 24576 };
 const APP_ABOUT = {
   "SETTINGS": "Radio, audio, display, keys and system menus",
   "TEXT": "Texts between radios, with delivery check and CPS drafts",
@@ -19,6 +20,9 @@ const APP_ABOUT = {
   "SATELLITE RX": "Doppler-tracked FM satellite downlinks",
   "ARCADE": "Snake II, Space Impact and Rapid Roll",
   "PUZZLES": "Blocks, Minesweeper and 2048",
+  "WEATHER": "Finds and plays the strongest NOAA weather channel",
+  "SIGNAL GRAPH": "Signal strength over time, with A/B antenna comparison",
+  "SSTV": "Sends a picture from the CPS over the air (transmits)",
   "APRS RX": "Show APRS packets on 144.390 MHz (experimental)",
   "SCRAMBLE LAB": "Bench test for the voice scrambler",
   "TX LAB": "Bench test for transmit audio (transmits)",
@@ -26,6 +30,8 @@ const APP_ABOUT = {
   "SCANQT": "Tone scan on its own",
 };
 const STANDARD_APPS = ["SETTINGS", "TEXT", "CHAN MGR", "SEARCH/QT SCAN", "SPECTRUM", "BAND SWEEP", "FOX HUNT", "RPT FINDER", "FM"];
+/* The app that is always installed. Its slot can be kept or updated, never emptied or given to another app. */
+const PERMANENT_APP = "SETTINGS";
 const SLOT_BACKUP_MAGIC = "SLOTBAK1";
 
 const BOOT_HEADER = 0xAA, BOOT_FOOTER = 0xEF, BOOT_ACK = 0x06, BOOT_CHUNK = 1024;
@@ -81,7 +87,13 @@ function bundledApps() {
 }
 /* What the slot menus offer on this radio: the bundled packages on an AR-5RM, and files opened for it. */
 const catalogs = {};
-const appCatalog = () => catalogs[radioId()] ??= has("bundled") ? [...bundledApps()] : [];
+const appCatalog = () => catalogs[radioId()] ??= has("bundled") ? [...bundledApps()] : radioId() === "uv21r" ? uv21rApps() : [];
+/* Only SETTINGS, which has to be there. The UV-21R's other apps come from its own project. */
+function uv21rApps() {
+  if (UV21R_SETTINGS.startsWith("__")) return [];
+  const bytes = fromBase64(UV21R_SETTINGS), info = parsePackage(bytes);
+  return info?.name === PERMANENT_APP && info.size === bytes.length ? [{ ...info, bytes, tail: 0, about: APP_ABOUT[info.name] }] : [];
+}
 const catalogApp = name => appCatalog().find(a => a.name === name);
 
 /* Adds a downloaded package to the ones the slot menus offer, in place of the bundled one of that name. */
@@ -101,6 +113,9 @@ function addAppFile(bytes, filename) {
   if (!info || info.size !== bytes.length) throw new Error(`${filename} isn't an app package.`);
   if (!has("bundled") && bundledApps().some(app => sameBytes(app.bytes, bytes))) {
     throw new Error(`${filename} is made for the AR-5RM. Use the ${info.name} from the ${profile().name}'s own project.`);
+  }
+  if (radioId() !== "uv21r" && uv21rApps().some(app => sameBytes(app.bytes, bytes))) {
+    throw new Error(`${filename} is made for the UV-21R. Use the ${info.name} made for the ${profile().name}.`);
   }
   const app = addToCatalog(bytes, filename);
   return { app, warning: app.hash === profile().abi ? "" : `${app.name} was built for different firmware, so this radio may not open it.` };
@@ -124,6 +139,28 @@ function plannedSlot(slot, plan = slotPlan, state = slotState) {
   return { name: now.name, code: now.size, data: now.name ? APP_DATA_TAIL[now.name] || 0 : 0 };
 }
 
+const permanentSlot = (state = slotState) => state ? state.findIndex(now => now.name === PERMANENT_APP) : -1;
+
+/* The plan with the permanent app put right: left in the slot it has, or added to the first free one. */
+function lockSettings(plan, state = slotState) {
+  if (!state) return plan;
+  const next = [...plan], home = permanentSlot(state);
+  const planned = slot => plannedSlot(slot, next, state).name;
+  if (home >= 0) {
+    return next.map((choice, slot) => (planned(slot) === PERMANENT_APP) === (slot === home) ? choice : "keep");
+  }
+  if (!catalogApp(PERMANENT_APP) || next.some((_, slot) => planned(slot) === PERMANENT_APP)) return next;
+  const free = next.findIndex((choice, slot) => choice === "empty" || (choice === "keep" && state[slot].empty));
+  if (free >= 0) next[free] = `app:${PERMANENT_APP}`;
+  return next;
+}
+
+/* What the menu for one slot offers. */
+function slotOffers(slot) {
+  const home = permanentSlot(), locked = slot === home;
+  return { locked, empty: !locked, apps: appCatalog().filter(app => home < 0 || (app.name === PERMANENT_APP) === locked) };
+}
+
 /* Problems that stop a write, and notes that don't. */
 function checkSlotPlan(plan = slotPlan, state = slotState) {
   const errors = [], notes = [];
@@ -143,7 +180,13 @@ function checkSlotPlan(plan = slotPlan, state = slotState) {
       }
     }
   }
-  if (!seen.has("SETTINGS")) notes.push("Without SETTINGS, radio settings can only be changed from the CPS.");
+  const home = permanentSlot(state);
+  if (home >= 0 && plannedSlot(home, plan, state).name !== PERMANENT_APP) {
+    errors.unshift(`${PERMANENT_APP} is permanent, so slot ${home + 1} can't hold anything else. Set it back to Keep.`);
+  } else if (state && !seen.has(PERMANENT_APP)) {
+    if (catalogApp(PERMANENT_APP)) errors.push(`${PERMANENT_APP} is permanent and this radio doesn't have it. Choose a slot for it.`);
+    else notes.push(`Without ${PERMANENT_APP}, radio settings can only be changed from the CPS.`);
+  }
   return { errors, notes };
 }
 
@@ -352,7 +395,6 @@ function renderSlots() {
   if (!map.replaceChildren || !document.createElement || !globalThis.Option) return;   // test harness stand-in
   const focused = map.contains(document.activeElement) ? document.activeElement.id : "";
   const make = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
-  const catalog = appCatalog();
   const { errors, notes } = checkSlotPlan();
   const names = Array.from({ length: slotCount() }, (_, slot) => plannedSlot(slot).name);
   const rows = [], tiles = [];
@@ -369,17 +411,20 @@ function renderSlots() {
     if (changed && now) detail += p.name && p.name === now.name ? ". Updates the one there now." : `. Holds ${now.unknown ? "unknown data" : now.name || "nothing"} now.`;
 
     const update = slotPlan[slot].startsWith("app:") ? catalogApp(slotPlan[slot].slice(4)) : null;
+    const offers = slotOffers(slot);
+    if (offers.locked) detail += ". Permanent, so it can be updated but not removed.";
     if (update?.source) detail += ` From ${update.source}.`;
 
     const select = make("select", { id: "slotPick" + slot });
     select.setAttribute("aria-label", `Slot ${slot + 1}`);
-    select.append(new Option(now ? `Keep ${now.unknown ? "unknown data" : now.name || "it empty"}` : "Keep what's there", "keep"), new Option("Empty", "empty"));
+    select.append(new Option(now ? `Keep ${now.unknown ? "unknown data" : now.name || "it empty"}` : "Keep what's there", "keep"));
+    if (offers.empty) select.append(new Option("Empty", "empty"));
     if (slotBackups[slot]) {
       const info = parsePackage(slotBackups[slot]);
       select.append(new Option(`From backup: ${info ? info.name : "raw data"}`, "backup"));
     }
-    const group = make("optgroup", { label: catalog.length ? "Install" : "Open app files to install them" });
-    for (const app of catalog) group.append(Object.assign(new Option(`${app.name}, ${kb(app.size)}`, `app:${app.name}`), { title: app.about }));
+    const group = make("optgroup", { label: offers.apps.length ? (offers.locked ? "Update" : "Install") : "Open app files to install them" });
+    for (const app of offers.apps) group.append(Object.assign(new Option(`${app.name}, ${kb(app.size)}`, `app:${app.name}`), { title: app.about }));
     select.append(group);
     select.value = slotPlan[slot];
     select.disabled = busy;
@@ -542,8 +587,11 @@ async function runAppsAction(kind) {
   return radioAction("appsStatus", "Reading the app slots…", async link => {
     if (kind === "read") {
       slotState = await readSlotState(link, progress);
+      const missing = permanentSlot() < 0;
+      slotPlan = lockSettings(slotPlan);
+      const added = missing && slotPlan.includes(`app:${PERMANENT_APP}`);
       if (stagedApps.length) placeStaged();
-      else appsStatus("Slots read. The radio is restarting. Choose what each slot should hold, then write.", "ok");
+      else appsStatus(`Slots read. The radio is restarting. ${added ? `${PERMANENT_APP} is always installed and wasn't on this radio, so it's in the plan. ` : ""}Choose what each slot should hold, then write.`, "ok");
       return;
     }
     needCertain();
@@ -558,11 +606,12 @@ async function runAppsAction(kind) {
   });
 }
 
-/* Install the named apps and empty every other slot. An app the radio already has stays in
+/* Install the named apps, and always SETTINGS, and empty every other slot. An app the radio already has stays in
    its slot (an update there keeps its saved data); the rest fill the remaining slots in order. */
 function presetPlan(names, state = slotState) {
-  const wanted = names.filter(name => catalogApp(name));
-  const plan = Array(slotCount()).fill(null);
+  const wanted = [...new Set([PERMANENT_APP, ...names])].filter(name => catalogApp(name));
+  const plan = Array(slotCount()).fill(null), home = permanentSlot(state);
+  if (home >= 0 && !wanted.includes(PERMANENT_APP)) plan[home] = "keep";
   if (state) {
     for (let slot = 0; slot < slotCount(); slot++) {
       const name = state[slot] && state[slot].name;
@@ -672,7 +721,9 @@ function wireApps() {
     slotBackups = unpackSlotBackup(new Uint8Array(await file.arrayBuffer()));
     const slots = Object.keys(slotBackups);
     for (const slot of slots) slotPlan[slot] = "backup";
-    appsStatus(`Loaded ${slots.length} slot${slots.length === 1 ? "" : "s"} from ${file.name}. Write apps to put ${slots.length === 1 ? "it" : "them"} back.`);
+    slotPlan = lockSettings(slotPlan);
+    const held = slots.filter(slot => slotPlan[slot] !== "backup").length;
+    appsStatus(`Loaded ${slots.length} slot${slots.length === 1 ? "" : "s"} from ${file.name}. ${held ? `${PERMANENT_APP} is permanent and stays in slot ${permanentSlot() + 1}, so ${held} of them won't be restored. ` : ""}Write apps to put ${slots.length === 1 ? "it" : "them"} back.`);
   });
   if (!firmwareChoice) showBundledFirmware();
 }

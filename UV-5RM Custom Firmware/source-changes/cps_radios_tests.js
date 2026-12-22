@@ -182,8 +182,9 @@ test("each radio offers only the pages its firmware has", () => run(`
   assert.equal(pages.ar5rm.length, Object.keys(PAGES).length);
   for (const id of ["uv5rm", "plus", "uv25"]) {
     for (const p of ["settings", "keys", "appearance", "tone", "drafts", "apps"]) assert.ok(pages[id].includes(p), id + " " + p);
-    for (const p of ["watch", "satellite"]) assert.ok(!pages[id].includes(p));
+    for (const p of ["watch", "satellite", "picture"]) assert.ok(!pages[id].includes(p));
   }
+  assert.ok(pages.uv21r.includes("picture") && !pages.yeti.includes("picture"));
   assert.ok(!pages.yeti.includes("tone") && pages.yeti.includes("appearance"));
   assert.ok(!pages.kestrel.includes("appearance") && !pages.kestrel.includes("tone"));
   for (const id of ["rhpro", "mini"]) assert.equal(pages[id].join(), "channels,drafts,updates");
@@ -280,12 +281,45 @@ test("the bundled AR-5RM apps are offered to no other radio", () => run(`
   const text = catalogApp("TEXT").bytes;
   for (const id in RADIOS) {
     chooseRadio(id);
-    assert.equal(appCatalog().length > 0, id === "ar5rm", id);
+    if (id !== "ar5rm") assert.deepEqual(appCatalog().map(a => a.name), id === "uv21r" ? ["SETTINGS"] : [], id);
     if (id !== "ar5rm") assert.throws(() => addAppFile(text, "text.app"), /AR-5RM/);
   }
   chooseRadio("uv25");
   assert.throws(() => stageApps([{ name: "text.app", bytes: text }], "release"), /AR-5RM/);
   await assert.rejects(() => stageFirmware({ name: "x.BF", bytes: text, sha256: "", source: "release" }), /AR-5RM/);
+`));
+
+test("SETTINGS is permanent on the UV-21R too, with its own build of it", () => run(`
+  chooseRadio("ar5rm");
+  const ar5rm = catalogApp("SETTINGS").bytes;
+  chooseRadio("uv21r");
+  const own = catalogApp("SETTINGS");
+  assert.equal(own.hash, RADIOS.uv21r.abi);
+  assert.ok(!sameBytes(own.bytes, ar5rm), "the AR-5RM's SETTINGS drives other hardware");
+  addAppFile(packageFor("LOCATOR", RADIOS.uv21r.abi), "locator.app");
+  port = new AnyRadio("themes");
+  slotPlan[4] = "app:LOCATOR";
+  await runAppsAction("write");
+  assert.match($("appsStatus").textContent, /SETTINGS is permanent.*Choose a slot/);
+  assert.deepEqual(port.changes, []);
+  await runAppsAction("read");
+  assert.match($("appsStatus").textContent, /SETTINGS is always installed/);
+  assert.deepEqual(slotPlan.slice(0, 5), ["app:SETTINGS", "keep", "keep", "keep", "app:LOCATOR"]);
+  await runAppsAction("write");
+  assert.match($("appsStatus").textContent, /Wrote and checked slots 1, 5/);
+  assert.ok(sameBytes(port.raw(0x14C000 / 64), own.bytes.subarray(0, 64)));
+  const changes = port.changes.length;
+  for (const choice of ["empty", "app:LOCATOR"]) {
+    slotPlan = Array(slotCount()).fill("keep"); slotPlan[0] = choice; slotPlan[4] = "empty";
+    await runAppsAction("write");
+    assert.match($("appsStatus").textContent, /SETTINGS is permanent, so slot 1/);
+  }
+  assert.equal(port.changes.length, changes);
+  // Neither radio takes the other's build of it.
+  assert.throws(() => addAppFile(ar5rm, "settings.app"), /made for the AR-5RM/);
+  chooseRadio("ar5rm");
+  assert.throws(() => addAppFile(own.bytes, "settings.app"), /made for the UV-21R/);
+  assert.ok(sameBytes(catalogApp("SETTINGS").bytes, ar5rm));
 `));
 
 test("app files from other projects can be opened and installed, Kestrel in all sixteen slots", () => run(`

@@ -42,6 +42,9 @@ packages = sorted((firmware / 'apps').glob('*.app'),
                   key=lambda f: (order.index(f.stem) if f.stem in order else len(order), f.stem))
 catalog = [base64.b64encode(f.read_bytes()).decode('ascii') for f in packages]
 page = page.replace('"__APP_CATALOG__"', json.dumps(json.dumps(catalog)))
+# The UV-21R's own SETTINGS, copied from apps/ in its project (UV-21R-Radio-Mod).
+uv21r_settings = (firmware / 'apps-uv21r/settings.app').read_bytes()
+page = page.replace('__UV21R_SETTINGS__', base64.b64encode(uv21r_settings).decode('ascii'))
 baseline = firmware.parent / 'AR-5RM Firmware' / 'AR-5RM_NRF_BASELINE.BF'
 if baseline.is_file():
     raw = baseline.read_bytes()

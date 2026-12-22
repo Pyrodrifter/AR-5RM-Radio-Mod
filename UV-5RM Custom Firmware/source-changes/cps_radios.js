@@ -4,7 +4,7 @@
    identifyRadio has read enough to know its profile fits. cps_radios_tests.js simulates each one. */
 
 const APP_ABI = 0xDEC616E9, YETI_ABI = 0x4A179717;      // the build hash in an app package's bytes 4-7
-const EVERY_PAGE = ["channels", "settings", "keys", "appearance", "tone", "drafts", "watch", "satellite", "apps", "updates"];
+const EVERY_PAGE = ["channels", "settings", "keys", "appearance", "tone", "drafts", "watch", "satellite", "picture", "apps", "updates"];
 const pagesWithout = (...gone) => EVERY_PAGE.filter(name => !gone.includes(name));
 
 /* Side key functions: from_u8 in each firmware's keyfn.rs. */
@@ -57,16 +57,16 @@ const RADIOS = {
     art: { width: 128, height: 160 }, flash: "UV-21R with the NRF board",
     boot: "Take the battery out for 10 seconds, put it back, then hold both side keys while you turn the radio on. The screen stays dark and the flashlight comes on.",
     has: ["background", "fourThemes", "sideKey2"] },
-  uv5rm: { name: "UV-5RM", layout: "uv5rm", pages: pagesWithout("watch", "satellite"), keys: UV5RM_KEYS, settings: UV5RM_SETTINGS, slots: 9, abi: APP_ABI,
+  uv5rm: { name: "UV-5RM", layout: "uv5rm", pages: pagesWithout("watch", "satellite", "picture"), keys: UV5RM_KEYS, settings: UV5RM_SETTINGS, slots: 9, abi: APP_ABI,
     flash: "5RHNRFB-YP07", board: "UV-5RM", boot: TWO_KEYS, has: ["bands", "quick", "sideKey2", "drawing"] },
-  plus: { name: "UV-5RM PLUS", layout: "uv5rm", pages: pagesWithout("watch", "satellite"), keys: UV5RM_KEYS, settings: UV5RM_SETTINGS, slots: 9, abi: APP_ABI,
+  plus: { name: "UV-5RM PLUS", layout: "uv5rm", pages: pagesWithout("watch", "satellite", "picture"), keys: UV5RM_KEYS, settings: UV5RM_SETTINGS, slots: 9, abi: APP_ABI,
     flash: "5RHNRF", boot: TWO_KEYS, has: ["bands", "quick", "sideKey2", "drawing"] },
-  uv25: { name: "UV-25", layout: "uv5rm", pages: pagesWithout("watch", "satellite"), keys: UV5RM_KEYS, settings: UV5RM_SETTINGS, slots: 9, abi: APP_ABI,
+  uv25: { name: "UV-25", layout: "uv5rm", pages: pagesWithout("watch", "satellite", "picture"), keys: UV5RM_KEYS, settings: UV5RM_SETTINGS, slots: 9, abi: APP_ABI,
     flash: "UV25NRF", boot: "Hold both side buttons below PTT and turn the radio on. Keep holding until the screen is black.",
     bandKey: "The lower side button", bandNothing: "On this radio, holding it turns the flashlight on or off.", has: ["bands", "quick"] },
-  yeti: { name: "Yetifeng5RM", layout: "yeti", pages: pagesWithout("tone", "watch", "satellite"), keys: YETI_KEYS, settings: YETI_SETTINGS, slots: 9, abi: YETI_ABI,
+  yeti: { name: "Yetifeng5RM", layout: "yeti", pages: pagesWithout("tone", "watch", "satellite", "picture"), keys: YETI_KEYS, settings: YETI_SETTINGS, slots: 9, abi: YETI_ABI,
     flash: "5RHNRFB-YP07", board: "UV-5RM", boot: TWO_KEYS, has: ["bands", "quick", "yetiThemes", "sideKey2", "bandShort", "drawing"] },
-  kestrel: { name: "Kestrel", layout: "kestrel", pages: pagesWithout("appearance", "tone", "drafts", "watch", "satellite"), keys: KESTREL_KEYS,
+  kestrel: { name: "Kestrel", layout: "kestrel", pages: pagesWithout("appearance", "tone", "drafts", "watch", "satellite", "picture"), keys: KESTREL_KEYS,
     settings: KESTREL_SETTINGS, slots: 16, abi: APP_ABI, flash: "5RHNRF B or 5RHNRFB-YP07", board: "UV-5RM", boot: TWO_KEYS, has: ["bands", "sideKey2", "drawing"] },
   rhpro: { name: "UV-5RH PRO", layout: "rhpro", pages: ["channels", "drafts", "updates"], keys: [], settings: [], slots: 9, abi: APP_ABI, has: ["bands", "quick"] },
   mini: { name: "UV-5R Mini", layout: "mini", pages: ["channels", "drafts", "updates"], keys: [], settings: [], slots: 9, abi: APP_ABI, has: ["bands", "quick"] },
@@ -156,8 +156,8 @@ function chooseRadio(id) {
 }
 
 /* Radio actions belong to a page. One the firmware can't do stops before it starts. */
-const STATUS_PAGE = { settingsStatus: "settings", appearanceStatus: "appearance", draftsStatus: "drafts", watchStatus: "watch", satStatus: "satellite", appsStatus: "apps" };
-const PAGE_THING = { settings: "radio settings", appearance: "pictures or themes", drafts: "messages", watch: "scan lists", satellite: "satellite passes", apps: "apps" };
+const STATUS_PAGE = { settingsStatus: "settings", appearanceStatus: "appearance", draftsStatus: "drafts", watchStatus: "watch", satStatus: "satellite", pictureStatus: "picture", appsStatus: "apps" };
+const PAGE_THING = { settings: "radio settings", appearance: "pictures or themes", drafts: "messages", watch: "scan lists", satellite: "satellite passes", picture: "the SSTV picture", apps: "apps" };
 function needPage(name) {
   if (name && !profile().pages.includes(name)) throw new Error(`On a ${profile().name}, this CPS can't change ${PAGE_THING[name]}. Nothing was written.`);
 }
@@ -573,7 +573,7 @@ function renderRadio() {
   if (document.querySelector("#page-appearance [aria-pressed=true]")?.hidden) showAppearance("viewPictures");
   $("bandKeyAbout").textContent = now.bandKey ?? "On the front keypad";
   $("flashMap").classList.toggle("sixteen", now.slots === 16);
-  $("slotsAbout").textContent = `The radio holds one firmware and up to ${now.slots === 16 ? "16" : "nine"} apps, each in its own 32 KB slot. It works with no apps at all.`;
+  $("slotsAbout").textContent = `The radio holds one firmware and up to ${now.slots === 16 ? "16" : "nine"} apps, each in its own 32 KB slot. SETTINGS is permanent. The rest are up to you.`;
   $("bootStep").textContent = now.boot ?? "";
   $("fwCheck").textContent = now.flash ? `Check the radio: hold 8 while turning it on. For ${now.board ?? now.name} firmware the ID must read ${now.flash}.` : "";
   if (radioId() === "uv21r") $("fwCheck").textContent = "Check that this is the UV-21R with the NRF board. Other UV-21R boards need different firmware.";
