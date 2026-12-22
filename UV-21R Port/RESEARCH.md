@@ -23,8 +23,8 @@ Legend: **CONFIRMED** = seen directly (photo, a byte-for-byte comparison, or a p
 | Side keys | ground a row: top PC14, middle PB14, bottom PF6 | key log |
 | PTT | PA10 | press count |
 | Knob switch | **PA15** low = on, high = off | log |
-| Power hold | **PA8**, which is also the NOR chip select | log, see below |
-| NOR | PA5/PA6/PA7, CS PA8, 2 MB | JEDEC ID |
+| Power hold | **PA8** | log, see below |
+| NOR | PA5/PA6/PA7, CS **PA2**, 2 MB | TEST7 tried the pins one by one: the ID comes back with PA2 low and not with it high |
 
 - **Power off:** with the knob off, PA8 high alone keeps the radio on. In both runs of probe 15 it
   survived PB0 being dropped for 2.5 s and died right after PA8 was dropped. The firmware drops PA8
@@ -133,7 +133,7 @@ unless marked otherwise.
 | Battery / VOX ADC | PA1 / PA0 analog | GUESS. The three R390 resistors near the battery contacts are visible |
 | RF 3-wire bus | SCK PA2, SDIO PA3, LE PC13 | GUESS |
 | FM broadcast chip | RDA5807 on a bit-banged bus (SCL PC15) | GUESS. An MSOP-10 on the back may be it; its marking is unreadable |
-| SPI NOR | SPI1 PA5/6/7, CS PA8 | SOIC-8 next to the MCU (photo). The settings layout matches, so the flash map matches (LIKELY). The NOR's size is unknown |
+| SPI NOR | SPI1 PA5/6/7, CS PA8 (wrong, it is PA2) | SOIC-8 next to the MCU (photo). The settings layout matches, so the flash map matches (LIKELY). The NOR's size is unknown |
 | Programming cable | Kenwood-style 2-pin, USART | same K-plug; the stock CPS protocol answered on COM7. CONFIRMED |
 
 **Debug header:** five labelled pads on the back, `RST 3V3 DIO CLK GND`. CONFIRMED (photo). This is
@@ -172,7 +172,7 @@ dump the stock firmware. Not tried: it needs an SWD probe and the user's go-ahea
     per-unit calibration.
   - **No application image.** The only route to one is SWD, if the MCU is not read-protected.
 
-## The port (branch `uv21r-port`)
+## The port (branch `uv-21r-nrf`)
 
 The cargo feature **`uv21r-nrf`** turns on `ar5rm-nrf` and changes only the display geometry:
 
@@ -247,7 +247,7 @@ running.
 | LCD | ST7735S, RDDID `7C89F0`. SCK **PB13**, MOSI **PB15** (SPI2 AF0), **DC PC15**, **CS PB12** | CONFIRMED (automatic search) |
 | LCD reset | **PB2** | LIKELY (panel stayed white while PB2 was low; boots fine with it) |
 | LCD orientation | MADCTL `0x00` gives an upright 128x160 picture | CONFIRMED (user) |
-| SPI NOR | JEDEC `C4 60 15` (16 Mbit, 2 MB) on PA5/PA6/PA7, CS **PA8** | CONFIRMED |
+| SPI NOR | JEDEC `C4 60 15` (16 Mbit, 2 MB) on PA5/PA6/PA7. CS was read as PA8 here, which was wrong: the chip was already selected and kept repeating its ID. It is **PA2** | ID CONFIRMED |
 | RF chip bus | no `0x4819` reply on PA2/PA3/PC13, nor on any 3-pin combination of 22 free pins | NOT FOUND |
 | FM chip | AR-5RM SCL pin PC15 is the LCD DC here, so its wiring differs | UNKNOWN |
 | Torch | not PF7. It is on in flash mode; under custom firmware it blinks, probably PA13 or PA14 (the AR-5RM LED pins) | GUESS |
@@ -274,3 +274,21 @@ pins the firmware drives, and the TX path has not been checked on this board.
 3. Check the transmit path (PA, band switches, power levels), then unlock it.
 4. Find the VFO, A/B and centre keys.
 5. Check that the AR-5RM calibration layout means the same thing on this board.
+
+### NOR access before TEST7
+
+Up to TEST6 the firmware drove PA8 as the NOR chip select, so it never read or wrote the NOR:
+settings were not saved and the factory calibration was not used. TEST7 (2026-12-21) found PA2.
+
+### State on 2026-12-22
+
+- TEST8 is on the radio: new theme, NOR on PA2, nine apps installed, 140 channels verified. The user
+  confirmed that apps open and settings survive a restart. Transmit is still locked and untested.
+- TEST9 (built, not flashed) turns a hold of the bottom side key into V/M everywhere, apps included.
+  Before it, a hold reached apps as "A/B held", which they ignore.
+- AM uses the UV-25 mod's setup for the FD6818 since TEST7: its own filter and AGC steps, and the
+  calibrated volume instead of a fixed one. Not yet heard on the air.
+- Lead for the VFO, A/B and OK keys: the pin-pair scan never drove PB0, PB8 or PA9 low. PB0 was left
+  out as the power hold, which it is not.
+- Apps are linked for an arena at 0x200001D0. The theme's new statics moved it to 0x200001E0, which
+  breaks every app; the linker must check that address.
