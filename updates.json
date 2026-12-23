@@ -1,8 +1,8 @@
 {
   "format": "ar-5rm-updates-v1",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "date": "2026-12-23",
-  "notes": "Never transmits on airband. Earlier versions could, on 136-137 and 225-260 MHz, so please update. TXINH now stays as you left it. New apps, games, startup pictures and animations.",
+  "notes": "New CPS: six UIs to choose from, 30 more startup animations, factory backup and first-time steps. Five new app folders. The baseline firmware is the same as v0.2.2.",
   "firmware": {
     "name": "AR-5RM NRF baseline",
     "path": "AR-5RM Firmware/AR-5RM_NRF_BASELINE.BF",
@@ -59,6 +59,12 @@
       "sha256": "6405addacc7ba4d0a91ad7ab0f7b0b0790f5efef8acbfdb8a8645dd0f949de0f"
     },
     {
+      "name": "FIELD KIT",
+      "path": "UV-5RM Custom Firmware/apps/field kit.app",
+      "size": 25966,
+      "sha256": "2cefdb6d9aa4a8dfa6798c656fe2e31056aaba988fec08a6fa1f5cc3c4fec24c"
+    },
+    {
       "name": "FM",
       "path": "UV-5RM Custom Firmware/apps/fm.app",
       "size": 7880,
@@ -69,6 +75,24 @@
       "path": "UV-5RM Custom Firmware/apps/foxhunt.app",
       "size": 5240,
       "sha256": "86684cef74421ec62eba98329a0bd72493d0fd434d94e47380544bf50367cfe7"
+    },
+    {
+      "name": "FUN BOX",
+      "path": "UV-5RM Custom Firmware/apps/fun box.app",
+      "size": 25908,
+      "sha256": "512968b1c1765e6e7db9a2ff6f8ab59c57faff9a02f9f356d37c16d25da94db9"
+    },
+    {
+      "name": "GAME ROOM",
+      "path": "UV-5RM Custom Firmware/apps/game room.app",
+      "size": 27571,
+      "sha256": "53d015038e7d6202d2c583ad8dc61a7e2d9f8913e84faaef7189913d28b3566c"
+    },
+    {
+      "name": "GAME VAULT",
+      "path": "UV-5RM Custom Firmware/apps/game vault.app",
+      "size": 30763,
+      "sha256": "c9f25b3700ae421cf359b1523b20f63fea78232e1f385656530e9a37152f849c"
     },
     {
       "name": "GAMES",
@@ -95,6 +119,12 @@
       "sha256": "dfb90755ae106d548b317f162a7655e926d3a112561b4868042cfbb4bd674ecd"
     },
     {
+      "name": "RADIO LAB",
+      "path": "UV-5RM Custom Firmware/apps/radio lab.app",
+      "size": 23716,
+      "sha256": "9c607232348dd8a55fb02429138b9834a87d4b1bb112a56904df8fbc90da5117"
+    },
+    {
       "name": "RADIO WATCH",
       "path": "UV-5RM Custom Firmware/apps/radio watch.app",
       "size": 4772,
@@ -109,8 +139,8 @@
     {
       "name": "RX TOOLS",
       "path": "UV-5RM Custom Firmware/apps/rx tools.app",
-      "size": 25219,
-      "sha256": "c582c9c0f78b0281fc2ab7db8cb10e53760118bd4965eae28220a799a5855faf"
+      "size": 29987,
+      "sha256": "2c6d7668bcafe9173f599d4d05a5d72a092c2591153951289901a2c83ca7cdb4"
     },
     {
       "name": "SATELLITE RX",
@@ -179,6 +209,12 @@
       "sha256": "9bdd0436783625ce1a3c259105370dd9cf8389e5f809290623b1ff44c5fac99d"
     },
     {
+      "name": "TRAIL KIT",
+      "path": "UV-5RM Custom Firmware/apps/trail kit.app",
+      "size": 24536,
+      "sha256": "3e94e4bca9e26c9d2948ca3c6d24fc7dd0b4eac41f5bac384ca8075d6f91d60e"
+    },
+    {
       "name": "TX LAB",
       "path": "UV-5RM Custom Firmware/apps/txlab.app",
       "size": 4332,
@@ -194,7 +230,7 @@
   "themes": [],
   "cps": {
     "path": "AR-5RM_CPS.html",
-    "size": 2705159,
-    "sha256": "fc6c1d5f41486957500e255bd6c3a2b2af8de43aa178bd99fbcf88781b0a267b"
+    "size": 6568455,
+    "sha256": "9d120bdbbb4ebfb7603a7d314509cc3fe817b9e132a953877f6761026ac4a370"
   }
 }
