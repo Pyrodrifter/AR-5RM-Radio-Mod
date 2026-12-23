@@ -31,11 +31,29 @@
 <br><sub>The radio's own screens, drawn by the <a href="UV-5RM%20Custom%20Firmware/source-changes/emulator/README.md">screen emulator</a></sub>
 </div>
 
+### UIs
+
+<div align="center">
+<img src="docs/screenshots/ui/colors.png" width="860" alt="The Current, Clean, Rounded, Original, Yetifeng and Kestrel home screens in five themes">
+</div>
+
+On an AR-5RM, **Apps & firmware** in the CPS has six UIs to flash. Current, Clean and Rounded are
+this project's. The others were redrawn for the AR-5RM from other projects:
+
+- **Original**, by [jakegarrett13-afk](https://github.com/jakegarrett13-afk/UV-5RM-Radio-Mod)
+- **Yetifeng**, by [bryceroyal](https://github.com/bryceroyal/Yetifeng5RM) (GPL-3.0)
+- **Kestrel**, by [polystirenman](https://github.com/polystirenman/UV-5RM-Kestrel) (GPL-3.0)
+
+They are the same firmware apart from the screens, and every theme works on all of them. All six have
+two keys the baseline doesn't: hold **7** for dual watch and hold **9** for screen brightness. Features
+that only exist in the other projects' own firmware are not included. The five other UIs have been checked
+in the emulator, not yet on a radio.
+
 ### Themes
 
 <div align="center">
 <img src="docs/screenshots/radio-themes.png" width="860" alt="The same dual watch home screen in four themes">
-<br><sub>Night Ops, Recon, Naval and Light. The CPS has 20 to pick from, or make your own.</sub>
+<br><sub>Night Ops, Recon, Naval and Light. The CPS has 27 to pick from, or make your own.</sub>
 </div>
 
 ### Startup pictures and animations
@@ -504,6 +522,8 @@ Run them from the `UV-5RM Custom Firmware` folder.
 | Firmware file | What it is |
 |---|---|
 | [AR-5RM_NRF_BASELINE.BF](AR-5RM%20Firmware/AR-5RM_NRF_BASELINE.BF) | The newest, and the one in the CPS. No apps installed. Low, Mid and High power. Tested on v0.22. |
+| [AR-5RM_UI_CURRENT.BF](AR-5RM%20Firmware/AR-5RM_UI_CURRENT.BF) | The baseline with the hold **7** and hold **9** keys. Also in the CPS. Tested on v0.22. |
+| [AR-5RM_UI_CLEAN.BF](AR-5RM%20Firmware/AR-5RM_UI_CLEAN.BF), [AR-5RM_UI_ROUNDED.BF](AR-5RM%20Firmware/AR-5RM_UI_ROUNDED.BF), [AR-5RM_UI_ORIGINAL.BF](AR-5RM%20Firmware/AR-5RM_UI_ORIGINAL.BF), [AR-5RM_UI_YETIFENG.BF](AR-5RM%20Firmware/AR-5RM_UI_YETIFENG.BF), [AR-5RM_UI_KESTREL.BF](AR-5RM%20Firmware/AR-5RM_UI_KESTREL.BF) | The same with another UI, also in the CPS. Checked in the emulator, not yet on a radio. |
 | [AR-5RM_NRF_CLEAN.BF](AR-5RM%20Firmware/AR-5RM_NRF_CLEAN.BF) | The previous design, in use on v0.21 and v0.22. No airband block |
 | [AR-5RM_NRF_ROUNDED.BF](AR-5RM%20Firmware/AR-5RM_NRF_ROUNDED.BF) | The oldest, tested on v0.21 and v0.22. No airband block |
 
@@ -615,7 +635,9 @@ frequency.
 | **Menu** | Open the apps |
 | **Band** | Choose a channel group. In the list, **Menu** selects one, and holding **Menu** selects it and starts scanning. |
 | Hold **#** | Start scanning. **Up** and **Down** set the direction, and **#** (held) or **Exit** stops. |
+| Hold **7** | Turn dual watch on or off (the UI files, not the baseline) |
 | Hold **8** | Change the power level: Low, Mid or High |
+| Hold **9** | Change the screen brightness: full, half, quarter, then an eighth. The radio remembers it (the UI files, not the baseline). |
 | Hold **\*** | Lock or unlock the keys |
 | **\*** | Dial DTMF. Hold **Exit** to leave. |
 | Side keys | Whatever you set on the CPS's **Side keys** page or in `SETTINGS` → `KEYS` |

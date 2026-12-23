@@ -376,6 +376,61 @@ test("known firmware files are held to their radio, and flashing needs a chosen 
   assert.equal(opened, 0);
 `));
 
+test("the UI choices are known AR-5RM firmware, and a damaged one is refused", async () => {
+  await run(`
+    const choices = uiChoices();
+    assert.deepEqual(choices.map(ui => ui.id), ["current", "clean", "rounded", "original", "yetifeng", "kestrel"]);
+    chooseRadio("ar5rm");
+    for (const ui of choices) {
+      await chooseUi(ui.id);
+      assert.equal(firmwareChoice.sha, ui.sha256);
+      assert.equal(firmwareChoice.madeFor, "ar5rm", ui.name + " is in the list of known firmware");
+      assert.equal($("fwReady").checked, false);
+    }
+    assert.equal(new Set(choices.map(ui => ui.sha256)).size, 6);
+    chooseRadio("uv21r");
+    await assert.rejects(() => chooseUi("clean"), /AR-5RM.*UV-21R/);
+    renderUiChoices();
+    assert.equal($("uiPanel").hidden, true);
+  `);
+  // An image that doesn't hash to what was published.
+  await run(`
+    chooseRadio("ar5rm");
+    const before = firmwareChoice?.sha;
+    sha256Hex = async () => "0".repeat(64);
+    await assert.rejects(() => chooseUi("original"), /damaged/);
+    assert.equal(firmwareChoice?.sha, before);
+  `);
+});
+
+test("a UI is shown in any theme, and its colors go to theme place 1", () => run(`
+  chooseRadio("ar5rm");
+  const word = (record, key) => { const i = THEME_KEYS.indexOf(key) * 2; return record[i] | record[i + 1] << 8; };
+  for (const ui of uiChoices()) {
+    assert.ok(THEME_LIBRARY.some(theme => theme.name === ui.theme));
+    for (const { name, colors } of THEME_LIBRARY) {
+      const record = themeRecord({ name, colors });
+      for (const page of Object.keys(UI_PAGES)) {
+        const pixels = uiPixels(ui.shots, page, record);
+        assert.equal(pixels.length, 160 * 128);
+        const has = key => pixels.includes(word(record, key)), where = ui.name + " " + page + " in " + name;
+        // Yetifeng's menu rows are a mix of two of the theme's colors, and Original's selected row has no accent.
+        assert.ok(page === "menu" ? has("text") || has("accent") : has("text") && has("accent"), where);
+      }
+    }
+  }
+  const own = uiChoices().find(ui => ui.id === "original");
+  useUiColors(own);
+  assert.equal(themeName(themePicks[0]), "ORIGINAL RED");
+  assert.deepEqual(pendingAppearance(), ["Themes", "Theme in use"]);
+  assert.ok(onlyThemes());
+  uiColors = themeKey(themeRecord(THEME_LIBRARY.find(theme => theme.name === "PURPLE")));
+  useUiColors(own);
+  assert.equal(themeName(themePicks[0]), "PURPLE");
+  appearance = { themes: null };
+  assert.throws(() => useUiColors(own), /Flash the UI first/);
+`));
+
 test("firmware moves between projects on the same radio, never to another radio", () => run(`
   const firmware = parseBf(fromBase64(JSON.parse(BUNDLED_FIRMWARE).b64)) && fromBase64(JSON.parse(BUNDLED_FIRMWARE).b64), sha = await sha256Hex(firmware);
   const tryOn = async (madeFor, id) => {

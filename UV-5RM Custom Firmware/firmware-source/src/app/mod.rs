@@ -568,6 +568,34 @@ impl<'a> App<'a> {
         }
     }
 
+    /// Screen brightness in eighths; anything but 1-7 is full. Kept in the
+    /// unused part of `boot_text_line2` (settings byte 69, as in Kestrel),
+    /// which the SETTINGS app and the CPS carry along untouched.
+    #[cfg(feature = "ar5rm-nrf")]
+    pub fn brightness(&self) -> u8 {
+        self.settings.boot_text_line2[13]
+    }
+
+    #[cfg(feature = "ar5rm-nrf")]
+    fn step_brightness(&mut self) {
+        let level = &mut self.settings.boot_text_line2[13];
+        *level = match *level {
+            4 => 2,
+            2 => 1,
+            1 => 8,
+            _ => 4,
+        };
+        self.save_settings();
+    }
+
+    #[cfg(feature = "ar5rm-nrf")]
+    fn toggle_dual_watch(&mut self, syst: &mut SYST) {
+        let on = !self.settings.dual_standby;
+        self.settings.dual_standby = on;
+        self.set_dual_standby(syst, on);
+        self.save_settings();
+    }
+
     pub fn backlight_should_be_on(&self) -> bool {
         self.transmitting
             || self.settings.backlight_time == 0
@@ -841,11 +869,11 @@ impl<'a> App<'a> {
 
     // key dispatch
     pub fn poll_keys(&mut self, syst: &mut SYST) {
-        let power_shortcut = cfg!(feature = "ar5rm-nrf")
+        let digit_shortcuts = cfg!(feature = "ar5rm-nrf")
             && self.mode == Mode::Standby
             && self.dtmf_dial.is_none()
             && self.input.len == 0;
-        self.keypad.poll(syst, power_shortcut);
+        self.keypad.poll(syst, digit_shortcuts);
         while let Some(ev) = self.keypad.pop_event() {
             keys::dispatch(self, syst, ev);
         }

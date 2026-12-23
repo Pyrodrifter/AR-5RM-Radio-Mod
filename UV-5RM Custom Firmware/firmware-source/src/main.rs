@@ -146,6 +146,12 @@ fn main() -> ! {
     dp.crm.apb2en().modify(|_, w| {
         w.usart1en().set_bit().spi1en().set_bit().adcen().set_bit()
     });
+    // For the backlight dimmer (`board::dim_lcd_backlight`).
+    #[cfg(feature = "ar5rm-nrf")]
+    {
+        dp.crm.ahben().modify(|_, w| w.dmaen().set_bit());
+        dp.crm.apb2en().modify(|_, w| w.tmr1en().set_bit());
+    }
     dp.crm
         .apb1en()
         .modify(|_, w| w.spi2en().set_bit().tmr14en().set_bit());
@@ -485,6 +491,8 @@ fn main() -> ! {
             backlight_set(
                 &dp.gpioa,
                 app.backlight_should_be_on() || app::overlay::backlight_hold(),
+                #[cfg(feature = "ar5rm-nrf")]
+                app.brightness(),
             );
         }
 
@@ -504,6 +512,11 @@ fn main() -> ! {
     }
 }
 
+#[cfg(feature = "ar5rm-nrf")]
+fn backlight_set(gpioa: &pac::Gpioa, on: bool, level: u8) {
+    board::dim_lcd_backlight(gpioa, on, level);
+}
+#[cfg(not(feature = "ar5rm-nrf"))]
 fn backlight_set(gpioa: &pac::Gpioa, on: bool) {
     board::set_lcd_backlight(gpioa, on);
 }

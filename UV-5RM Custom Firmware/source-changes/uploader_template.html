@@ -533,6 +533,17 @@ tbody td.note { color: var(--muted); }
 .fw-list small { color: var(--muted); font: 400 12.5px var(--font); }
 .fw-list p { margin: 2px 0 0; font-size: 13px; }
 .fw-list .actions { margin: 0; flex: 0 0 auto; }
+.ui-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 14px; margin: 12px 0 0; padding: 0; list-style: none; }
+.ui-list li { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 2px; }
+.ui-list li.chosen { border-color: var(--accent); background: var(--sunken, rgba(0, 0, 0, .18)); }
+.ui-list h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: 14.5px; }
+.ui-list small { color: var(--muted); font: 400 12.5px var(--font); }
+.ui-list p { margin: 2px 0 0; font-size: 13px; }
+.ui-list .actions { margin: auto 0 0; }
+.ui-shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.ui-shots canvas { width: 100%; height: auto; image-rendering: pixelated; }
+.ui-shots canvas:first-child { grid-column: 1 / -1; }
+.ui-colors { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
 .fw-more { margin: 6px 0 20px; border-top: 1px solid var(--line); padding-top: 12px; }
 .fw-more summary { cursor: pointer; font-weight: 600; font-size: 13.5px; }
 .facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 16px; margin: 0; font-size: 13px; }
@@ -1343,6 +1354,14 @@ dialog .grid { margin-top: 14px; }
         <div class="slot-legend" aria-hidden="true"><span><i class="code"></i>App code</span><span><i class="data"></i>Saved app data</span><span><i class="free"></i>Free</span></div>
         <p id="slotNotes" class="muted"></p>
         <div id="slotMap" class="slot-map"></div>
+      </section>
+      <section id="uiPanel" class="panel pad" aria-labelledby="uiTitle" hidden>
+        <div class="panel-head">
+          <h2 id="uiTitle">Choose your UI</h2>
+          <label class="ui-colors">Show in <select id="uiColors"></select></label>
+        </div>
+        <p class="muted">Each is this CPS's firmware with a different set of screens. Apps keep their own look, in the same colors. Changing the UI means flashing. All of them have two more keys: hold <b>7</b> for dual watch and hold <b>9</b> for brightness.</p>
+        <ul id="uiList" class="ui-list"></ul>
       </section>
       <section class="panel pad" aria-labelledby="fwTitle">
         <div class="panel-head">
@@ -2443,6 +2462,22 @@ const THEME_LIBRARY = [
     text: [226, 236, 224], dim: [124, 142, 122], accent: [120, 230, 110], ...THEME_SIGNALS } },
   { name: "NAVAL", colors: { bg: [12, 20, 30], card: [22, 34, 48], card_hi: [30, 44, 60], line: [60, 84, 108],
     text: [232, 240, 246], dim: [124, 148, 168], accent: [255, 112, 40], ...THEME_SIGNALS } },
+  // The colors the older UIs had: jakegarrett13-afk's, then this project's from November 2026.
+  { name: "ORIGINAL RED", colors: { bg: [0, 0, 0], card: [40, 0, 0], card_hi: [128, 0, 0], line: [48, 48, 48],
+    text: [255, 255, 255], dim: [104, 104, 104], accent: [192, 32, 32], ok: [0, 220, 48], warn: [248, 200, 0], alert: [248, 32, 32] } },
+  { name: "CLASSIC RED", colors: { bg: [0, 0, 0], card: [8, 8, 10], card_hi: [28, 20, 24], line: [64, 48, 54],
+    text: [255, 255, 255], dim: [160, 150, 155], accent: [240, 32, 48], ok: [0, 220, 50], warn: [255, 200, 0], alert: [255, 40, 40] } },
+  { name: "BLUE", colors: { bg: [0, 4, 12], card: [4, 12, 24], card_hi: [8, 28, 52], line: [24, 64, 100],
+    text: [230, 242, 250], dim: [140, 170, 195], accent: [0, 205, 250], ok: [80, 230, 170], warn: [255, 200, 90], alert: [255, 80, 96] } },
+  { name: "PURPLE", colors: { bg: [8, 0, 16], card: [18, 6, 30], card_hi: [38, 14, 60], line: [84, 40, 120],
+    text: [242, 230, 255], dim: [185, 158, 205], accent: [220, 40, 235], ok: [60, 240, 220], warn: [255, 200, 80], alert: [255, 70, 120] } },
+  { name: "CLEAN BLUE", colors: { bg: [11, 13, 16], card: [20, 23, 28], card_hi: [38, 43, 51], line: [64, 72, 84],
+    text: [242, 244, 247], dim: [124, 133, 145], accent: [79, 179, 255], ok: [61, 220, 132], warn: [255, 194, 75], alert: [255, 80, 80] } },
+  // The colors of bryceroyal's Yetifeng5RM and polystirenman's Kestrel.
+  { name: "YETIFENG", colors: { bg: [0, 0, 0], card: [24, 14, 0], card_hi: [40, 24, 0], line: [58, 28, 0],
+    text: [206, 110, 0], dim: [150, 80, 0], accent: [255, 162, 0], ok: [52, 252, 48], warn: [255, 200, 0], alert: [255, 32, 32] } },
+  { name: "KESTREL", colors: { bg: [0, 0, 0], card: [0, 8, 32], card_hi: [16, 28, 52], line: [52, 56, 60],
+    text: [255, 255, 255], dim: [112, 116, 120], accent: [33, 146, 255], ok: [0, 222, 48], warn: [255, 203, 0], alert: [255, 60, 48] } },
 ];
 const THEME_SET_ADDR = 0xF000, THEME_SLOTS = 4, THEME_RECORD = 32, THEME_NAME_AT = 20;
 const THEME_MARK = Uint8Array.of(84, 72, 77, 49); // THM1

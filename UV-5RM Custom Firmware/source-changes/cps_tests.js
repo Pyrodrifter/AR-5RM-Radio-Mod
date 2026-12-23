@@ -698,7 +698,7 @@ test("every library theme stays readable in the screen's 16-bit color", () => ru
     .map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
     .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
   const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-  assert.equal(THEME_LIBRARY.length, 7);
+  assert.equal(THEME_LIBRARY.length, 14);
   for (const { name, colors: c } of THEME_LIBRARY) {
     for (const back of ["bg", "card", "card_hi"]) assert.ok(contrast(c.text, c[back]) >= 4, name + " text on " + back);
     for (const key of ["accent", "alert"]) assert.ok(contrast(c[key], c.card) >= 3, name + " " + key + " on card");

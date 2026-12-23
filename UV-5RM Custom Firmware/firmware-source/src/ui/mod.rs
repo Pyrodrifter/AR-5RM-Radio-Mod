@@ -5,11 +5,39 @@ pub(crate) mod cps;
 mod backdrop;
 mod icons;
 mod launcher;
-mod list;
-mod modes;
 pub(crate) mod fonts;
+// The menus, mode, scan and home screens. The `ui-*` features swap in another
+// UI's; without one they are the current UI's.
+#[cfg_attr(any(feature = "ui-original", feature = "ui-rounded", feature = "ui-clean", feature = "ui-kestrel"), path = "looks/list.rs")]
+#[cfg_attr(feature = "ui-yetifeng", path = "looks/yetifeng/list.rs")]
+mod list;
+#[cfg_attr(any(feature = "ui-original", feature = "ui-rounded", feature = "ui-clean", feature = "ui-yetifeng", feature = "ui-kestrel"), path = "looks/modes.rs")]
+mod modes;
+#[cfg_attr(any(feature = "ui-original", feature = "ui-rounded", feature = "ui-clean"), path = "looks/scan.rs")]
+#[cfg_attr(feature = "ui-yetifeng", path = "looks/yetifeng/scan.rs")]
+#[cfg_attr(feature = "ui-kestrel", path = "looks/kestrel/scan.rs")]
 mod scan;
+#[cfg_attr(feature = "ui-original", path = "looks/original/standby.rs")]
+#[cfg_attr(feature = "ui-rounded", path = "looks/rounded/standby.rs")]
+#[cfg_attr(feature = "ui-clean", path = "looks/clean/standby.rs")]
+#[cfg_attr(feature = "ui-yetifeng", path = "looks/yetifeng/standby.rs")]
+#[cfg_attr(feature = "ui-kestrel", path = "looks/kestrel/standby.rs")]
 mod standby;
+#[cfg(any(feature = "ui-original", feature = "ui-rounded", feature = "ui-clean", feature = "ui-kestrel"))]
+#[cfg_attr(feature = "ui-original", path = "looks/original/list_style.rs")]
+#[cfg_attr(feature = "ui-rounded", path = "looks/rounded/list_style.rs")]
+#[cfg_attr(feature = "ui-clean", path = "looks/clean/list_style.rs")]
+#[cfg_attr(feature = "ui-kestrel", path = "looks/kestrel/list_style.rs")]
+mod list_style;
+#[cfg(any(feature = "ui-original", feature = "ui-rounded", feature = "ui-clean", feature = "ui-yetifeng", feature = "ui-kestrel"))]
+#[cfg_attr(any(feature = "ui-original", feature = "ui-rounded", feature = "ui-clean"), path = "looks/range.rs")]
+#[cfg_attr(feature = "ui-yetifeng", path = "looks/yetifeng/range.rs")]
+#[cfg_attr(feature = "ui-kestrel", path = "looks/kestrel/range.rs")]
+mod range;
+#[cfg(any(feature = "ui-yetifeng", feature = "ui-kestrel"))]
+#[cfg_attr(feature = "ui-yetifeng", path = "looks/yetifeng/font.rs")]
+#[cfg_attr(feature = "ui-kestrel", path = "looks/kestrel/font.rs")]
+mod font;
 pub(crate) mod theme;
 
 pub(crate) use list::{draw_list, Cache, ListSource};

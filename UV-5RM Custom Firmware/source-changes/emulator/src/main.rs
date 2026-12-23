@@ -137,22 +137,51 @@ pub mod ui {
         w.write_str(".").ok();
         num(w, hz % 1_000_000 / [100_000, 10_000, 1000, 100, 10][digits - 1], digits);
     }
-    #[path = "../../../../firmware-source/src/ui/list.rs"]
-    #[allow(unused)]
+    #[cfg_attr(any(feature = "ui-original", feature = "ui-rounded", feature = "ui-clean", feature = "ui-kestrel"), path = "../../../../firmware-source/src/ui/looks/list.rs")]
+    #[cfg_attr(feature = "ui-yetifeng", path = "../../../../firmware-source/src/ui/looks/yetifeng/list.rs")]
+    #[cfg_attr(not(any(feature = "ui-original", feature = "ui-rounded", feature = "ui-clean", feature = "ui-yetifeng", feature = "ui-kestrel")), path = "../../../../firmware-source/src/ui/list.rs")]
+    #[allow(unused, private_interfaces)]
     pub mod list;
+    #[cfg_attr(any(feature = "ui-original", feature = "ui-rounded", feature = "ui-clean", feature = "ui-yetifeng", feature = "ui-kestrel"), path = "../../../../firmware-source/src/ui/looks/modes.rs")]
+    #[cfg_attr(not(any(feature = "ui-original", feature = "ui-rounded", feature = "ui-clean", feature = "ui-yetifeng", feature = "ui-kestrel")), path = "../../../../firmware-source/src/ui/modes.rs")]
+    #[allow(unused, private_interfaces)]
+    pub mod modes;
+    #[cfg_attr(any(feature = "ui-original", feature = "ui-rounded", feature = "ui-clean"), path = "../../../../firmware-source/src/ui/looks/scan.rs")]
+    #[cfg_attr(feature = "ui-yetifeng", path = "../../../../firmware-source/src/ui/looks/yetifeng/scan.rs")]
+    #[cfg_attr(feature = "ui-kestrel", path = "../../../../firmware-source/src/ui/looks/kestrel/scan.rs")]
+    #[cfg_attr(not(any(feature = "ui-original", feature = "ui-rounded", feature = "ui-clean", feature = "ui-yetifeng", feature = "ui-kestrel")), path = "../../../../firmware-source/src/ui/scan.rs")]
+    #[allow(unused, private_interfaces)]
+    pub mod scan;
+    #[cfg_attr(feature = "ui-original", path = "../../../../firmware-source/src/ui/looks/original/standby.rs")]
+    #[cfg_attr(feature = "ui-rounded", path = "../../../../firmware-source/src/ui/looks/rounded/standby.rs")]
+    #[cfg_attr(feature = "ui-clean", path = "../../../../firmware-source/src/ui/looks/clean/standby.rs")]
+    #[cfg_attr(feature = "ui-yetifeng", path = "../../../../firmware-source/src/ui/looks/yetifeng/standby.rs")]
+    #[cfg_attr(feature = "ui-kestrel", path = "../../../../firmware-source/src/ui/looks/kestrel/standby.rs")]
+    #[cfg_attr(not(any(feature = "ui-original", feature = "ui-rounded", feature = "ui-clean", feature = "ui-yetifeng", feature = "ui-kestrel")), path = "../../../../firmware-source/src/ui/standby.rs")]
+    #[allow(unused, private_interfaces)]
+    pub mod standby;
+    #[cfg(any(feature = "ui-original", feature = "ui-rounded", feature = "ui-clean", feature = "ui-kestrel"))]
+    #[cfg_attr(feature = "ui-original", path = "../../../../firmware-source/src/ui/looks/original/list_style.rs")]
+    #[cfg_attr(feature = "ui-rounded", path = "../../../../firmware-source/src/ui/looks/rounded/list_style.rs")]
+    #[cfg_attr(feature = "ui-clean", path = "../../../../firmware-source/src/ui/looks/clean/list_style.rs")]
+    #[cfg_attr(feature = "ui-kestrel", path = "../../../../firmware-source/src/ui/looks/kestrel/list_style.rs")]
+    #[allow(unused, private_interfaces)]
+    pub mod list_style;
+    #[cfg(any(feature = "ui-original", feature = "ui-rounded", feature = "ui-clean", feature = "ui-yetifeng", feature = "ui-kestrel"))]
+    #[cfg_attr(any(feature = "ui-original", feature = "ui-rounded", feature = "ui-clean"), path = "../../../../firmware-source/src/ui/looks/range.rs")]
+    #[cfg_attr(feature = "ui-yetifeng", path = "../../../../firmware-source/src/ui/looks/yetifeng/range.rs")]
+    #[cfg_attr(feature = "ui-kestrel", path = "../../../../firmware-source/src/ui/looks/kestrel/range.rs")]
+    #[allow(unused, private_interfaces)]
+    pub mod range;
+    #[cfg(any(feature = "ui-yetifeng", feature = "ui-kestrel"))]
+    #[cfg_attr(feature = "ui-yetifeng", path = "../../../../firmware-source/src/ui/looks/yetifeng/font.rs")]
+    #[cfg_attr(feature = "ui-kestrel", path = "../../../../firmware-source/src/ui/looks/kestrel/font.rs")]
+    #[allow(unused, private_interfaces)]
+    pub mod font;
     #[path = "../../../../firmware-source/src/ui/icons.rs"]
     #[allow(unused)]
     pub mod icons;
-    #[path = "../../../../firmware-source/src/ui/standby.rs"]
-    #[allow(unused, private_interfaces)]
-    pub mod standby;
 
-    #[path = "../../../../firmware-source/src/ui/scan.rs"]
-    #[allow(unused, private_interfaces)]
-    pub mod scan;
-    #[path = "../../../../firmware-source/src/ui/modes.rs"]
-    #[allow(unused, private_interfaces)]
-    pub mod modes;
     #[path = "../../../../firmware-source/src/ui/boot.rs"]
     #[allow(unused)]
     pub mod boot;
