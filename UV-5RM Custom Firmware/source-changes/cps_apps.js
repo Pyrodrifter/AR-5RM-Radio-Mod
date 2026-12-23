@@ -5,7 +5,8 @@ const BUNDLED_FIRMWARE = "__BASELINE_FIRMWARE__";
 const UV21R_SETTINGS = "__UV21R_SETTINGS__";
 const APP_HEADER_BYTES = 108, APP_SEGMENT_BYTES = 20, APP_MAX_SEGMENTS = 4;
 /* Data an app keeps at the end of its own slot. A same-app update keeps it. */
-const APP_DATA_TAIL = { "TEXT": 512, "RADIO WATCH": 512, "SATELLITE RX": 4096, "ARCADE": 4096, "PUZZLES": 4096, "SSTV": 24576 };
+const APP_DATA_TAIL = { "TEXT": 512, "RADIO WATCH": 512, "SATELLITE RX": 4096, "ARCADE": 4096, "PUZZLES": 4096, "ARCADE 2": 4096,
+  "BOARD GAMES": 4096, "BRAIN GAMES": 4096, "MORSE": 4096, "SSTV": 24576 };
 const APP_ABOUT = {
   "SETTINGS": "Radio, audio, display, keys and system menus",
   "TEXT": "Texts between radios, with delivery check and CPS drafts",
@@ -20,6 +21,12 @@ const APP_ABOUT = {
   "SATELLITE RX": "Doppler-tracked FM satellite downlinks",
   "ARCADE": "Snake II, Space Impact and Rapid Roll",
   "PUZZLES": "Blocks, Minesweeper and 2048",
+  "ARCADE 2": "Breakout, Invaders and Road Hopper",
+  "BOARD GAMES": "Four in a Row, Reversi and Checkers against the radio",
+  "BRAIN GAMES": "Solitaire, Sudoku and Code Breaker",
+  "TOOLBOX": "Timers, antenna and power calculator, band guide",
+  "ACTIVITY LOG": "When a channel was busy, for how long and how strong",
+  "MORSE": "Silent keying practice, and a fox-hunt beacon (transmits)",
   "WEATHER": "Finds and plays the strongest NOAA weather channel",
   "SIGNAL GRAPH": "Signal strength over time, with A/B antenna comparison",
   "SSTV": "Sends a picture from the CPS over the air (transmits)",

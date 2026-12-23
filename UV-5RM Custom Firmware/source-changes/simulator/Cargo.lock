@@ -64,6 +64,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "game-kit"
+version = "0.1.0"
+dependencies = [
+ "app-theme",
+ "bf5rh-abi",
+]
+
+[[package]]
 name = "micromath"
 version = "2.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -89,5 +97,6 @@ dependencies = [
  "app-theme",
  "bf5rh-abi",
  "embedded-graphics",
+ "game-kit",
  "sgp4mini",
 ]

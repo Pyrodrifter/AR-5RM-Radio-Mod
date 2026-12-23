@@ -36,6 +36,37 @@ mod weather;
 mod siggraph;
 #[path = "../../firmware-source/apps/sstv/src/logic.rs"]
 mod sstv;
+#[path = "../../firmware-source/apps/arcade2/breakout/src/logic.rs"]
+mod breakout;
+#[path = "../../firmware-source/apps/arcade2/invaders/src/logic.rs"]
+mod invaders;
+#[path = "../../firmware-source/apps/arcade2/hopper/src/logic.rs"]
+mod hopper;
+#[path = "../../firmware-source/apps/boards/fourrow/src/logic.rs"]
+mod fourrow;
+#[path = "../../firmware-source/apps/boards/reversi/src/logic.rs"]
+mod reversi;
+#[path = "../../firmware-source/apps/boards/checkers/src/logic.rs"]
+mod checkers;
+#[path = "../../firmware-source/apps/brain/solitaire/src/logic.rs"]
+mod solitaire;
+#[path = "../../firmware-source/apps/brain/sudoku/src/logic.rs"]
+mod sudoku;
+#[path = "../../firmware-source/apps/brain/codebreak/src/logic.rs"]
+mod codebreak;
+#[path = "../../firmware-source/apps/toolbox/timers/src/logic.rs"]
+mod timers;
+#[path = "../../firmware-source/apps/toolbox/rfcalc/src/logic.rs"]
+mod rfcalc;
+#[path = "../../firmware-source/apps/toolbox/bandguide/src/logic.rs"]
+mod bandguide;
+#[path = "../../firmware-source/apps/actlog/src/logic.rs"]
+mod actlog;
+#[path = "../../firmware-source/apps/morse/mkey/src/logic.rs"]
+mod mkey;
+#[path = "../../firmware-source/apps/morse/mbeacon/src/logic.rs"]
+mod mbeacon;
+mod new_apps;
 
 mod flash_map {
     pub mod addr {
@@ -280,6 +311,11 @@ extern "C" fn blit(x: i16, y: i16, w: u16, h: u16, p: *const u16) {
         }
     }
 }
+/// Every text drawn since the list was last cleared.
+fn texts() -> &'static mut Vec<String> {
+    static mut TEXTS: Vec<String> = Vec::new();
+    unsafe { &mut *std::ptr::addr_of_mut!(TEXTS) }
+}
 extern "C" fn draw_text(x: i16, y: i16, t: *const u8, len: u16, fg: u16, bg: u16, font: u8) -> u16 {
     let bytes = unsafe { std::slice::from_raw_parts(t, len as usize) };
     let text = std::str::from_utf8(bytes).unwrap();
@@ -298,10 +334,17 @@ extern "C" fn draw_text(x: i16, y: i16, t: *const u8, len: u16, fg: u16, bg: u16
         .background_color(Rgb565::from(RawU16::new(bg)))
         .build();
     Text::new(text, Point::new(x as i32, y as i32 + f.baseline as i32), style).draw(sim()).ok();
+    texts().push(text.to_string());
     x as u16 + (text.len() as u16 * f.character_size.width as u16)
 }
 extern "C" fn draw_line(_: i16, _: i16, _: i16, _: i16, _: u16) {}
-extern "C" fn draw_circle(_: i16, _: i16, _: u16, _: u16, _: bool) {}
+extern "C" fn draw_circle(x: i16, y: i16, r: u16, color: u16, filled: bool) {
+    use embedded_graphics::primitives::{Circle, PrimitiveStyle};
+    let color = Rgb565::from(RawU16::new(color));
+    let style = if filled { PrimitiveStyle::with_fill(color) } else { PrimitiveStyle::with_stroke(color, 1) };
+    let (x, y, r) = (x as i32, y as i32, r as i32);
+    Circle::new(Point::new(x - r, y - r), 2 * r as u32).into_styled(style).draw(sim()).ok();
+}
 extern "C" fn set_rx_freq(hz: u32) {
     sim().cfg_rx = hz;
 }
@@ -370,9 +413,13 @@ extern "C" fn nor_read(addr: u32, out: *mut u8, len: u32) -> bool {
     unsafe { std::ptr::copy_nonoverlapping(s.as_ptr(), out, len as usize) };
     true
 }
+/// TEXT's log, and the last 4 KB of an app slot, where scores and the call sign are.
+fn may_write(addr: u32) -> bool {
+    (0x1F_0000..0x1F_4000).contains(&addr)
+        || (0x14_C000..0x19_4000).contains(&addr) && (addr - 0x14_C000) % 0x8000 >= 0x7000
+}
 extern "C" fn nor_write(addr: u32, data: *const u8, len: u32) -> bool {
-    assert!((0x1F_0000..0x1F_4000).contains(&addr), "TEXT wrote outside its log: {addr:#x}");
-    assert!(addr as u64 + len as u64 <= 0x1F_4000);
+    assert!(may_write(addr) && may_write(addr + len - 1), "an app wrote where it shouldn't: {addr:#x}");
     assert!(addr / 256 == (addr + len - 1) / 256, "this test expects records inside one page");
     let d = unsafe { std::slice::from_raw_parts(data, len as usize) };
     for (i, &b) in d.iter().enumerate() {
@@ -381,7 +428,7 @@ extern "C" fn nor_write(addr: u32, data: *const u8, len: u32) -> bool {
     true
 }
 extern "C" fn nor_erase(addr: u32) -> bool {
-    assert!((0x1F_0000..0x1F_4000).contains(&addr), "TEXT erased outside its log: {addr:#x}");
+    assert!(may_write(addr), "an app erased where it shouldn't: {addr:#x}");
     assert!(addr % 4096 == 0);
     unsafe { NOR_ERASES += 1 };
     nor()[addr as usize..addr as usize + 4096].iter_mut().for_each(|b| *b = 0xFF);
@@ -1562,6 +1609,8 @@ struct Chip {
     tones: Vec<u16>,
     /// Every tone change: when, the tone, and whether the radio was transmitting.
     timed: Vec<(u32, u16, bool)>,
+    /// When the tone was switched on or off while transmitting.
+    gains: Vec<(u32, bool)>,
     /// SSTV sees PTT pressed after this many tones.
     ptt_after: usize,
 }
@@ -1595,6 +1644,7 @@ fn chip_reset() {
             state_writes: Vec::new(),
             tones: Vec::new(),
             timed: Vec::new(),
+            gains: Vec::new(),
             ptt_after: usize::MAX,
         });
     }
@@ -1639,6 +1689,12 @@ pub(crate) fn sim_rf_write(addr: u8, value: u16) {
         0x30 => {
             c.state_writes.push(value);
             c.regs[0x30] = value;
+        }
+        0x70 => {
+            if sim().transmitting {
+                c.gains.push((sim().now, value & 0x8000 != 0));
+            }
+            c.regs[0x70] = value;
         }
         0x71 => {
             c.timed.push((sim().now, value, sim().transmitting));
@@ -2967,6 +3023,7 @@ fn main() {
     test_weather();
     test_siggraph();
     test_sstv();
+    new_apps::test();
     test_txlab();
     test_repeater();
     test_sweep();

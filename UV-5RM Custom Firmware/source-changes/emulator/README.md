@@ -56,7 +56,8 @@ Holding a key for a second gives a long press, and holding Up/Down repeats, with
 - `--screens DIR`: no window. Saves the firmware's own screens (home in every state, layout and
   theme, scan, modes, range, boot message, CPS) and frames of the startup animation. It exits
   non-zero if a home screen drawn step by step differs from the same one drawn afresh.
-- `--gametest DIR`: no window. Plays every game in the ARCADE and PUZZLES packs from the pack's
+- `--gametest DIR`: no window. Add `--pack NAME` for one pack, and `--built --run NAME` to run
+  several at once after one has built the apps. Plays every game in the game packs from the pack's
   menu with a bot (random keys; Snake chases the food and Minesweeper solves the board, both read
   off the screen), until a high score is saved or time runs out. It saves screenshots, checks
   EXIT returns to the menu, and exits non-zero on a load failure or fault. It writes a stand-in

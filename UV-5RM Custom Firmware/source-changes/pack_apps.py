@@ -14,9 +14,14 @@ APPS = [("SETTINGS", ["menu", "radio", "system"]), ("CHAN MGR", ["chanmgr"]), ("
         ("SNAKE", ["snake"]),
         ("ARCADE", ["arcmenu", "snakeii", "spaceimp", "rapidroll"]),
         ("PUZZLES", ["puzmenu", "blocks", "mines", "twenty48"]), ("APRS RX", ["aprs-rx"]),
-        ("WEATHER", ["weather"]), ("SIGNAL GRAPH", ["siggraph"]), ("SSTV", ["sstv"])]
+        ("WEATHER", ["weather"]), ("SIGNAL GRAPH", ["siggraph"]), ("SSTV", ["sstv"]),
+        ("ARCADE 2", ["arc2menu", "breakout", "invaders", "hopper"]),
+        ("BOARD GAMES", ["brdmenu", "fourrow", "reversi", "checkers"]),
+        ("BRAIN GAMES", ["brnmenu", "solitaire", "sudoku", "codebreak"]),
+        ("TOOLBOX", ["toolmenu", "timers", "rfcalc", "bandguide"]), ("ACTIVITY LOG", ["actlog"]),
+        ("MORSE", ["morsemenu", "mkey", "mbeacon"])]
 # Game packs keep high scores in the last 4 KB of their slot (game-kit/src/scores.rs).
-GAME_PACKS = ('ARCADE', 'PUZZLES')
+GAME_PACKS = ('ARCADE', 'PUZZLES', 'ARCADE 2', 'BOARD GAMES', 'BRAIN GAMES')
 
 lib = os.path.join(fw_root, "abi", "src", "lib.rs")
 build_hash = zlib.crc32(open(lib, "rb").read()) & 0xFFFFFFFF
@@ -72,7 +77,7 @@ for title, parts in APPS:
     for part in parts:
         image, bss, entry_off = read_elf(os.path.join(elf_dir, part))
         total = len(image) + bss
-        assert total <= (ARENA_SIZE if title in ('TEXT', 'RADIO WATCH', 'SATELLITE RX', 'SNAKE', 'APRS RX', 'WEATHER', 'SIGNAL GRAPH', 'SSTV') + GAME_PACKS else ARENA_MAX), (part, total)
+        assert total <= (ARENA_SIZE if title in ('TEXT', 'RADIO WATCH', 'SATELLITE RX', 'SNAKE', 'APRS RX', 'WEATHER', 'SIGNAL GRAPH', 'SSTV', 'TOOLBOX', 'ACTIVITY LOG', 'MORSE') + GAME_PACKS else ARENA_MAX), (part, total)
         body += b"\0" * (-len(body) % 4)
         offset = HEADER_SIZE + len(body)
         body += image
@@ -90,7 +95,7 @@ for title, parts in APPS:
         assert len(pkg) <= SLOT_SIZE - 4096, 'App code overlaps the CPS pass plan'
     if title == 'SSTV':
         assert len(pkg) <= SLOT_SIZE - 24576, 'App code overlaps the CPS picture'
-    if title in GAME_PACKS:
+    if title in GAME_PACKS + ('MORSE',):  # MORSE keeps the call sign there
         assert len(pkg) <= SLOT_SIZE - 4096, 'Game code overlaps the high-score sector'
     out = os.path.join(out_dir, title.lower().replace("/", " ") + ".app")
     open(out, "wb").write(pkg)

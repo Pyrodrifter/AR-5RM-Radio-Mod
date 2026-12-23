@@ -997,6 +997,18 @@ test("one busy flag covers every radio action", () => run(`
   setBusy(false);
 `));
 
+test("Every built-in app has a description, and the newer packs keep their saved data", () => run(`
+  const apps = bundledApps();
+  for (const app of apps) assert.ok(app.about, app.name + " has no description");
+  for (const name of ["ARCADE", "PUZZLES", "ARCADE 2", "BOARD GAMES", "BRAIN GAMES", "MORSE"]) {
+    const app = apps.find(a => a.name === name);
+    assert.ok(app, name + " isn't in the page");
+    assert.equal(app.tail, 4096);
+    assert.ok(app.size <= SLOT_BYTES - 4096, name + " reaches its saved data");
+  }
+  for (const name of ["TOOLBOX", "ACTIVITY LOG"]) assert.equal(apps.find(a => a.name === name).tail, 0);
+`));
+
 test("every ready-made picture and animation has a startup tone the radio can play", () => {
   const art = [...page.matchAll(/data-(?:ready|picture|animation)="([^"]+)"/g)].map(m => m[1]).sort();
   const listed = page.match(/<select id="tunePreset">([\s\S]*?)<\/select>/)[1];

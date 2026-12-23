@@ -1651,7 +1651,7 @@ fn selftest(host: &mut Host, dir: &Path) -> bool {
 /// a high score lands in flash (or time runs out), saves screenshots, returns
 /// to the menu with EXIT and checks the menu is back. Nothing is saved to
 /// `state/`.
-fn gametest(host: &mut Host, dir: &Path) -> bool {
+fn gametest(host: &mut Host, dir: &Path, only: Option<&str>) -> bool {
     const SLOT_BASE: usize = 0x14_C000;
     const SLOT_SIZE: usize = 0x8000;
     const AREA: usize = SLOT_SIZE - 0x1000;
@@ -1680,7 +1680,17 @@ fn gametest(host: &mut Host, dir: &Path) -> bool {
     };
     let segment = |host: &Host| host.app.as_ref().map(|a| a.segment);
     let mut ok = true;
-    for (slot, pack) in [(7usize, "ARCADE"), (8, "PUZZLES")] {
+    let packs = [
+        (7usize, "ARCADE"),
+        (8, "PUZZLES"),
+        (3, "ARCADE 2"),
+        (4, "BOARD GAMES"),
+        (5, "BRAIN GAMES"),
+        // Not games, but the same keys show whether anything stops them.
+        (6, "TOOLBOX"),
+        (6, "MORSE"),
+    ];
+    for (slot, pack) in packs.into_iter().filter(|p| only.map_or(true, |o| o == p.1)) {
         let Some(pi) = host.packages.iter().position(|p| p.name == pack) else {
             println!("  skip  {pack}: not in pack_apps.py");
             continue;
@@ -1708,7 +1718,8 @@ fn gametest(host: &mut Host, dir: &Path) -> bool {
             continue;
         }
         save_bmp(&dir.join(format!("{pack}_0_menu.bmp")), &emu().fb, 4).ok();
-        for game in 1..=3u8 {
+        let games = host.packages[pi].segments.len() as u8 - 1;
+        for game in 1..=games {
             let name = format!("{pack} game {game}");
             tap(host, game);
             let mut result = run(host, 300);
@@ -1728,7 +1739,12 @@ fn gametest(host: &mut Host, dir: &Path) -> bool {
             let sweeper = pack == "PUZZLES" && game == 2;
             let mut cursor = (8i32, 6i32);
             let mut known = [false; 192];
-            let limit = if sweeper { 90_0000 } else { 45_0000 };
+            let limit = match pack {
+                _ if sweeper => 90_0000,
+                "ARCADE" | "PUZZLES" | "ARCADE 2" => 45_0000,
+                // The simulator plays these to the end, which random keys rarely do.
+                _ => 16_0000,
+            };
             while result.is_ok() && now_100us() - start < limit {
                 if sweeper {
                     // Solve by reading the board off the screen.
@@ -1798,7 +1814,7 @@ fn gametest(host: &mut Host, dir: &Path) -> bool {
                 }
             }
             match result {
-                Ok(()) => println!("  ok    {name}{}", if saved { ", high score saved" } else { ", no score saved in 45 s" }),
+                Ok(()) => println!("  ok    {name}{}", if saved { ", high score saved" } else { ", no score saved" }),
                 Err(why) => {
                     println!("  FAIL  {name}: {why}");
                     ok = false;
@@ -1954,7 +1970,8 @@ fn main() {
         .map(PathBuf::from)
         .unwrap_or_else(|| std::env::temp_dir().join("uv5rm-emu"));
     let gen_root = scratch.join("apps");
-    let run_dir = scratch.join("run");
+    // Several can run at once, each with its own `--run NAME`.
+    let run_dir = scratch.join(value("--run").unwrap_or_else(|| "run".into()));
     let state_dir = value("--state").map(PathBuf::from).unwrap_or_else(|| root.join("state"));
     std::fs::create_dir_all(&run_dir).ok();
     std::fs::create_dir_all(&state_dir).ok();
@@ -2084,7 +2101,7 @@ fn main() {
     }
 
     if let Some(dir) = value("--gametest") {
-        if !build(&apps_dir, &gen_root, &packages, None) {
+        if !flag("--built") && !build(&apps_dir, &gen_root, &packages, None) {
             std::process::exit(2);
         }
         let mut host = Host {
@@ -2102,7 +2119,7 @@ fn main() {
             return_home: false,
         };
         println!("game test, screenshots in {dir}:");
-        let ok = gametest(&mut host, Path::new(&dir));
+        let ok = gametest(&mut host, Path::new(&dir), value("--pack").as_deref());
         std::process::exit(if ok { 0 } else { 1 });
     }
 
