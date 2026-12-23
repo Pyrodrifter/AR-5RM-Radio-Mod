@@ -66,9 +66,10 @@ Run them from the `UV-5RM Custom Firmware` folder.
 
 ### With the CPS
 
-**1. Back up a radio that still has factory firmware.** The CPS can't read factory
-firmware, so use the two `radio_read.py` commands [below](#with-the-command-line) to save
-its channels and calibration. If the radio already runs this project's firmware, connect
+**1. Back up a radio that still has factory firmware.** Turn it on normally, choose
+**AR-5RM**, open **Apps & firmware** and select **Back up factory radio**. It saves the channels,
+settings and calibration, and changes nothing on the radio. The button is new and has only been tested against simulated radios. If it fails, use the two
+`radio_read.py` commands [below](#with-the-command-line). If the radio already runs this project's firmware, connect
 with the CPS and use **Save CSV** on the Channels page.
 
 **2. Check the hardware ID.** Hold **8** while turning the radio on. It must read `5RHNRF`,
@@ -99,8 +100,8 @@ choose a tune on **Startup tone**. Each page has its own read and write buttons.
 ![The Startup tone page with a tune loaded](screenshots/cps-tone.png)
 
 > [!NOTE]
-> The **Flash firmware** button hasn't been tried on a real radio yet. The command-line steps
-> below have.
+> The **Flash firmware** button doesn't depend on the firmware in the radio, because it talks to the bootloader. It has
+> flashed a real UV-21R, but not a real AR-5RM yet. The command-line steps below have.
 
 The apps in this repository match the baseline firmware. On the two older files they
 always use the Night Ops colors.

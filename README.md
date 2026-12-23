@@ -38,18 +38,23 @@ the screen. Turn it off again without pressing anything else.
 
 ## Install
 
-You need a Baofeng programming cable, and Chrome or Edge.
+You need a Baofeng programming cable, a PC with Chrome or Edge, and one file. You can start from the factory firmware.
 
-1. **Back up** a radio that still has factory firmware, with the [command-line tool](docs/INSTALL.md#with-the-command-line). The CPS can't read factory firmware.
-2. Open [AR-5RM_CPS.html](AR-5RM_CPS.html), choose **AR-5RM**, and open **Apps & firmware**.
-3. **Flash mode:** with the cable in, hold both small side buttons, not PTT, and turn the radio on. The screen stays black.
-4. Select **Flash firmware** and choose the cable's port. Don't touch the radio until it's done.
-5. When the radio shows its normal screen, select **Read slots**, choose your apps and select **Write apps**.
+1. **Get the CPS:** open [AR-5RM_CPS.html](AR-5RM_CPS.html), select **Download raw file** at the top right, then open the file in Chrome or Edge.
+2. **Choose the firmware:** choose **AR-5RM** at the top and open **Apps & firmware**. The baseline is already chosen, or select **Use this UI** under another look.
+3. **Flash mode:** plug in the cable, hold both small side buttons, not PTT, and turn the radio on. The screen stays black.
+4. **Flash:** tick the box, select **Flash firmware** and choose the cable's port. Don't touch the radio until it's done.
+5. **Add the apps:** when the radio shows its normal screen, select **Read slots**, then **Standard nine** or your own choice, then **Write apps**.
+
+> [!TIP]
+> **Still on factory firmware? Save its channels and calibration first.** Turn the radio on normally and select
+> **Back up factory radio** on the same page. It doesn't save the factory firmware itself. The button is new and has only been tested against simulated radios,
+> so if it fails, use [two Python commands](docs/INSTALL.md#with-the-command-line).
 
 > [!NOTE]
-> The **Flash firmware** button hasn't been tried on a real AR-5RM yet. The [command-line steps](docs/INSTALL.md#with-the-command-line) have.
+> The CPS has flashed a real UV-21R, but not a real AR-5RM yet. The [command-line tool](docs/INSTALL.md#with-the-command-line) has, and both send the same data.
 
-Stuck? See the [full install guide](docs/INSTALL.md).
+If flashing stops partway, repeat steps 3 and 4. For anything else, see the [full install guide](docs/INSTALL.md).
 
 ## Apps
 
@@ -125,7 +130,7 @@ PTT, VOX, the TX tone key and the apps all go through this check, and no setting
 
 The CPS also works with the UV-21R, UV-5RM, UV-5RM PLUS, UV-25, UV-5RH PRO and UV-5R Mini mods, and with Yetifeng5RM
 and Kestrel. Most of that has only been tested on simulated radios, so read the radio and save a backup first. See
-[what works on each](docs/CPS.md#supported-radios-and-firmware).
+[what works on each](docs/CPS.md#supported-radios-and-firmware). Its source is in [Radio Mod CPS](https://github.com/Pyrodrifter/Radio-Mod-CPS).
 
 ## Guides
 
@@ -152,7 +157,7 @@ This is a fork of [UV-5RM Radio Mod](https://github.com/jakegarrett13-afk/UV-5RM
   settings and app slot layout
 - Modem settings researched from the UV-K5 community's
   [messenger firmware](https://github.com/kamilsss655/uv-k5-firmware-custom)
-- The CPS uses satellite.js for pass prediction. See its [MIT license](UV-5RM%20Custom%20Firmware/source-changes/vendor/satellite-LICENSE.md).
+- The CPS uses satellite.js for pass prediction. See its [MIT license](https://github.com/Pyrodrifter/Radio-Mod-CPS/blob/main/src/vendor/satellite-LICENSE.md).
 - Firmware and project code are licensed under GPL-3.0. See [LICENSE](LICENSE).
 
 Provided as is, with no warranty.

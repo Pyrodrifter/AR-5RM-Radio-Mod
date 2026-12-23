@@ -55,8 +55,8 @@ scanning. Press **#** for Recent Activity and **Menu** on a hit to listen.
 In **SATELLITE RX**, press **\*** to set the radio's UTC clock, then select a
 pass and press **Menu** to track it.
 
-To rebuild the page after a change, run `py source-changes\build_cps.py` from
-`UV-5RM Custom Firmware`.
+The page is built from the [Radio Mod CPS](https://github.com/Pyrodrifter/Radio-Mod-CPS) project. Make changes there. This
+project keeps a copy of the finished page.
 
 ## Supported radios and firmware
 
@@ -66,12 +66,12 @@ To rebuild the page after a change, run `py source-changes\build_cps.py` from
 > been tested against simulated radios. Support for the others was written from their
 > published source code. **Start by reading the radio and saving a backup.**
 
-The UV-21R project also has its own CPS, already tested on a real UV-21R.
+The UV-21R has its own edition, set to that radio and already tested on a real one.
 
 | Choose in the CPS | Firmware | Hardware ID | What the CPS can do |
 |---|---|---|---|
 | **AR-5RM** | This project | `5RHNRF` | Everything above |
-| **UV-21R NRF** | [UV-21R Radio Mod](https://github.com/Pyrodrifter/UV-21R-Radio-Mod), the sister project | `UV21NRF` | Channels, settings, side keys, appearance except animation, startup tone, apps and firmware |
+| **UV-21R NRF** | [UV-21R Radio Mod](https://github.com/Pyrodrifter/UV-21R-Radio-Mod), the sister project | `UV21NRF` | Channels, settings, side keys, appearance, startup tone, its nine apps and firmware |
 | **UV-5RM** | [UV-5RM Radio Mod](https://github.com/jakegarrett13-afk/UV-5RM-Radio-Mod) | `5RHNRFB-YP07` | Channels and bands, settings, side keys, startup picture and tone, quick messages, apps and firmware |
 | **UV-5RM PLUS** | [UV-5RM PLUS Radio Mod](https://github.com/jakegarrett13-afk/UV-5RM-PLUS-Radio-Mod) | `5RHNRF` | Same as UV-5RM |
 | **UV-25** | [UV-25 Radio Mod](https://github.com/jakegarrett13-afk/UV-25-Radio-Mod) | `UV25NRF` | Same as UV-5RM |
@@ -91,8 +91,9 @@ because they need their own flashing tools.
 
 ![Firmware for the UV-5RM, with Kestrel chosen](screenshots/cps-firmware.png)
 
-The apps built into the CPS are for the AR-5RM only. For another radio, open the `.app`
+The apps built into the CPS are for the AR-5RM and UV-21R. For another radio, open the `.app`
 files from its own project. If you open a `.BF` file yourself, the CPS refuses one it knows
-is for a different radio, but it can't recognize every file. Factory firmware isn't supported.
+is for a different radio, but it can't recognize every file. With factory
+firmware in the radio, the CPS can only back it up and flash over it.
 
 ![The CPS set to Yetifeng5RM, choosing from its 13 themes](screenshots/cps-yetifeng.png)
