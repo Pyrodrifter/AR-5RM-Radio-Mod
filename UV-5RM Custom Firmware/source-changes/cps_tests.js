@@ -844,8 +844,11 @@ test("the band lock is set here, and the TX blocked tag follows it", () => run(`
   });
   const on = freq => txAllowed({ freq, duplex: "", offset: "0" });
   radioChoice = "ar5rm";
-  assert.ok(["136.000", "156.800", "173.900", "225.500", "446.100", "519.900"].every(on), "unlocked");
-  assert.ok(!["121.500", "300.000", "530.000"].some(on), "no power calibration there");
+  assert.ok(["137.000", "156.800", "173.900", "223.500", "446.100", "519.900"].every(on), "unlocked");
+  assert.ok(!["121.500", "136.000", "136.975", "225.000", "243.000", "259.900"].some(on), "airband");
+  assert.ok(!["300.000", "530.000"].some(on), "no power calibration there");
+  const allowed = [...${JSON.stringify(fs.readFileSync(path.join(firmware, "src/device/tx_bands.rs"), "utf8"))}.split("cfg(test)")[0].matchAll(/(\\d[\\d_]+)\\.\\.=(\\d[\\d_]+)/g)];
+  assert.deepEqual(TX_BANDS.map(r => r.map(Math.round)), allowed.map(m => [1, 2].map(k => Number(m[k].replaceAll("_", "")))), "the firmware's limits");
   settingEdits.bandlock = 5;
   assert.ok(on("446.100") && !on("146.520"));
   settingEdits.bandlock = 8; assert.ok(!on("446.100"));

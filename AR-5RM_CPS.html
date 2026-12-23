@@ -1572,8 +1572,8 @@ const MAX_CHANNELS = 1000, REC = 32, TABLE_BYTES = MAX_CHANNELS * REC, SECTOR_CH
 const REQUIRED = ["Location", "Name", "Frequency", "Duplex", "Offset", "Tone", "rToneFreq", "cToneFreq", "DtcsCode", "DtcsPolarity", "RxDtcsCode", "Mode", "Skip", "Power", "Comment"];
 // The transmit plan of firmwares whose band lock this CPS doesn't set. Outside it the radio shows TX PROHIBITED.
 const TX_PLAN = [[144e6, 148e6], [222e6, 225e6], [420e6, 450e6], [462.55e6, 462.725e6], [467.55e6, 467.725e6], [151.82e6, 151.94e6], [154.57e6, 154.6e6]];
-// The AR-5RM and UV-21R transmit wherever the factory calibrated their power, unless the band lock narrows it: BandLock in radio.rs.
-const TX_BANDS = [[136e6, 174e6], [220e6, 260e6], [400e6, 520e6]], UNLOCKED = 9;
+// The AR-5RM and UV-21R transmit wherever the factory calibrated their power, except on airband (tx_bands.rs), unless the band lock narrows it (BandLock in radio.rs).
+const TX_BANDS = [[137e6, 174e6], [220e6, 224.999999e6], [400e6, 520e6]], UNLOCKED = 9;
 const BAND_LOCKS = [
   ["CE amateur", [[144e6, 146e6], [430e6, 440e6]]],
   ["FCC amateur, FRS, GMRS and MURS", TX_PLAN],
@@ -3084,7 +3084,7 @@ const SETTING_FIELDS = [
   { key: "mic", at: 66, group: 1, min: 0, max: 128, show: v => v ? String(v - 1) : "Default", label: "Microphone gain", about: "Default leaves it as the radio ships." },
   { key: "tot", at: 8, group: 1, min: 0, max: 12, show: secondsOff(15), label: "Transmit time limit", about: "Ends a transmission that runs too long." },
   { key: "txinh", at: 3, group: 1, ...ON_OFF, label: "Block transmitting", about: "The radio only receives, on every channel." },
-  { key: "bandlock", at: 29, group: 1, min: 0, max: 9, options: BAND_LOCKS.map(([name]) => name), label: "Transmit bands", about: "Unlocked is 136-174, 220-260 and 400-520 MHz, all the radio can do. The others limit it to one plan." },
+  { key: "bandlock", at: 29, group: 1, min: 0, max: 9, options: BAND_LOCKS.map(([name]) => name), label: "Transmit bands", about: "Unlocked is 137-174, 220-225 and 400-520 MHz. Airband is always blocked. The others limit it to one plan." },
   { key: "roger", at: 10, group: 1, min: 0, max: 5, options: ["Off", "Roger beep", "MDC1200 burst", "Coin", "Morse K", "Chirp"], label: "End-of-transmission sound", about: "Sent when you let go of PTT." },
   { key: "ani", at: 18, group: 1, ...ON_OFF, label: "Send my ID", about: "Sends this radio's ID when you transmit." },
 

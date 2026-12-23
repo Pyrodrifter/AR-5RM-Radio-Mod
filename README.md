@@ -9,7 +9,7 @@
 [![Firmware: Rust](https://img.shields.io/badge/firmware-Rust-4a5058)](#building-from-source)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-4a5058)](LICENSE)
 
-[**Download**](https://github.com/Pyrodrifter/AR-5RM-Radio-Mod/releases) · [Check your radio](#check-your-radio-before-flashing) · [Apps](#apps) · [Games](#games) · [CPS](#the-cps) · [Install](#install-on-ar-5rm-nrf) · [Keys](#using-the-radio) · [Radios](#supported-radios-and-firmware) · [Build](#building-from-source)
+[**Download**](https://github.com/Pyrodrifter/AR-5RM-Radio-Mod/releases) · [Check your radio](#check-your-radio-before-flashing) · [Apps](#apps) · [Games](#games) · [CPS](#the-cps) · [Install](#install-on-ar-5rm-nrf) · [Keys](#using-the-radio) · [Transmit limits](#transmit-limits) · [Radios](#supported-radios-and-firmware) · [Build](#building-from-source)
 
 </div>
 
@@ -320,6 +320,7 @@ and the FM app installed.
 | **On a real AR-5RM (v0.22), with the baseline firmware** | Flashing with the command-line tool, and transmitting on Low, Mid and High. Channels, settings and calibration stayed the same |
 | **On the same radio, with v0.2.0** | SETTINGS, TEXT, CHAN MGR, SEARCH/QT SCAN, SATELLITE RX, SCRAMBLE LAB, ARCADE, TX LAB and FM opening and closing. v0.2.0 is the same firmware limited to Low power |
 | **On real AR-5RMs, with earlier builds** | A TEXT ping and acknowledgment, FM and airband receive, broadcast FM and the day/night key |
+| **On the PC only** | The airband block: the check in the finished firmware, run on 480,000 frequencies from 0 to 1,200 MHz. The firmware with it starts on a real AR-5RM, but nobody has pressed PTT on airband to see it refuse |
 | **Simulated radios only** | The apps marked 🧪, the CPS's **Flash firmware** button, and its writes other than installing apps |
 | **Not measured** | **Transmit power.** Check it into a dummy load before using it on the air |
 
@@ -392,7 +393,7 @@ always use the Night Ops colors.
 | The CPS finds no radio | Turn the radio on to its normal screen, push the plug in fully, and close other programs that use the port. |
 | No serial port is listed | Check that the cable's driver is installed, and use Chrome or Edge. |
 | Flashing doesn't start | The screen must be black. Turn the radio off and repeat step 4, holding both side buttons before you turn it on. |
-| `TX PROHIBITED` when you press PTT | In the SETTINGS app, set `TXINH` to `OFF`. Firmware up to and including v0.2.1 sets `TXINH` to `ON` at every start. Newer builds from this source keep the setting you left. If it still says so, the frequency is outside 136-174, 220-260 and 400-520 MHz, or the radio has no factory power calibration for it. |
+| `TX PROHIBITED` when you press PTT | In the SETTINGS app, set `TXINH` to `OFF`. Firmware up to and including v0.2.1 sets `TXINH` to `ON` at every start. Newer builds from this source keep the setting you left. If it still says so, the frequency is outside the [transmit limits](#transmit-limits), or the radio has no factory power calibration for it. |
 
 ### With the command line
 
@@ -497,6 +498,27 @@ when you opened it. Don't use a repeater.
   security, so any radio with this app can read them.
 - Range and long messages have barely been tested. Most testing was short pings a few feet apart.
 
+## Transmit limits
+
+| Band | Transmit |
+|---|---|
+| 137-174 MHz | Yes |
+| 220-225 MHz | Yes |
+| 400-520 MHz | Yes |
+| **Airband**, civil (108-137 MHz) and military (225-400 MHz) | **Never.** Receive only |
+| Anything else | No |
+
+Every way to transmit goes through the same check: PTT, VOX, the TX tone key and the apps. No setting
+turns it off. `SETTINGS` → `SYSTEM` → `FLOCK`, or **Transmit bands** in the CPS, can only limit it further.
+
+> [!WARNING]
+> **The released firmware, up to and including v0.2.1, can transmit on part of the airband:** 136-137 MHz (civil) and 225-260 MHz (military), once
+> `TXINH` is off. The source here blocks both, but there is no release with the fix yet. Until then, set
+> `FLOCK` to anything but `UNLOCK`, which closes the gap, or build from source.
+
+This is the AR-5RM firmware. The [legacy UV-5RM image](#legacy-uv-5rm-installation) doesn't have the
+airband check, so keep its `FLOCK` on one of the band plans, not `UNLOCK`.
+
 ## Legal
 
 > [!IMPORTANT]
@@ -597,7 +619,7 @@ everything back to confirm it.
 py source-changes\setup_radio.py COM3 skull_logo.rgb565 64 apps
 ```
 
-**5. Turn on transmit.** Go to `SETTINGS` and set `TXINH` to off. Up to v0.2.1 it is off again after every start.
+**5. Turn on transmit.** Go to `SETTINGS`, set `FLOCK` to your band plan (this image has no airband check, so not `UNLOCK`), and set `TXINH` to off. Up to v0.2.1 it is off again after every start.
 
 **6. Load channels (optional).** Open the CPS, choose **UV-5RM**, and open your CSV on the
 **Channels** page. The tick beside each channel includes it in scans. Your radio should keep
