@@ -63,3 +63,12 @@ when you opened it. Don't use a repeater.
 - Messages have **no encryption**, and they're stored unencrypted on the radio. Scrambling isn't
   security, so any radio with this app can read them.
 - Range and long messages have barely been tested. Most testing was short pings a few feet apart.
+
+## Before you transmit
+
+You're responsible for what you transmit. The bands are in the [transmit limits](../README.md#transmit-limits).
+
+- **`TEXT` transmits on its own.** With the app open, the radio replies to any message it receives, so stay on a frequency you're licensed for. Messages aren't encrypted.
+- **Ham bands** need a license, and you must identify with your callsign. `TEXT` doesn't send one. Encrypting messages isn't allowed.
+- **FRS, GMRS and MURS:** this radio isn't type-accepted for them, so treat them as receive-only. Rules vary by country.
+- **Power hasn't been measured.** Check it into a dummy load first.
