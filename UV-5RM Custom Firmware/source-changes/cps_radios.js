@@ -52,7 +52,7 @@ const TWO_KEYS = "Hold both small side buttons next to PTT, not PTT itself, and 
 const RADIOS = {
   ar5rm: { name: "AR-5RM", layout: "ar5rm", pages: EVERY_PAGE, keys: KEY_FUNCTIONS, settings: SETTING_FIELDS, slots: 9, abi: APP_ABI,
     flash: "5RHNRF", boot: TWO_KEYS,
-    has: ["bundled", "textApp", "background", "fourThemes", "animation", "readyArt", "sideKey2", "drawing"] },
+    has: ["bundled", "textApp", "background", "fourThemes", "animation", "readyArt", "sideKey2", "drawing", "uiChoices"] },
   uv21r: { name: "UV-21R NRF", layout: "uv21r", pages: pagesWithout("drafts", "watch", "satellite"), slots: 9, abi: APP_ABI,
     keys: KEY_FUNCTIONS.filter(f => f.code !== 12), settings: settingsLike({ keys: KEY_FUNCTIONS.filter(f => f.code !== 12), bandlock: true }),
     art: { width: 128, height: 160 }, flash: "UV-21R with the NRF board",
@@ -463,6 +463,12 @@ function renderYetiThemes() {
 /* SHA-256 of the .BF files the projects publish, so one for another radio is caught before it is flashed. */
 const KNOWN_FIRMWARE = {
   "2b06c88361992a009f52ab4298a642ea01e09e3625df5350fd5e6fdc8796daf5": ["ar5rm", "the AR-5RM NRF baseline"],
+  "671946ad2a65dd564bd1ee35c6bdf31ed52f79033e19503353bee36b77268c9f": ["ar5rm", "the AR-5RM NRF baseline with the Current UI"],
+  "1593aa2017c7477b8439f0420eaa84cfa62900e3b3cf32200573c0e5ff11db1d": ["ar5rm", "the AR-5RM NRF baseline with the Clean UI"],
+  "380a7a5f68b691fd1f5a94335e005b36498c2ceda4344eeceb5bab6ac840b47e": ["ar5rm", "the AR-5RM NRF baseline with the Rounded UI"],
+  "8fb421ab404c2a5d24334ead664175235def5d5cc7a6b9b6d229ce3cf91d6d74": ["ar5rm", "the AR-5RM NRF baseline with the Original UI"],
+  "558492e4251d806c72c66a5e067e1ffe71f8644d51846d4c667b54cda7bc1dbe": ["ar5rm", "the AR-5RM NRF baseline with the Yetifeng UI"],
+  "56f75920c318087d5788fc256e222006c9b7486a6cc4b1249c9f3d3feba39f48": ["ar5rm", "the AR-5RM NRF baseline with the Kestrel UI"],
   "a6a002468e61ef3df7976ac63ab94b69570a118309aba6ffafa07902bc0693d2": ["ar5rm", "the AR-5RM NRF baseline v0.2.1, which can transmit on part of the airband"],
   "edb886a0c2bcce13923c6ab091fd3db919bd20adc51041d389ef10bb66dd0acf": ["ar5rm", "the AR-5RM NRF baseline v0.2.0, Low power only"],
   "b948bc4a58f54c1c383bb84fe2bc28ccde220f4dea5e4a80b27f4facf1058b12": ["ar5rm", "the AR-5RM NRF CLEAN build"],
@@ -482,7 +488,7 @@ const KNOWN_FIRMWARE = {
 /* Firmware the CPS can download. Each is one exact file: the commit fixes which, and size and SHA-256 are checked, so
    a project's later change can't slip in unseen. To offer a newer one, update its line here and in KNOWN_FIRMWARE. */
 const FIRMWARE_FILES = [
-  { id: "ar5rm", name: "AR-5RM Clean", by: "this project", date: "2026-11-08", about: "The earlier design. Current apps open in the Night Ops colors.",
+  { id: "ar5rm", name: "AR-5RM Clean, November", by: "this project", date: "2026-11-08", about: "Older firmware without the airband block. For its look, use the Clean UI above. Current apps open in the Night Ops colors.",
     file: "AR-5RM_NRF_CLEAN.BF", size: 60692, sha: "b948bc4a58f54c1c383bb84fe2bc28ccde220f4dea5e4a80b27f4facf1058b12",
     repo: "Pyrodrifter/AR-5RM-Radio-Mod", commit: "f9448124ff826b0f601a2dae7a6c48dc88e42d8b", path: "AR-5RM Firmware/AR-5RM_NRF_CLEAN.BF" },
   { id: "ar5rm", name: "AR-5RM Rounded", by: "this project", date: "2026-11-07", about: "The first release. Current apps open in the Night Ops colors.",

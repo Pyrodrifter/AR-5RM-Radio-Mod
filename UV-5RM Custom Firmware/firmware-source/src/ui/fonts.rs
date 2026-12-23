@@ -6,7 +6,16 @@ use embedded_graphics::geometry::Size;
 use embedded_graphics::image::ImageRaw;
 use embedded_graphics::mono_font::{mapping::ASCII, DecorationDimensions, MonoFont};
 
+#[cfg(not(feature = "ui-rounded"))]
 pub(crate) use embedded_graphics::mono_font::ascii::FONT_9X18;
+
+/// Nunito ExtraBold drawn into the 9x18 font's cells, with its metrics.
+/// Attribution and terms are in looks/rounded/Nunito-OFL.txt.
+#[cfg(feature = "ui-rounded")]
+pub(crate) const FONT_9X18: MonoFont = MonoFont {
+    image: ImageRaw::new(include_bytes!("looks/rounded/rounded_9x18.raw"), 144),
+    ..embedded_graphics::mono_font::ascii::FONT_9X18
+};
 
 pub(crate) const FONT_6X10: MonoFont = MonoFont {
     image: ImageRaw::new(include_bytes!("font_6x10.raw"), 96),

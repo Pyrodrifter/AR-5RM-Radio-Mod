@@ -52,6 +52,20 @@ if baseline.is_file():
     bundled_fw = {'name': 'AR-5RM NRF baseline', 'sha256': hashlib.sha256(raw).hexdigest(),
                   'b64': base64.b64encode(raw).decode('ascii')}
     page = page.replace('"__BASELINE_FIRMWARE__"', json.dumps(json.dumps(bundled_fw)))
+    # The firmware with each UI, made by build_uis.py. They have the hold 7 and hold 9 keys, which the baseline doesn't.
+    shots = json.loads((source_changes / 'ui_shots.json').read_text(encoding='utf-8'))
+    choices = []
+    for ui, name, by, theme, about in [
+            ('current', 'Current', 'this project, December 2026', 'NIGHT OPS', 'Brackets around the side in use, symbols for power, bandwidth and tones, and a numbered signal meter.'),
+            ('clean', 'Clean', 'this project, November 2026', 'CLEAN BLUE', 'Plain panels with large, thin digits. Power, tone and shift are written out.'),
+            ('rounded', 'Rounded', 'this project, November 2026', 'CLASSIC RED', 'Bold rounded letters, filled labels and a solid bar for the selected row.'),
+            ('original', 'Original', 'jakegarrett13-afk, UV-5RM Radio Mod', 'ORIGINAL RED', 'The UI this firmware started with: both sides always shown, and your startup picture behind the menus.'),
+            ('yetifeng', 'Yetifeng', 'bryceroyal, Yetifeng5RM', 'YETIFENG', 'Huge digits for the side in use, with its band, step and tones below, and menus in large letters.'),
+            ('kestrel', 'Kestrel', 'polystirenman, UV-5RM-Kestrel', 'KESTREL', 'A card for each side. With dual watch off, the second card shows six settings instead.')]:
+        raw = (baseline.parent / f'AR-5RM_UI_{ui.upper()}.BF').read_bytes()
+        choices.append({'id': ui, 'name': name, 'by': by, 'theme': theme, 'about': about, 'shots': shots[ui],
+                        'sha256': hashlib.sha256(raw).hexdigest(), 'b64': base64.b64encode(raw).decode('ascii')})
+    page = page.replace('"__UI_CHOICES__"', json.dumps(json.dumps(choices)))
 print(f"Bundled {len(catalog)} app packages" + (" and the baseline firmware" if baseline.is_file() else ""))
 vendor = source_changes / 'vendor'
 orbit = '/*\n' + (vendor / 'satellite-LICENSE.md').read_text(encoding='utf-8') + '\n*/\n'

@@ -109,6 +109,10 @@ const STATES: &[State] = &[
         vfo(a, 162_550_000);
         a.sides[1].modulation = Modulation::Usb;
     }),
+    ("name_freq", |a, r| {
+        long_name(a, 0);
+        r.settings.channel_display_mode = 2;
+    }),
     ("dtmf", |a, _| {
         channel(a, 0);
         a.pinned.dtmf = Some(&[1, 2, 3, 10, 14, 15]);
@@ -201,6 +205,59 @@ pub fn animations(dir: &Path) -> bool {
     ok
 }
 
+/// A menu with long rows, values and one being typed.
+struct Rows;
+
+impl ui::list::ListSource for Rows {
+    fn row_count(&mut self) -> usize {
+        10
+    }
+    fn read_flash(&mut self, addr: u32, buf: &mut [u8]) {
+        nor_read_into(addr, buf);
+    }
+    fn label(&mut self, index: usize, w: &mut dyn core::fmt::Write) {
+        let labels = ["POWER", "CHANNEL DISPLAY", "NAME", "SQUELCH", "", "BACKLIGHT TIME", "STEP", "TONE", "MODE", "LAST"];
+        w.write_str(labels[index]).ok();
+    }
+    fn value(&mut self, index: usize, w: &mut dyn core::fmt::Write) -> bool {
+        let values = ["HIGH", "NAME+FREQ", "MOUNTAIN RPT", "3", "146.52000", "ALWAYS ON", "12.5K", "", "FM", "OFF"];
+        w.write_str(values[index]).ok();
+        !values[index].is_empty()
+    }
+    fn cursor(&mut self, index: usize) -> Option<usize> {
+        matches!(index, 2 | 4).then_some(2)
+    }
+}
+
+/// Walks through `Rows`, comparing each step with a fresh draw.
+fn menu(t: u8, shot: &dyn Fn(String)) -> bool {
+    let mut running = ui::list::Cache::new();
+    let mut last: Option<Vec<u16>> = None;
+    let mut ok = true;
+    for (step, (selected, arrows)) in [(0, false), (1, false), (1, true), (2, false), (4, false), (5, true), (9, false), (8, true), (0, true)].into_iter().enumerate() {
+        if let Some(fb) = last.take() {
+            emu().fb = fb;
+        }
+        ui::list::draw_list(emu(), "TEST MENU", &mut Rows, selected, arrows, &mut running);
+        let stepped = emu().fb.clone();
+        // Over two colours, so a pixel left unpainted differs from one of them.
+        let [fresh, other] = [0xF81F, 0x07E0].map(|under| {
+            emu().fb.fill(under);
+            ui::list::draw_list(emu(), "TEST MENU", &mut Rows, selected, arrows, &mut ui::list::Cache::new());
+            emu().fb.clone()
+        });
+        if t == 0 {
+            shot(format!("list_{step}"));
+        }
+        if stepped != fresh || fresh != other {
+            println!("  FAIL  menu step {step}: differs from a fresh draw");
+            ok = false;
+        }
+        last = Some(stepped);
+    }
+    ok
+}
+
 /// Returns whether every incremental draw matched a fresh one.
 pub fn screens(dir: &Path) -> bool {
     std::fs::create_dir_all(dir).ok();
@@ -240,6 +297,7 @@ pub fn screens(dir: &Path) -> bool {
         shot(format!("scan{t}_range"));
         modes::draw_menu(emu(), &mut app, &mut ui::list::Cache::new());
         shot(format!("modes{t}"));
+        ok &= menu(t, &shot);
         modes::draw_range(emu(), &mut app, &mut modes::RangeCache::new());
         shot(format!("range{t}_start"));
         app.pinned.range_typed = "147.5--";

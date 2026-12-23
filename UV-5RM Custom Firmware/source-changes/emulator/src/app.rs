@@ -403,6 +403,9 @@ impl App<'_> {
 
     // ---- what ui/standby.rs reads, mirroring app/mod.rs ----
 
+    pub fn settings(&self) -> &Settings {
+        &self.settings
+    }
     pub fn storage_mut(&mut self) -> &mut Storage {
         &mut self.storage
     }
