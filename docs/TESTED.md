@@ -1,0 +1,14 @@
+# What has been tested
+
+[Back to the README](../README.md)
+
+What has run on a real radio, and what hasn't.
+
+| Status | What |
+|---|---|
+| **On a real AR-5RM (v0.22), with the baseline firmware** | Flashing with the command-line tool, and transmitting on Low, Mid and High. Channels, settings and calibration stayed the same |
+| **On the same radio, with v0.2.0** | SETTINGS, TEXT, CHAN MGR, SEARCH/QT SCAN, SATELLITE RX, SCRAMBLE LAB, ARCADE, TX LAB and FM opening and closing. v0.2.0 is the same firmware limited to Low power |
+| **On real AR-5RMs, with earlier builds** | A TEXT ping and acknowledgment, FM and airband receive, broadcast FM and the day/night key |
+| **With PTT, into a dummy load** | The airband block, in v0.2.2: the radio refuses to transmit on 136-137 and 225-260 MHz, and an SDR saw nothing there. The check in the finished firmware was also run on 480,000 frequencies from 0 to 1,200 MHz |
+| **Simulated radios only** | The apps marked 🧪, the CPS's **Flash firmware** button, and its writes other than installing apps |
+| **Not measured** | **Transmit power.** Check it into a dummy load before using it on the air |
