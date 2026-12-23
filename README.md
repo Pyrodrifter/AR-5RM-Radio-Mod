@@ -49,10 +49,16 @@
 
 <img src="docs/screenshots/startup-animations-3d-2.gif" width="760" alt="More 3D startup animations: Turkey, Pipes, Dolphin and Warp">
 
+<img src="docs/screenshots/startup-animations-3d-3.gif" width="760" alt="Modern and arty startup animations: Silk, Liquid, Ripple, Letters, Mobile, Tiles, Crane, One line, Hologram, Ink and Kaleidoscope">
+
+<img src="docs/screenshots/startup-animations-3d-4.gif" width="760" alt="Art startup animations: Paper sea, Starry, Boogie, Op art, Cut outs, Koi, Threads, Bloom and Stairs">
+
+<img src="docs/screenshots/startup-animations-3d-5.gif" width="760" alt="Art startup animations: Fuji, Pop art, Zen, Jellyfish, Golden tree, Deco, Circles, Lanterns, Whale and Soft clock">
+
 <img src="docs/screenshots/startup-pictures-3d.png" width="760" alt="3D startup pictures: Handheld, Sky island, Vacuum tubes, Dish array, Rover, Table radio, Meadow and Aquarium">
 
 <img src="docs/screenshots/startup-pictures-3d-2.png" width="760" alt="More 3D startup pictures: Eco city, Arcade cabinet, Submarine and Lava lamps">
-<br><sub>14 animations and 22 pictures are built into the CPS, or use your own</sub>
+<br><sub>44 animations and 22 pictures are built into the CPS, or use your own</sub>
 </div>
 
 ## Apps
@@ -209,7 +215,7 @@ choose the radio yourself before writing apps or firmware.
 | **Channels** | Edit channels, change many at once, choose which are scanned, and import or export a CHIRP CSV. On firmware with bands, also edit the bands and which channels are in each. |
 | **Radio settings** | Everything the radio's own settings menu changes, except battery calibration and the device ID. **Transmit bands** is the band lock. |
 | **Side keys** | Choose what the side keys and the BAND key do. |
-| **Appearance** | Startup picture, menu background, themes and startup animation. Twenty-two pictures and fourteen animations are built in, or use your own. Pictures are fitted to the radio's screen. Themes can be edited, saved and shared as files. |
+| **Appearance** | Startup picture, menu background, themes and startup animation. Twenty-two pictures and forty-four animations are built in, or use your own. Pictures are fitted to the radio's screen. Themes can be edited, saved and shared as files. |
 | **Startup tone** | Load a built-in tune, including one made for each of the built-in pictures and animations, import MIDI or RTTTL, or type notes, and hear it first. Up to 48 single notes and rests. |
 | **Text messages** | Up to eight drafts for the TEXT app, or the ten quick messages on firmware that has them. Up to 50 plain characters each. |
 | **Scan lists** | Up to six named lists of up to 32 channels for RADIO WATCH, for example `Local: 1, 3, 5-9`. The first write replaces SPECTRUM. |

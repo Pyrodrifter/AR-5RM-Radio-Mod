@@ -602,8 +602,282 @@ def warp(radio, w, h):
     return out
 
 
+def solid_pixels(models, power=.5):
+    return np.concatenate([c[a > power] for c, a in models.values()])
+
+
+def silk(radio, w, h):
+    models = model_frames("silk", radio)
+    found = pick(solid_pixels(models), 12)
+    pal = with_colors(dict(n0=(10, 8, 40), n1=(34, 18, 84), white=(255, 255, 255), ink=(16, 8, 50)), found)
+    out = []
+    for f in range(FRAMES):
+        a = Art(w, h, pal, "n0")
+        a.ramp(a.y / h, ["n0", "n1"])
+        lay(a, models[f], found)
+        bold_name(a, radio, h // 2 - 6, "ink", "white", "white", move=drop(f, 34, 2, h // 2 + 8))
+        out.append(a)
+    return out
+
+
+def liquid(radio, w, h):
+    models = model_frames("liquid", radio)
+    found = pick(solid_pixels(models), 10)
+    pal = with_colors(dict(n0=(8, 6, 24), n1=(26, 14, 66), n2=(70, 34, 140), white=(255, 255, 255), pink=(255, 176, 226), ink=(8, 6, 24)), found)
+    out = []
+    for f in range(FRAMES):
+        a = Art(w, h, pal, "n0")
+        a.ramp(np.clip(1.1 - np.hypot(a.x - w / 2, a.y - h * .42) / (w * .6), 0, 1) * (.75 + .25 * math.sin(f * .2)), ["n0", "n1", "n2"])
+        lay(a, models[f], found)
+        bold_name(a, radio, h - 16, "ink", "white", "pink", move=drop(f, 40, 2, 26))
+        out.append(a)
+    return out
+
+
+def ripple(radio, w, h):
+    models = model_frames("ripple", radio)
+    found = pick(solid_pixels(models), 11)
+    pal = with_colors(dict(n0=(4, 6, 24), n1=(12, 22, 70), white=(255, 255, 255), mint=(150, 255, 214), ink=(4, 6, 24)), found)
+    out = []
+    for f in range(FRAMES):
+        a = Art(w, h, pal, "n0")
+        a.ramp(np.clip(1 - a.y / (h * .4), 0, 1), ["n0", "n1"])
+        lay(a, models[f], found)
+        bold_name(a, radio, h - 17, "ink", "white", "mint", move=drop(f, 32, 2, h))
+        out.append(a)
+    return out
+
+
+def letters(radio, w, h):
+    """The name is in the model itself."""
+    models = model_frames("letters", radio)
+    found = pick(solid_pixels(models), 14)
+    pal = with_colors(dict(s0=(196, 178, 255), s1=(255, 214, 236)), found)
+    out = []
+    for f in range(FRAMES):
+        a = Art(w, h, pal, "s0")
+        a.ramp(a.y / (h * .55) - .012 * f + .3, ["s0", "s1"])
+        lay(a, models[f], found)
+        out.append(a)
+    return out
+
+
+def mobile(radio, w, h):
+    models = model_frames("mobile", radio)
+    found = with_these(solid_pixels(models), 9, (28, 28, 32), (226, 44, 36), (250, 192, 30), (36, 88, 190))
+    pal = with_colors(dict(wall=(246, 238, 222), lit=(255, 250, 238), shade=(222, 210, 192)), found)
+    out = []
+    for f in range(FRAMES):
+        a = Art(w, h, pal, "wall")
+        a.ramp(np.clip(1.15 - np.hypot(a.x - w * .3, a.y - h * .25) / (w * .8), 0, 1), ["wall", "lit"])
+        cover = models[f][1] > .5                             # its shadow on the wall
+        cast = np.zeros_like(cover)
+        cast[4:, 5:] = cover[:-4, :-5]
+        a.fill(cast, "shade")
+        lay(a, (models[f][0], np.where(models[f][1] > .3, 1, 0)), found)
+        out.append(a)
+    return out
+
+
+def tiles(radio, w, h):
+    models = model_frames("tiles", radio)
+    found = pick(solid_pixels(models), 13)
+    pal = with_colors(dict(ink=(28, 28, 36), cream=(250, 240, 218)), found)
+    out = []
+    for f in range(FRAMES):
+        a = Art(w, h, pal, "ink")
+        lay(a, models[f], found)
+        t = min(1, max(0, (f - 40) / 6))                      # a paper strip slides in with the name on it
+        y = h * 5 // 8 if h > w else h // 2 + 8
+        if t:
+            edge = round(w * (1 - (1 - t) ** 2))
+            strip = a.x < edge
+            a.fill(strip & (a.y >= y - 9) & (a.y <= y + 8), "ink")
+            a.fill(strip & (a.y >= y - 8) & (a.y <= y + 7), "cream")
+            if f >= 46:
+                a.logo(radio, (w - logo_width(radio)) // 2, y - 6, "ink", "ink", letters=1 + (f - 46) // 2)
+        out.append(a)
+    return out
+
+
+def crane(radio, w, h):
+    models = model_frames("crane", radio)
+    found = with_these(solid_pixels(models), 11, (255, 252, 246), (226, 58, 52), (206, 196, 214))
+    pal = with_colors(dict(s0=(120, 176, 200), s1=(250, 222, 196), s2=(255, 196, 160), sun=(240, 84, 66), cloud=(255, 244, 230)), found)
+    out = []
+    for f in range(FRAMES):
+        a = Art(w, h, pal, "s0")
+        a.ramp(a.y / (h * .55), ["s0", "s1", "s2"])
+        a.disc(w * .52, h * (.25 if h > w else .3), w * (.24 if h > w else .19), "sun")
+        for k, (y, long, speed) in enumerate(((.1, 20, .5), (.27, 26, .3))):
+            x = (w * (.2 + .6 * k) - f * speed) % (w + 40) - 30
+            for row, cut in ((0, 5), (1, 1), (2, 0)):
+                a.rect(x + cut, int(h * y) + row, x + long - cut * 1.5, int(h * y) + row, "cloud")
+        lay(a, models[f], found)
+        out.append(a)
+    return out
+
+
+def one_line(radio, w, h):
+    models = model_frames("one-line", radio)
+    found = np.array([(240, 132, 92), (74, 150, 146), (246, 196, 84), (30, 28, 40), (226, 52, 48)], float) / 255
+    pal = with_colors(dict(paper=(250, 242, 226), mix1=(150, 86, 70), mix2=(52, 90, 94)), found)
+    out = []
+    for f in range(FRAMES):
+        a = Art(w, h, pal, "paper")
+        color, cover = models[f]
+        a.a = np.where(cover > .5, np.array([a.index[f"m{i}"] for i in range(5)], np.uint8)[nearest(color, found)], a.a)
+        dark = (color.max(-1) < .5) & (cover > .22)           # keeps the thin line whole
+        a.fill(dark, "m3")
+        a.fill((a.a == a.index["m4"]) & (((color - found[4]) ** 2).sum(-1) > .02), "m3")   # only the earring is red
+        out.append(a)
+    return out
+
+
+def hologram(radio, w, h):
+    models = model_frames("hologram", radio)
+    found = pick(solid_pixels(models), 9)
+    pal = with_colors(dict(n0=(2, 4, 16), n1=(6, 18, 50), n2=(12, 44, 92), n3=(24, 90, 140), star=(130, 240, 255)), found)
+    rnd = random.Random(8)
+    dust = [(rnd.uniform(-.3, .3), rnd.random(), rnd.uniform(.5, 1.2)) for _ in range(26)]
+    foot = np.array([m[1][-h // 5:].max(0) > .5 for m in models.values()]).any(0).nonzero()[0]
+    cx, half = (foot[0] + foot[-1]) / 2, (foot[-1] - foot[0]) / 2 * .8
+    base = h * .9
+    out = []
+    for f in range(FRAMES):
+        a = Art(w, h, pal, "n0")
+        up = np.clip((base - a.y) / base, 0, 1)
+        cone = np.abs(a.x - cx) < half * (1 + .45 * up)
+        glow = min(1, f / 10) * (.88 + .12 * math.sin(f * 1.7))
+        a.ramp(np.where(cone & (a.y < base), (1 - up) ** 1.3 * glow, 0), ["n0", "n1", "n2", "n3"])
+        for x, y, speed in dust:
+            q = (y + f * speed / 50) % 1
+            if q < f / 24:
+                a.put(cx + x * half * 5 * (1 + .4 * q), base - q * base, "star" if q < .6 else "n3")
+        lay(a, models[f], found)
+        if f in (39, 40, 52):                                 # it flickers
+            a.a[h // 3:h // 3 + 6] = np.roll(a.a[h // 3:h // 3 + 6], 3, 1)
+        out.append(a)
+    return out
+
+
+def ink(radio, w, h):
+    models = model_frames("ink", radio)
+    found = pick(solid_pixels(models), 13)
+    pal = with_colors(dict(paper=(246, 238, 220), white=(255, 255, 255), ink=(10, 12, 40)), found)
+    rnd = random.Random(3)
+    wave = [(k, rnd.uniform(.04, .1), rnd.uniform(0, 6.28)) for k in (2, 3, 5, 7, 11)]
+    out = []
+    for f in range(FRAMES):
+        a = Art(w, h, pal, "paper")
+        angle = np.arctan2(a.y - h / 2, a.x - w / 2)          # one drop, spreading over the paper
+        shape = 1 + sum(s * np.sin(k * angle + p + f * .05) for k, s, p in wave)
+        lay(a, models[f], found, np.hypot(a.x - w / 2, a.y - h / 2) < (2 + 1.0 * f ** 1.25) * shape)
+        bold_name(a, radio, h // 2 - 6, "ink", "white", "white", move=drop(f, 38, 2, h // 2 + 8))
+        out.append(a)
+    return out
+
+
+def kaleidoscope(radio, w, h):
+    models = model_frames("kaleidoscope", radio)
+    found = with_these(solid_pixels(models), 14, (12, 10, 20), (20, 40, 130), (230, 44, 80), (255, 180, 40), (20, 160, 170), (124, 50, 180), (255, 240, 210))
+    pal = with_colors(dict(dark=(6, 6, 14)), found)
+    out = []
+    for f in range(FRAMES):
+        a = Art(w, h, pal, "dark")
+        lay(a, models[f], found, np.hypot(a.x - w / 2 + .5, a.y - h / 2 + .5) < 3 + f * f * .28)
+        out.append(a)
+    return out
+
+
+def flat_art(name, colors):
+    """For flat colors: each pixel takes the color most of it has, so edges don't mix into a third one."""
+    def draw(radio, w, h):
+        found = np.array(colors, float) / 255
+        pal = with_colors({}, found)
+        out = []
+        for f in range(FRAMES):
+            a = Art(w, h, pal, "m0")
+            near = nearest(load(name, radio, f)[0], found)
+            votes = np.stack([(near == i).reshape(h, K, w, K).sum((1, 3)) for i in range(len(found))], -1)
+            a.a = votes.argmax(-1).astype(np.uint8)
+            out.append(a)
+        return out
+    return draw
+
+
+def canvas(name, k=15, fixed=(), back=((0, 0, 0), (0, 0, 0)), power=.5):
+    """For the plain art: the model on a two-color ground, in its own best colors."""
+    def draw(radio, w, h):
+        models = model_frames(name, radio)
+        some = solid_pixels(models)
+        found = with_these(some, k, *fixed) if fixed else pick(some, k)
+        pal = with_colors(dict(b0=back[0], b1=back[1]), found)
+        out = []
+        for f in range(FRAMES):
+            a = Art(w, h, pal, "b0")
+            if back[0] != back[1]:
+                a.ramp(a.y / h, ["b0", "b1"])
+            color, cover = models[f]
+            lay(a, (color, np.where(cover > power, 1, 0)), found)
+            out.append(a)
+        return out
+    return draw
+
+
+def pop_art(radio, w, h):
+    """Four prints of the same radio, and the inks keep changing places."""
+    inks = dict(ink=(24, 20, 40), white=(255, 250, 236), red=(236, 44, 60), pink=(255, 130, 180), yellow=(255, 214, 40), blue=(30, 90, 220), sky=(80, 206, 236), green=(40, 180, 110), violet=(120, 50, 190), orange=(255, 136, 36))
+    prints = [("yellow", "orange", "blue", "sky", "red"), ("sky", "white", "red", "pink", "yellow"), ("pink", "red", "violet", "yellow", "sky"), ("green", "yellow", "orange", "white", "pink"),
+              ("orange", "yellow", "green", "white", "violet"), ("violet", "pink", "sky", "white", "yellow")]        # ground, dots, body, light, screen
+    pw, ph = w // 2, h // 2
+    out = []
+    for f in range(FRAMES):
+        a = Art(w, h, inks, "ink")
+        color, cover = shrink(*load("pop-art", radio, f), K * 2)
+        level = color @ np.array((.3, .59, .11))
+        solid, shine = cover > .5, (color[..., 1] > .6) & (color[..., 0] < .55)
+        for q in range(4):
+            x0, y0 = q % 2 * pw, q // 2 * ph
+            ground, dots, body, light, screen = prints[(q + (f + q * 4) // 16) % 6]
+            part = np.full((ph, pw), a.index[ground], np.uint8)
+            yy, xx = np.mgrid[0:ph, 0:pw]
+            step = yy // 2 % 2
+            part[(yy % 2 == 0) & ((xx + 2 * step + f) % 4 < 1 + (yy > ph * .55))] = a.index[dots]
+            slip = np.roll(solid, 1, 1)                       # the inks never quite line up
+            part[slip] = a.index[body]
+            part[solid] = a.index["ink"]
+            part[solid & (level > .115)] = a.index[body]
+            part[solid & (level > .26)] = a.index[light]
+            part[solid & shine] = a.index[screen]
+            a.a[y0:y0 + ph, x0:x0 + pw] = part
+        out.append(a)
+    return out
+
+
+ART = {"paper-sea": canvas("paper-sea", 14, ((250, 246, 232), (232, 74, 56), (18, 36, 74)), ((255, 176, 150), (255, 224, 190))),
+       "starry": canvas("starry", 15, ((255, 250, 200), (255, 222, 92), (16, 26, 78), (12, 26, 34), (24, 54, 46))),
+       "boogie": flat_art("boogie", ((22, 22, 26), (222, 36, 32), (24, 72, 168), (250, 206, 26), (206, 208, 206), (248, 244, 234))),
+       "op-art": canvas("op-art", 14, ((248, 242, 228), (18, 18, 26), (255, 196, 60), (214, 40, 60), (110, 220, 214), (30, 50, 150))),
+       "cut-outs": flat_art("cut-outs", ((250, 190, 40), (232, 84, 60), (38, 110, 90), (246, 150, 170), (30, 66, 150), (240, 232, 212), (20, 24, 40), (250, 236, 206), (232, 44, 44))),
+       "koi": canvas("koi", 15, ((250, 170, 196), (255, 226, 232), (252, 206, 70))),
+       "threads": canvas("threads", 12, ((250, 240, 220), (90, 226, 230), (236, 60, 130)), ((14, 10, 34), (44, 22, 70)), .2),
+       "bloom": canvas("bloom", 15),
+       "stairs": canvas("stairs", 13, ((232, 60, 50), (92, 62, 120)), ((132, 190, 206), (255, 226, 206))),
+       "fuji": canvas("fuji", 12, ((252, 238, 206), (186, 72, 52), (250, 246, 238), (244, 150, 170), (44, 84, 86), (52, 34, 44)), ((58, 110, 140), (246, 206, 170))),
+       "pop-art": pop_art,
+       "zen": canvas("zen", 15, ((214, 62, 40), (240, 130, 50), (92, 138, 70))),
+       "jellyfish": canvas("jellyfish", 13, ((255, 120, 210), (90, 230, 230), (255, 170, 90), (255, 220, 240)), ((8, 30, 74), (4, 6, 26)), .35),
+       "golden-tree": canvas("golden-tree", 11, ((246, 190, 66), (255, 232, 150), (186, 116, 40), (36, 110, 150), (250, 246, 230), (20, 18, 34)), ((22, 14, 40), (66, 26, 56)), .4),
+       "deco": canvas("deco", 14, ((16, 30, 46), (24, 70, 84), (236, 180, 76), (255, 230, 164), (190, 96, 50), (10, 16, 28))),
+       "circles": flat_art("circles", ((232, 64, 48), (250, 190, 50), (40, 90, 170), (246, 236, 214), (70, 164, 140), (240, 130, 60), (110, 50, 110), (150, 200, 226), (30, 34, 60), (244, 150, 170))),
+       "lanterns": canvas("lanterns", 13, ((255, 250, 200), (255, 206, 90), (250, 130, 50), (190, 60, 50), (8, 8, 24)), ((8, 8, 34), (74, 40, 96)), .4),
+       "whale": canvas("whale", 13, ((255, 240, 200), (250, 250, 255), (104, 164, 232), (60, 104, 196), (20, 22, 40)), ((12, 14, 50), (92, 66, 140)), .3),
+       "soft-clock": canvas("soft-clock", 13, ((130, 206, 226), (30, 28, 54), (250, 196, 70), (224, 52, 60)), ((70, 120, 170), (255, 224, 160)))}
 ANIMATIONS = {"blocks": blocks, "night-drive": night_drive, "orbit": orbit, "power-on": power_on, "strike": strike, "aero": aero,
-              "turkey": turkey, "pipes": pipes, "dolphin": dolphin, "warp": warp}
+              "turkey": turkey, "pipes": pipes, "dolphin": dolphin, "warp": warp,
+              "silk": silk, "liquid": liquid, "ripple": ripple, "letters": letters, "mobile": mobile, "tiles": tiles, "crane": crane,
+              "one-line": one_line, "hologram": hologram, "ink": ink, "kaleidoscope": kaleidoscope, **ART}
 PICTURES = ["handheld", "sky-island", "vacuum-tubes", "dish-array", "rover", "table-radio", "meadow", "aquarium",
             "eco-city", "arcade-cabinet", "submarine", "lava-lamps"]
 

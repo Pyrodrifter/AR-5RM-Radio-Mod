@@ -337,6 +337,217 @@ def warp():
     return t.line("A5/6 -/1 A5/2 -/1 E6/8 D6/4 C6/4 E6/12")
 
 
+def silk():
+    t = Tune()                                                 # a slow wave, up and over
+    for note in ("D5", "F#5", "A5", "C#6", "A5", "F#5", "E5", "G5", "B5", "D6", "B5", "G5"):
+        t.play(note, 5)
+    t.until(34 * FRAME)
+    for note in ("A4", "D5", "E5", "F#5", "A5", "D6"):         # the name lands a letter at a time
+        t.play(note, 4)
+    return t.line("C#6/6 D6/20")
+
+
+def liquid():
+    t, rnd = Tune(), random.Random(4)
+    for _ in range(9):                                         # blips of drops running together
+        low = rnd.randint(16, 30)
+        t.play(low, 1).play(low + 5, 1).play(low + 9, 2).rest(5)
+    t.until(43 * FRAME)
+    return t.line("B4/4 E5/4 G#5/4 B5/4 D#6/6 E6/18")
+
+
+def ripple():
+    t = Tune()
+    for ring_, notes in enumerate(("E6 B5 G5 E5", "D6 A5 F#5 D5", "E6 C6 A5 E5", "D6 B5 G5 D5")):   # one wave every 16 frames, dying away
+        t.until(ring_ * 8 * FRAME)
+        for note in notes.split():
+            t.play(note, 3).rest(1)
+    t.until(32 * FRAME + 6)
+    for note in ("G4", "B4", "D5", "E5", "G5", "B5"):
+        t.play(note, 4)
+    return t.line("D6/6 E6/20")
+
+
+def letters():
+    t, lands = Tune(), sorted([(3 + i * 6, k) for i, k in enumerate(("C5", "E5", "G5"))] + [(21 + i * 6, k) for i, k in enumerate(("A5", "C6", "E6"))])
+    for note in range(45, 21, -4):                             # the first one whistles down
+        t.play(note, 1)
+    for f, note in lands:                                      # a bump and a note as each one hits the floor
+        t.until(f * FRAME).play(6, 1).play(note, 5)
+    t.until(45 * FRAME)
+    for note in ("C5", "E5", "G5", "C6", "E6"):                # the wave that runs through them
+        t.play(note, 2).rest(1)
+    return t.line("D6/4 E6/14")
+
+
+def mobile():
+    return Tune().line("E5/8 B5/10 -/4 F#5/8 C#6/8 -/4 G#5/6 E5/10 -/4 B4/8 F#5/10 -/4 C#5/8 G#5/8 B5/6 E5/20")
+
+
+def tiles():
+    t = Tune()
+    for start, scale in ((4, ("C5", "E5", "G5", "B5", "D6")), (24, ("A4", "C5", "E5", "G5", "B5")), (43, ("F5", "A5", "C6", "E6"))):
+        t.until(start * FRAME) if start > 4 else t.line("C5/2 -/2 G4/2 -/2")
+        for i, note in enumerate(scale):                       # a click, then its note, as each row turns
+            t.play(40, 1).play(note, 3)
+            t.rest(1) if i % 2 else None
+    t.until(54 * FRAME)
+    return t.line("C6/2 -/1 C6/2 -/1 E6/12")
+
+
+def crane():
+    """In the old Japanese scale, a beat of the wings at a time."""
+    return Tune().line("E5/8 F5/4 A5/12 B5/4 C6/4 B5/8 A5/4 F5/4 E5/12 -/4 A4/4 B4/4 E5/8 F5/4 A5/8 B5/8 E6/20")
+
+
+def one_line():
+    return Tune().line("A4/4 C5/4 E5/6 G5/8 F#5/4 D5/4 E5/8 -/2 C5/4 E5/4 A5/6 C6/8 B5/4 G5/4 E5/8 -/4 F#5/4 G#5/4 B5/6 E6/2 -/4 E6/1 -/3 E6/1 -/3 A5/14")
+
+
+def hologram():
+    t = Tune()
+    for i in range(16):                                        # it builds up, a little higher each time
+        t.play(12 + 2 * i, 2).play(17 + min(27, 2 * i), 2).rest(1) if i % 2 else t.play(12 + 2 * i, 3)
+    t.until(39 * FRAME).line("A5/1 -/1 A5/1 -/3 E5/4 A5/4 C#6/4 -/6")
+    t.until(52 * FRAME)
+    return t.line("E6/1 -/1 E6/1 -/1 A5/4 E6/12")
+
+
+def ink():
+    t = Tune().line("E6/1 -/3")                                # the drop
+    for note, long in (("A4", 6), ("D#5", 6), ("C5", 6), ("F#5", 6), ("E5", 8), ("A5", 6), ("G5", 6), ("C6", 6), ("B5", 8), ("F#5", 8)):
+        t.play(note, long)
+    t.until(38 * FRAME)
+    for note in ("A4", "C5", "E5", "G5", "B5", "D6"):
+        t.play(note, 4)
+    return t.line("C6/4 E6/18")
+
+
+def kaleidoscope():
+    t, around = Tune(), ("E5", "B5", "G5", "D6", "A5", "E6", "C6", "G5")
+    for i in range(40):                                        # a music box, turning
+        t.play(around[(i * 3 + i // 8) % 8], 3 if i < 32 else 2)
+    return t.play("E6", 12)
+
+
+def paper_sea():
+    return Tune().line("G4/6 B4/4 D5/6 E5/8 D5/4 B4/4 A4/8 -/2 A4/6 C5/4 E5/6 G5/8 E5/4 C5/4 B4/8 -/2 D5/6 G5/8 B5/6 G5/14")
+
+
+def starry():
+    return Tune().line("B4/6 E5/6 G5/6 F#5/12 B4/6 E5/6 A5/6 G5/12 E5/6 G5/6 C6/6 B5/12 -/4 F#5/6 G5/4 E6/16")
+
+
+def boogie():
+    t = Tune()
+    for i in range(6):                                         # the lines arrive
+        t.play(("C5", "G5", "E5", "A5", "D5", "B5")[i], 2).rest(4)
+    t.until(20 * FRAME)
+    for note in ("C5", "E5", "G5", "A5", "A#5"):               # the fields
+        t.play(note, 3).rest(2)
+    t.until(34 * FRAME)
+    for note, long in (("C5", 3), ("E5", 2), ("G5", 3), ("A5", 2), ("A#5", 3), ("A5", 2), ("G5", 3), ("E5", 2), ("F5", 3), ("A5", 2), ("C6", 3), ("D6", 2), ("D#6", 3), ("D6", 2), ("C6", 3), ("A5", 2)):
+        t.play(note, long)
+    return t.rest(2).line("G5/3 A5/2 C6/12")
+
+
+def op_art():
+    t, slide = Tune(), [26, 28, 30, 32, 34, 36, 38, 36, 34, 32, 30, 28]
+    for i in range(46):                                        # swells and sinks
+        t.play(slide[i % 12] + (3 if i // 12 % 2 else 0), 3 if i % 12 in (0, 6) else 2)
+    return t.play("E6", 14)
+
+
+def cut_outs():
+    return Tune().line("E5/3 -/1 E5/3 -/1 G5/4 C6/6 B5/3 -/1 A5/4 G5/6 -/2 F5/3 -/1 F5/3 -/1 A5/4 D6/6 C6/3 -/1 B5/4 A5/6 -/2 G5/3 -/1 A5/3 -/1 B5/4 C6/4 E6/6 -/2 D6/3 -/1 C6/12")
+
+
+def koi():
+    return Tune().line("D5/8 E5/4 A5/12 -/4 B5/6 A5/4 E5/10 -/4 F#5/6 E5/4 B4/10 -/4 D5/6 E5/4 A5/8 B5/6 D6/4 E6/18")
+
+
+def threads():
+    t, chords = Tune(), (("A4", "E5", "A5", "C6"), ("F5", "A5", "C6", "E6"), ("C5", "G5", "C6", "E6"), ("G4", "D5", "G5", "B5"))
+    for chord in chords:                                       # plucked strings
+        for note in chord + chord[2:0:-1]:
+            t.play(note, 4)
+    return t.line("A4/4 E5/4 A5/4 E6/18")
+
+
+def bloom():
+    return Tune().line("C5/6 E5/6 G5/8 B5/10 A5/4 G5/6 E5/8 F5/6 A5/6 C6/8 E6/10 D6/4 C6/6 B5/8 G5/6 C6/20")
+
+
+def stairs():
+    t, scale = Tune(), ("E6", "D6", "C6", "B5", "A5", "G5", "F5")
+    for i, note in enumerate(scale):                           # a hop every eight frames, one step lower
+        t.until(i * 8 * FRAME).play(note, 3).rest(2).play(("G5", "F5", "E5", "D5", "C5", "B4", "A4")[i], 2)
+    return t.until(7 * 8 * FRAME).line("E5/3 -/1 E5/2 G5/2 C6/8")
+
+
+def fuji():
+    """In a Japanese scale, unhurried."""
+    return Tune().line("A4/8 B4/4 E5/10 F5/4 E5/8 -/4 A5/8 B5/4 A5/6 F5/4 E5/10 -/4 B4/6 C5/4 E5/8 F5/4 E5/6 B4/6 A4/18")
+
+
+def pop_art():
+    t = Tune()
+    for low, high in (("C5", "G5"), ("D5", "A5"), ("E5", "B5"), ("G5", "D6")):   # a print, and another print
+        t.play(high, 4).rest(2).play(low, 4).rest(2).play(high, 3).rest(1).play(low, 3).rest(1).play(high, 6).rest(2)
+    return t.line("E6/3 -/1 E6/10")
+
+
+def zen():
+    return Tune().line("E5/2 -/14 B4/2 -/10 E5/10 -/8 F#5/6 A5/10 -/8 B5/6 A5/4 E5/12 -/6 B4/6 E5/18")
+
+
+def jellyfish():
+    t = Tune()
+    for up in (("A4", "E5", "B5"), ("C5", "G5", "D6"), ("F5", "C6", "E6")):      # each beat of the bell
+        t.play(up[0], 5).play(up[1], 5).play(up[2], 12).play(up[1], 6).play(up[0], 8).rest(4)
+    return t.play("E5", 8)
+
+
+def golden_tree():
+    t, scale = Tune(), ("A4", "C5", "D5", "E5", "G5", "A5", "C6", "D6", "E6")
+    for i in range(24):                                        # winding upwards
+        t.play(scale[min(8, i // 4 + (0, 1, 2, 1)[i % 4])], 4)
+    return t.line("C6/4 D6/4 E6/20")
+
+
+def deco():
+    return Tune().line("C5/6 E5/4 G5/4 A#5/8 A5/6 G5/4 E5/8 -/2 F5/6 G#5/4 C6/4 D#6/8 D6/6 C6/4 G#5/8 -/2 G5/4 B5/4 D6/4 F6/8 E6/20")
+
+
+def circles():
+    t, notes = Tune(), ("C5", "G5", "E5", "B5", "A5", "D6")
+    for i in range(20):
+        t.play(notes[i * 5 % 6], 4).rest(1)
+    return t.line("G5/4 B5/4 E6/16")
+
+
+def lanterns():
+    return Tune().line("E5/8 G5/8 B5/12 A5/4 G5/8 D5/12 -/2 E5/8 G5/6 C6/12 B5/4 G5/8 A5/12 E6/18")
+
+
+def whale():
+    t = Tune()
+    call = lambda *path: [t.play(note, 2) for note in path]    # it sings
+    call(20, 21, 23, 25, 28, 31, 33, 34, 34, 33, 31, 30)
+    t.rest(8)
+    call(32, 34, 36, 38, 39, 39, 38, 35, 32, 29, 27, 26)
+    t.rest(8)
+    call(24, 27, 31, 34, 36, 37)
+    return t.line("E6/4 D6/4 B5/6 G5/6 A5/18")
+
+
+def soft_clock():
+    t = Tune()
+    for i in range(10):                                        # tick, tock, slower, lower
+        t.play(40 - i - (0 if i % 2 else 3), 1).rest(4 + i)
+    return t.line("A5/3 G#5/3 G5/4 F#5/4 F5/5 E5/8")
+
+
 def eco_city():
     return Tune().line("G5/4 B5/4 D6/8 B5/4 E6/8 D6/4 A5/8 C6/4 B5/4 G5/8 A5/4 B5/4 D6/8 -/4 E5/4 G5/4 A5/4 D6/20")
 
@@ -362,7 +573,11 @@ def lava_lamps():
 
 ANIMATIONS = {"liftoff": liftoff, "campfire": campfire, "visitors": visitors, "lighthouse": lighthouse,
               "blocks": blocks, "night-drive": night_drive, "orbit": orbit, "power-on": power_on, "strike": strike, "aero": aero,
-              "turkey": turkey, "pipes": pipes, "dolphin": dolphin, "warp": warp}
+              "turkey": turkey, "pipes": pipes, "dolphin": dolphin, "warp": warp,
+              "silk": silk, "liquid": liquid, "ripple": ripple, "letters": letters, "mobile": mobile, "tiles": tiles, "crane": crane, "one-line": one_line, "hologram": hologram, "ink": ink, "kaleidoscope": kaleidoscope,
+              "paper-sea": paper_sea, "starry": starry, "boogie": boogie, "op-art": op_art, "cut-outs": cut_outs, "koi": koi, "threads": threads,
+              "bloom": bloom, "stairs": stairs, "fuji": fuji, "pop-art": pop_art, "zen": zen, "jellyfish": jellyfish, "golden-tree": golden_tree,
+              "deco": deco, "circles": circles, "lanterns": lanterns, "whale": whale, "soft-clock": soft_clock}
 PICTURES = {"sunset-tower": sunset, "carrier": carrier, "radar": radar, "night-pass": night_pass, "beacon": beacon,
             "city-lights": city, "aurora": aurora, "ground-station": ground, "terminal": terminal, "operator": operator,
             "handheld": handheld, "sky-island": sky_island, "vacuum-tubes": vacuum_tubes, "dish-array": dish_array, "rover": rover, "table-radio": table_radio, "meadow": meadow, "aquarium": aquarium,

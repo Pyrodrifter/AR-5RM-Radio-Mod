@@ -1293,8 +1293,1386 @@ def lava_lamps():
         add("Glow", d, (0, -1.6, 1.4), parent=lamp)
 
 
+# ---------------------------------------------------------------- modern and arty animations
+def ramp_mat(name, stops, source):
+    """Glows in the colors of a ramp. source: "height", or "sheen" for the way a surface faces."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    t = m.node_tree
+    t.nodes.clear()
+    new, link = t.nodes.new, t.links.new
+    out, glow, ramp = new("ShaderNodeOutputMaterial"), new("ShaderNodeEmission"), new("ShaderNodeValToRGB")
+    e = ramp.color_ramp.elements
+    while len(e) < len(stops):
+        e.new(.5)
+    for one, (at, color) in zip(e, stops):
+        one.position, one.color = at, lin(color)
+    split = new("ShaderNodeSeparateXYZ")
+    if source == "height":
+        link(new("ShaderNodeNewGeometry").outputs["Position"], split.inputs[0])
+        link(split.outputs["Z"], ramp.inputs[0])
+    else:                                                     # bands that run over it, as on a soap film
+        turn = new("ShaderNodeVectorTransform")
+        turn.vector_type, turn.convert_from, turn.convert_to = "NORMAL", "WORLD", "CAMERA"
+        link(new("ShaderNodeNewGeometry").outputs["Normal"], turn.inputs[0])
+        link(turn.outputs[0], split.inputs[0])
+        sums = [new("ShaderNodeMath") for _ in range(3)]
+        for n, k in zip(sums, (.42, .28, .5)):
+            n.operation = "MULTIPLY_ADD"
+            n.inputs[1].default_value = k
+        link(split.outputs["Y"], sums[0].inputs[0])
+        sums[0].inputs[2].default_value = .5
+        link(split.outputs["X"], sums[1].inputs[0])
+        link(sums[0].outputs[0], sums[1].inputs[2])
+        link(sums[1].outputs[0], ramp.inputs[0])
+        t.nodes.remove(sums[2])
+    link(ramp.outputs[0], glow.inputs["Color"])
+    link(glow.outputs[0], out.inputs["Surface"])
+    return m
+
+
+def silk():
+    """Folds of bright cloth, waving. Two shapes a quarter wave apart make a wave that travels and loops."""
+    world((150, 150, 190), .5)
+    light("SUN", (-6, -8, 12), (0, 0, 0), 3.2, (255, 244, 232))
+    light("SUN", (10, -4, -3), (0, 0, 0), 1.2, (130, 150, 255))
+    light("SUN", (2, -14, -9), (0, 0, 0), 2.4, (255, 226, 200))
+    colors = [(28, 38, 190), (62, 70, 250), (136, 70, 246), (226, 60, 200), (255, 84, 120), (255, 146, 70), (255, 206, 96)]
+    fan = empty("Fan", rot=(0, -.62 if TALL else -.42, 0))
+    nx, ny, long = 60, 8, 26
+    for i, color in enumerate(colors):
+        verts, waves = [], ([], [])
+        for q in range(nx + 1):
+            x = (q / nx - .5) * long
+            for p in range(ny + 1):
+                v = p / ny
+                z = (3 - i) * 1.35 + (v - .5) * 2.5
+                verts.append((x, i * .55 + .5 * math.sin(v * math.pi), z))
+                a, big = x * .42 + i * .55 + v * .5, 1.0 + .12 * i
+                for shape, w in zip(waves, (math.sin(a), -math.cos(a))):
+                    shape.append((x, i * .55 + .5 * math.sin(v * math.pi) + 1.1 * w * (v - .1), z + big * w))
+        faces = [(q * (ny + 1) + p, (q + 1) * (ny + 1) + p, (q + 1) * (ny + 1) + p + 1, q * (ny + 1) + p + 1) for q in range(nx) for p in range(ny)]
+        o = poly("Silk", verts, faces, mat(color, 0, .34), parent=fan)
+        for f in o.data.polygons:
+            f.use_smooth = True
+        o.shape_key_add(name="Still")
+        for shape in waves:
+            k = o.shape_key_add(name="Wave")
+            k.slider_min = -1
+            for v, at in zip(k.data, shape):
+                v.co = at
+        for f in range(FRAMES):
+            a = 2 * math.pi * f / FRAMES
+            for k, value in zip(o.data.shape_keys.key_blocks[1:], (math.cos(a), math.sin(a))):
+                k.value = value
+                k.keyframe_insert("value", frame=f)
+    camera((0, -40, 0), (0, 0, 0), 14 if TALL else 18)
+
+
+def liquid():
+    """Drops of oily chrome that run together."""
+    world((0, 0, 0), 0)
+    m = ramp_mat(f"Oil {NAME}", [(0, (24, 10, 70)), (.18, (60, 40, 200)), (.34, (30, 170, 240)), (.46, (190, 255, 236)), (.58, (255, 255, 255)),
+                                 (.68, (255, 176, 214)), (.8, (240, 84, 190)), (.92, (110, 60, 220)), (1, (40, 20, 110))], "sheen")
+    mb = bpy.data.metaballs.new(f"Liquid {NAME}")
+    mb.resolution = mb.render_resolution = .11
+    mb.threshold = .5
+    mb.materials.append(m)
+    add(f"Liquid {NAME}", mb)
+    rnd = random.Random(5)
+    drops = [(0, 0, 0, 2.6)] + [(rnd.uniform(0, 6.28), rnd.uniform(.7, 1.5), rnd.uniform(0, 6.28), rnd.uniform(1.0, 1.7)) for _ in range(8)]
+    for i, (a, speed, tilt, size) in enumerate(drops):
+        e = mb.elements.new()
+        e.radius = size
+        for f in range(FRAMES):
+            out = 0 if i == 0 else (3.5 * (1 - smooth(f / 40)) + 1.0 + .7 * math.sin(f * .11 + i * 2)) * (1 - .55 * smooth((f - 42) / 12))
+            t = a + speed * f * .085
+            p = Vector((math.cos(t) * out, math.sin(t) * out * .7, math.sin(t + tilt) * out * (1.15 if TALL else .8)))
+            if i == 0:
+                p = Vector((.35 * math.sin(f * .13), 0, .3 * math.cos(f * .1)))
+            e.co = p
+            e.keyframe_insert("co", frame=f)
+    camera((0, -30, 0), (0, 0, -.7), 15 if TALL else 21)
+
+
+def ripple():
+    """A field of columns with waves running out from the middle."""
+    world((0, 0, 0), 0)
+    top = ramp_mat(f"Tops {NAME}", [(0, (12, 20, 76)), (.3, (26, 70, 190)), (.52, (30, 180, 220)), (.72, (110, 250, 200)), (.92, (250, 255, 220))], "height")
+    side = [mat((8, 12, 46), 1), mat((16, 30, 92), 1)]
+    n, gap = 9, 1.0
+    for ix in range(-n, n + 1):
+        for iy in range(-n, n + 1):
+            if abs(ix) + abs(iy) > n * 1.35:
+                continue
+            o = box("Column", (.84, .84, 7), [side[0], side[1], top], loc=(ix * gap, iy * gap, -3))
+            for p in o.data.polygons:
+                p.material_index = 2 if p.normal.z > .5 else 1 if p.normal.x > .5 or p.normal.x < -.5 else 0
+            r = math.hypot(ix, iy)
+            for f in range(FRAMES):
+                a = r * .85 - 2 * math.pi * f / 16
+                key(o, f, location=(ix * gap, iy * gap, -3.5 + .5 + .48 * math.sin(a) * math.exp(-r * .07)))
+    camera((22, -22, 21), (0, 0, -.6 if TALL else -.3), 17 if TALL else 23)
+
+
+def letters():
+    """The name in thick letters, dropped on the floor in two rows."""
+    world((214, 206, 255), .75)
+    light("SUN", (-7, -12, 14), (0, 0, 0), 2.8, (255, 246, 230))
+    light("AREA", (9, -9, 5), (0, 0, 2), 500, (255, 120, 190), 6)
+    font = bpy.data.fonts.load("C:/Windows/Fonts/ariblk.ttf", check_existing=True)
+    colors = [(255, 92, 72), (255, 190, 40), (60, 206, 170), (70, 124, 255), (180, 90, 250), (255, 110, 180)]
+    box("Floor", (300, 90, 1), mat((44, 30, 104), rough=.8), loc=(0, 0, -.5))
+    rows = (NAME[:3], NAME[3:])
+    for row, text in enumerate(rows):
+        spots = ((-2.85, -.05, 3.05) if NAME[0] == "A" else (-2.55, .05, 2.6)) if row else (-1.95, 1.15, 3.35)
+        for i, ch in enumerate(text):
+            c = bpy.data.curves.new("Letter", "FONT")
+            c.body, c.font, c.size, c.extrude, c.bevel_depth, c.bevel_resolution = ch, font, 4.0, .7, .07, 1
+            c.align_x = "CENTER"
+            c.materials.append(mat(colors[row * 3 + i], 0, .35))
+            z0 = .02 if row else 3.0
+            spot = empty("Spot", (spots[i], 0, z0))
+            o = add("Letter", c, (0, 0, 0), (math.pi / 2, 0, 0), spot)
+            start = -4 + (0 if row else 18) + i * 6
+            for f in range(FRAMES):
+                t, sq, dz = f - start, 1, 0
+                if t < 0:
+                    dz, turn = 40, 2.4               # waits out of sight
+                elif t < 7:
+                    dz, turn = 11 * (1 - (t / 7) ** 2), 2.4 * (1 - t / 7)
+                else:
+                    u = t - 7
+                    turn = 0
+                    sq = 1 - .32 * math.exp(-u * .3) * math.cos(u * 1.0)
+                hop = f - 45 - (i + row * 1.5) * 1.5          # a wave through them once they stand
+                if 0 <= hop < 8:
+                    dz += .55 * math.sin(math.pi * hop / 8)
+                key(spot, f, location=(spots[i], 0, z0 + dz), rotation_euler=(0, 0, turn), scale=(2 - sq, 1, sq))
+    cam = camera((0, -30, 7), (0, 0, 2.9), 15.4 if TALL else 18.6)
+    for f in range(FRAMES):
+        a = -.34 + .5 * smooth(f / 62) + .001 * f
+        cam.location = (30 * math.sin(a), -30 * math.cos(a), 6.4)
+        aim(cam, (.15, 0, 2.9 if TALL else 2.95))
+        key(cam, f, location=cam.location, rotation_euler=cam.rotation_euler)
+
+
+def disc_shape(name, r, m, squash=1, arc=(0, 360), thick=.1, n=40, **where):
+    """A flat plate in the XZ plane, facing the camera: a disc, or a slice of one."""
+    a0, a1 = math.radians(arc[0]), math.radians(arc[1])
+    whole = arc[1] - arc[0] >= 360
+    rim = [(r * math.cos(a0 + (a1 - a0) * i / n), r * squash * math.sin(a0 + (a1 - a0) * i / n)) for i in range(n if whole else n + 1)]
+    return plate(name, rim if whole else rim + [(0, 0)], m, thick, **where)
+
+
+def plate(name, rim, m, thick=.1, **where):
+    k = len(rim)
+    verts = [(x, y, z) for y in (-thick / 2, thick / 2) for x, z in rim]
+    faces = [tuple(range(k)), tuple(range(2 * k - 1, k - 1, -1))] + [(i, (i + 1) % k, (i + 1) % k + k, i + k) for i in range(k)]
+    return poly(name, verts, faces, m, **where)
+
+
+def mobile():
+    """A hanging mobile after the sculptors of the fifties, turning in a gallery."""
+    world((255, 250, 240), .9)
+    light("SUN", (-6, -10, 9), (0, 0, 0), 1.6)
+    ink, red, yellow, blue = mat((26, 26, 30), 0, .6), mat((224, 40, 32), 0, .5), mat((250, 190, 20), 0, .5), mat((30, 84, 190), 0, .5)
+    leaf = lambda s: [(s * x, s * z) for x, z in ((-1.1, .1), (-.7, .62), (0, .7), (.75, .46), (1.25, -.12), (.6, -.5), (-.2, -.58), (-.85, -.4))]
+    tall = 1.0 if TALL else .8
+    wide = .86 if TALL else 1.22
+    top = empty("Hook", (0, 0, 5.6 * tall))
+    rod("Thread", (0, 0, 0), (0, 0, 4), .05, ink, parent=top)
+    parent, at, shapes = top, Vector((0, 0, 0)), [("leaf", red, 1.25), ("disc", ink, .95), ("leaf", yellow, 1.0), ("disc", red, .74), ("leaf", blue, .85), ("disc", yellow, .62)]
+    arms = [(3.0, 1.7), (2.6, 1.6), (2.2, 1.5), (1.8, 1.3), (1.4, 1.1)]
+    for i, (far, near) in enumerate(arms):
+        far, near = far * wide, near * wide
+        side = 1 if i % 2 else -1
+        arm = empty("Arm", at, parent=parent)
+        bow = [Vector((side * (near - (near + far) * q / 8), 0, -.55 * ((q / 8 - .4) * 1.7) ** 2)) for q in range(9)]
+        for a, b in zip(bow, bow[1:]):
+            rod("Wire", a, b, .07, ink, 6, arm)
+        kind, m, size = shapes[i]
+        end = bow[-1]
+        if kind == "leaf":
+            plate("Leaf", leaf(size), m, parent=arm, loc=end + Vector((-side * size * .5, 0, -size * .45)), rot=(.15, .3 * side, .2))
+        else:
+            disc_shape("Disc", size, m, parent=arm, loc=end + Vector((-side * size * .3, 0, -size * .8)), rot=(.1, 0, -.25))
+        speed, start = (1, -1, 2, -1, 1)[i], (.35, -.5, .5, .3, -.4)[i]
+        for f in range(FRAMES):
+            sway = start + speed * .62 * math.sin(2 * math.pi * f / FRAMES + i * .9) + (2 * math.pi * f / FRAMES if i in (2, 4) else 0)
+            key(arm, f, rotation_euler=(0, .05 * math.sin(2 * math.pi * f / FRAMES + i), sway))
+        hang = Vector((bow[0].x, 0, bow[0].z - 1.55 * tall))
+        rod("Thread", bow[0], hang, .045, ink, parent=arm)
+        parent, at = arm, hang
+    kind, m, size = shapes[-1]
+    disc_shape("Disc", size, m, parent=parent, loc=at + Vector((0, 0, -size * .8)), rot=(0, 0, .3))
+    camera((0, -40, 0), (0, 0, 0), 15.5 if TALL else 20)
+
+
+def tiles():
+    """A wall of blocks, each with a shape on every side, turning over from one pattern to the next."""
+    world((255, 255, 255), .72)
+    light("SUN", (-6, -14, 9), (0, 0, 0), 1.5)
+    cream, ink, red, yellow, blue, teal = [mat(c, 0, .8) for c in ((244, 232, 208), (28, 28, 36), (226, 62, 40), (246, 182, 34), (28, 78, 160), (70, 160, 150))]
+    paper = [cream, red, yellow, blue, ink, teal]
+    nx, nz = (4, 5) if TALL else (5, 4)
+    rnd, s = random.Random(11 if TALL else 4), 2.0
+    for ix in range(nx):
+        for iz in range(nz):
+            block = empty("Turn", ((ix - (nx - 1) / 2) * s, 0, (iz - (nz - 1) / 2) * s))
+            across = rnd.random() < .5
+            core = box("Block", (s * .985, s * .985, s * .985), ink, parent=block)
+            last = None
+            for side in range(4):
+                face = empty("Side", parent=block, rot=(-side * math.pi / 2, 0, 0) if across else (0, 0, -side * math.pi / 2))
+                ground = rnd.choice([c for c in paper if c is not last])
+                last = ground
+                fore = rnd.choice([c for c in paper if c is not ground and {c.name, ground.name} != {ink.name, blue.name}])
+                more = rnd.choice([c for c in paper if c not in (ground, fore)])
+                h, y = s / 2, -s / 2
+                plate("Paper", [(-h, -h), (h, -h), (h, h), (-h, h)], ground, .02, parent=face, loc=(0, y - .01, 0))
+                turn = (0, rnd.randrange(4) * math.pi / 2, 0)
+                spot = empty("Shape", (0, y - .04, 0), turn, face)
+                kind = rnd.choice(("quarter", "quarter", "half", "disc", "triangle", "arches", "bars", "leaf"))
+                if kind == "quarter":
+                    disc_shape("Quarter", s, fore, arc=(0, 90), thick=.02, parent=spot, loc=(-h, 0, -h))
+                    disc_shape("Quarter", s * .45, more, arc=(0, 90), thick=.02, parent=spot, loc=(-h, -.03, -h))
+                elif kind == "half":
+                    disc_shape("Half", h, fore, arc=(0, 180), thick=.02, parent=spot, loc=(0, 0, 0))
+                    disc_shape("Half", h, more, arc=(0, 180), thick=.02, parent=spot, loc=(0, 0, -h))
+                elif kind == "disc":
+                    disc_shape("Disc", h * .8, fore, thick=.02, parent=spot)
+                    disc_shape("Disc", h * .36, more, thick=.02, parent=spot, loc=(0, -.03, 0))
+                elif kind == "triangle":
+                    plate("Triangle", [(-h, -h), (h, -h), (-h, h)], fore, .02, parent=spot)
+                elif kind == "arches":
+                    for r, c in ((s, fore), (s * .74, ground), (s * .5, more), (s * .25, ground)):
+                        disc_shape("Arch", r, c, arc=(0, 90), thick=.02, parent=spot, loc=(-h, -.02 * (2.2 - r), -h))
+                elif kind == "bars":
+                    for q in range(2):
+                        plate("Bar", [(-h, -h + s * (.25 + q * .5)), (h, -h + s * (.25 + q * .5)), (h, -h + s * (.5 + q * .5)), (-h, -h + s * (.5 + q * .5))], fore, .02, parent=spot)
+                else:
+                    for q in (0, math.pi):
+                        rim = [(s * math.cos(a) - h, s * math.sin(a) - h) for a in [math.pi / 2 * v / 14 for v in range(15)]]
+                        plate("Leaf", [(x * math.cos(q) - z * math.sin(q), x * math.sin(q) + z * math.cos(q)) for x, z in rim], fore, .02, parent=spot)
+            for f in range(FRAMES):
+                a = 0
+                for start in (4, 24, 43):
+                    a += smooth((f - start - (ix + (nz - 1 - iz)) * 1.4) / 7)
+                a *= math.pi / 2
+                key(block, f, rotation_euler=(a, 0, 0) if across else (0, 0, a))
+    cam = camera((0, -40, 0), (0, 0, 0), 2 * math.degrees(math.atan((nx * s / 2 - .22) / 39)))
+    for f in range(FRAMES):                                   # drifts closer, so it never stands still
+        key(cam, f, location=(.35 * math.sin(f * .1), -40 + .02 * f, .25 * math.cos(f * .1)))
+
+
+def crane():
+    """A folded paper bird over folded paper hills."""
+    world((255, 244, 236), .8)
+    light("SUN", (-8, -10, 14), (0, 0, 0), 2.2, (255, 244, 224))
+    hills = [((250, 176, 150), 14, 1.4, 3.4), ((232, 120, 122), 9, .4, 3.0), ((158, 76, 120), 5, -1.2, 2.6), ((74, 46, 98), 1, -3.0, 2.2)]
+    low = 0 if TALL else .1
+    for i, (color, y, z, big) in enumerate(hills):
+        rnd, m = random.Random(30 + i), mat(color, 0, .9)
+        dark = mat(tuple(int(v * .84) for v in color), 0, .9)
+        span, n = 32, 8
+        ups = [(k * span / n + rnd.uniform(-.9, .9), z + rnd.uniform(.45, 1) * big) for k in range(n)]
+        lows = [((k + .5) * span / n, z - rnd.uniform(0, .5)) for k in range(n)]
+        strip = empty("Hills")
+        for turn in range(-1, 3):
+            for k in range(n):
+                x, top = ups[k][0] + turn * span, ups[k][1]
+                l, r = lows[k - 1], lows[k]
+                lx, rx = l[0] + (turn - (1 if k == 0 else 0)) * span, r[0] + turn * span
+                fold = x + rnd.uniform(-.5, .5)
+                poly("Lit fold", [(lx, y, l[1]), (x, y - .5, top), (fold, y - .9, -14), (lx, y, -14)], [(0, 1, 2, 3)], m, parent=strip)
+                poly("Dark fold", [(x, y - .5, top), (rx, y, r[1]), (rx, y, -14), (fold, y - .9, -14)], [(0, 1, 2, 3)], dark, parent=strip)
+        go = (.5, 1, 1.5, 2)[i] * span / 2
+        for f in range(FRAMES):
+            key(strip, f, location=(-go * f / FRAMES, 0, low))
+    white, shade, beak = mat((255, 252, 246), 0, .9), mat((222, 214, 226), 0, .9), mat((74, 46, 98), 0, .9)
+    bird = empty("Crane")
+    poly("Body", [(-1.1, 0, .1), (.0, -.42, .15), (1.1, 0, .2), (0, .42, .15), (0, 0, -.75), (0, 0, .55)],
+         [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4), (0, 5, 1), (1, 5, 2), (2, 5, 3), (3, 5, 0)], [white], parent=bird)
+    poly("Neck", [(.8, -.14, .0), (.8, .14, .0), (.45, 0, .5), (2.3, 0, 1.75)], [(0, 2, 3), (1, 3, 2), (0, 3, 1)], shade, parent=bird)
+    poly("Head", [(2.3, -.03, 1.8), (2.02, 0, 1.5), (3.0, 0, 1.36), (2.3, .1, 1.7)], [(0, 1, 2), (0, 2, 3)], beak, parent=bird)
+    poly("Tail", [(-.8, -.14, .0), (-.8, .14, .0), (-.45, 0, .45), (-2.7, 0, 1.5)], [(0, 3, 2), (1, 2, 3), (0, 1, 3)], shade, parent=bird)
+    wings = []
+    for s in (-1, 1):
+        root = empty("Wing", (0, 0, .4), parent=bird)
+        poly("Inner wing", [(-.95, 0, 0), (.95, 0, 0), (.45, s * 1.7, .12), (-.75, s * 1.7, 0)], [(0, 1, 2, 3)], white if s < 0 else shade, parent=root)
+        tip = empty("Tip", (0, s * 1.7, .04), parent=root)
+        poly("Outer wing", [(-.75, 0, 0), (.45, 0, .08), (-.75, s * 2.0, 0)], [(0, 1, 2)], shade if s < 0 else white, parent=tip)
+        wings.append((s, root, tip))
+    for f in range(FRAMES):
+        a = 2 * math.pi * f / 16
+        for s, root, tip in wings:
+            key(root, f, rotation_euler=(s * (.32 + .62 * math.sin(a)), 0, 0))
+            key(tip, f, rotation_euler=(s * (.1 + .55 * math.sin(a - .9)), 0, 0))
+        b = 2 * math.pi * f / FRAMES
+        key(bird, f, location=(.5 * math.sin(b), -8, (2.2 if TALL else 1.5) - .28 * math.sin(a) + .4 * math.sin(b * 2)), rotation_euler=(.38, -.08 + .07 * math.cos(b * 2), -.42))
+    camera((0, -44, 3.2), (0, 0, 1.1), 12.5 if TALL else 17)
+
+
+def one_line():
+    """A face drawn without lifting the pen, over cut-out shapes."""
+    world((255, 255, 255), 1)
+    k = 1.0 if TALL else .84
+    shapes = [((240, 132, 92), 2.15, (-1.0, 3, 1.5), 1.05, 2), ((74, 150, 146), 1.7, (1.35, 3.2, -1.9), .8, 10), ((246, 196, 84), 1.05, (1.75, 2.8, 2.4), 1, 18)]
+    if not TALL:
+        shapes = [((240, 132, 92), 2.1, (-1.7, 3, .9), 1.05, 2), ((74, 150, 146), 1.7, (2.3, 3.2, -1.5), .8, 10), ((246, 196, 84), 1.05, (2.9, 2.8, 1.9), 1, 18)]
+    for i, (color, r, at, squash, start) in enumerate(shapes):
+        rim = []
+        for q in range(48):
+            a = 2 * math.pi * q / 48
+            w = r * (1 + (.09 * math.sin(2 * a + i) + .06 * math.sin(3 * a + 2 * i) if i < 2 else 0))
+            rim.append((w * math.cos(a), w * squash * math.sin(a)))
+        o = plate("Cut-out", rim, mat(color, 1), .05, loc=at)
+        for f in range(FRAMES):
+            t = smooth((f - start) / 9)
+            key(o, f, scale=[max(.001, t * (1 + .12 * math.sin(math.pi * t)))] * 3, rotation_euler=(0, .5 * (1 - t) + .16 * math.sin(2 * math.pi * f / FRAMES + i), 0))
+    # hair, forehead, nose, lips, chin, neck, shoulder, then back up through ear and brow to the closed eye
+    pts = [(1.9, -4.9), (1.5, -3.6), (1.35, -2.5), (1.9, -1.2), (2.2, .4), (1.9, 2.0), (.9, 3.1), (-.5, 3.25), (-1.5, 2.5), (-1.72, 1.6), (-1.62, .95),
+           (-1.95, .3), (-2.38, -.42), (-2.2, -.68), (-1.78, -.72), (-1.8, -.98), (-2.12, -1.22), (-1.72, -1.42), (-2.0, -1.66), (-1.66, -1.98), (-1.72, -2.45),
+           (-1.3, -2.82), (-.5, -2.7), (.35, -2.0), (.85, -1.0), (1.05, -.1), (1.3, .35), (1.2, .85), (.8, .8), (.62, .3), (.8, -.15), (.45, .2), (.1, 1.1),
+           (-.5, 1.62), (-1.2, 1.36), (-.6, 1.36), (-.1, .78), (-.55, .46), (-1.1, .62), (-.6, .72), (-.12, .74)]
+    c = bpy.data.curves.new("Line", "CURVE")
+    c.dimensions, c.bevel_depth, c.bevel_resolution, c.resolution_u, c.use_fill_caps = "3D", .085 if TALL else .1, 2, 10, True
+    s = c.splines.new("BEZIER")
+    s.bezier_points.add(len(pts) - 1)
+    for i, (p, (x, z)) in enumerate(zip(s.bezier_points, pts)):
+        here, a, b = Vector((x * k, 0, z * k)), pts[max(0, i - 1)], pts[min(len(pts) - 1, i + 1)]
+        way = Vector(((b[0] - a[0]) * k, 0, (b[1] - a[1]) * k)).normalized()
+        p.handle_left_type = p.handle_right_type = "FREE"
+        before, after = [math.dist(pts[i], q) * k / 3 for q in (a, b)]
+        p.co, p.handle_left, p.handle_right = here, here - way * before, here + way * after
+    c.materials.append(mat((30, 28, 40), 1))
+    add("Line", c, (.1 if TALL else -.3, 0, .15))
+    c.bevel_factor_mapping_end = "SPLINE"
+    for f in range(FRAMES):
+        c.bevel_factor_end = min(1, .03 + .97 * (f / 50) ** 1.25)
+        c.keyframe_insert("bevel_factor_end", frame=f)
+    ear = ball("Earring", .2, mat((226, 52, 48), 1), 2)
+    for f in range(FRAMES):                                   # it swings from the ear at the end
+        a = .5 * math.cos((f - 50) * .45) * math.exp(-max(0, f - 50) * .06)
+        at = Vector((.8 * k + (.1 if TALL else -.3), -.3, -.15 * k + .15))
+        key(ear, f, location=at + Vector((.55 * math.sin(a), 0, -.55 * math.cos(a))), scale=[smooth((f - 46) / 5) or .001] * 3)
+    camera((0, -40, 0), (0, 0, -.45 if TALL else -.2), 9.6 if TALL else 14)
+
+
+# ---------------------------------------------------------------- shader pieces
+class Nodes:
+    """Short names for wiring up a shader."""
+
+    def __init__(self, name):
+        self.m = bpy.data.materials.new(f"{name} {NAME}")
+        self.m.use_nodes = True
+        self.t = self.m.node_tree
+        self.t.nodes.clear()
+
+    def node(self, kind, *inputs, **settings):
+        n = self.t.nodes.new("ShaderNode" + kind)
+        for k, v in settings.items():
+            setattr(n, k, v)
+        for i, v in enumerate(inputs):
+            if v is None:
+                continue
+            if isinstance(v, bpy.types.NodeSocket):
+                self.t.links.new(v, n.inputs[i])
+            else:
+                n.inputs[i].default_value = v
+        return n
+
+    def math(self, op, *inputs):
+        return self.node("Math", *inputs, operation=op).outputs[0]
+
+    def clock(self, values):
+        """A number that changes with the frames."""
+        n = self.t.nodes.new("ShaderNodeValue")
+        for f, v in enumerate(values):
+            n.outputs[0].default_value = v
+            n.outputs[0].keyframe_insert("default_value", frame=f)
+        return n.outputs[0]
+
+    def ramp(self, value, stops, steps=False):
+        n = self.node("ValToRGB", value)
+        n.color_ramp.interpolation = "CONSTANT" if steps else "LINEAR"
+        e = n.color_ramp.elements
+        while len(e) < len(stops):
+            e.new(.5)
+        for one, (at, color) in zip(e, stops):
+            one.position, one.color = at, lin(color)
+        return n.outputs[0]
+
+    def finish(self, color, strength=1.0, cover=None):
+        out = self.node("OutputMaterial")
+        shine = self.node("Emission", color, strength).outputs[0]
+        if cover is not None:
+            shine = self.node("MixShader", cover, self.node("BsdfTransparent").outputs[0], shine).outputs[0]
+        self.t.links.new(shine, out.inputs[0])
+        return self.m
+
+
+def screen_plane(m):
+    """A plate that fills the picture, 8 units wide, for shaders that paint everything."""
+    h = 8 * (1.25 if TALL else .8)
+    poly("Canvas", [(-4.2, 0, -h / 2 - .2), (4.2, 0, -h / 2 - .2), (4.2, 0, h / 2 + .2), (-4.2, 0, h / 2 + .2)], [(0, 1, 2, 3)], m)
+    camera((0, -40, 0), (0, 0, 0), 2 * math.degrees(math.atan(4 / 40)))
+
+
+def hologram():
+    """The radio as a hologram: scan lines, bright edges, and a front of noise that builds it up."""
+    world((0, 0, 0), 0)
+    n = Nodes("Hologram")
+    place = n.node("NewGeometry")
+    x, y, z = n.node("SeparateXYZ", place.outputs["Position"]).outputs[:3]
+    build = n.clock([-1 + 10.6 * smooth((f - 3) / 34) for f in range(FRAMES)])
+    run = n.clock([f * .11 for f in range(FRAMES)])
+    rough = n.node("TexNoise", place.outputs["Position"], None, 2.2, 2.0).outputs[0]
+    front = n.math("SUBTRACT", n.math("ADD", build, n.math("MULTIPLY", rough, 1.6)), n.math("ADD", z, .8))
+    there = n.math("GREATER_THAN", front, 0)
+    hot = n.math("LESS_THAN", front, .34)                     # the glowing front
+    lines = n.math("GREATER_THAN", n.math("FRACT", n.math("ADD", n.math("MULTIPLY", z, 2.6), run)), .42)
+    edge = n.node("LayerWeight", .42).outputs["Facing"]
+    sweep = n.math("LESS_THAN", n.math("ABSOLUTE", n.math("SUBTRACT", n.math("FRACT", n.math("SUBTRACT", n.math("MULTIPLY", z, .11), n.math("MULTIPLY", run, .42))), .5)), .05)
+    level = n.math("ADD", n.math("ADD", n.math("MULTIPLY", edge, .75), n.math("MULTIPLY", lines, .2)), n.math("MULTIPLY", sweep, .4))
+    level = n.math("ADD", level, n.node("SeparateColor", n.node("ObjectInfo").outputs["Color"]).outputs[0])
+    level = n.math("MAXIMUM", level, n.math("MULTIPLY", hot, 1.0))
+    color = n.ramp(level, [(0, (4, 24, 70)), (.22, (10, 74, 160)), (.45, (20, 170, 230)), (.7, (120, 246, 255)), (.95, (255, 255, 255))])
+    m = n.finish(color, 1.0, there)
+    m.surface_render_method = "DITHERED"
+    radio = empty("Radio", (0, 0, .5))
+    before = set(S.collection.all_objects)
+    handheld(radio)
+    for o in set(S.collection.all_objects) - before:
+        if o.type == "MESH":
+            o.color = (.62 if o.name.startswith("Screen") else .3 if o.name.startswith(("Key", "Knob")) else 0, 0, 0, 1)
+            for slot in o.material_slots:
+                slot.link = "OBJECT"
+                slot.material = m
+    mast = next(o for o in set(S.collection.all_objects) - before if o.name.startswith("Antenna"))
+    mast.scale.z, mast.location.z = .5, 5.4                   # a short one, so the radio can be big
+    for f in range(FRAMES):
+        key(radio, f, location=(0, 0, .5 + .12 * math.sin(f * .2)), rotation_euler=(0, 0, -2.6 + 2.85 * smooth(f / 56) + .0025 * f))
+    base = empty("Projector")
+    lathe("Base", [(0, -.5), (2.5, -.5), (2.5, -.2), (2.1, 0), (0, 0)], mat((20, 30, 62), 1), n=40, parent=base)
+    lathe("Lamp", [(2.1, .02), (1.75, .06)], mat((120, 246, 255), 1), n=40, parent=base)
+    lathe("Rim", [(2.52, -.42), (2.52, -.3)], mat((20, 170, 230), 1), n=40, parent=base)
+    camera((0, -30, 6), (0, 0, 3.3), 12.6 if TALL else 17.6)
+
+
+def warped(n, scale, detail=2.0):
+    """Noise whose own place is pushed about by noise, twice: the look of ink in water."""
+    at = n.node("NewGeometry").outputs["Position"]
+    go = n.clock([.028 * f for f in range(FRAMES)])
+    push = at
+    for strength in (1.5, 2.4):
+        v = n.node("TexNoise", push, go, scale * .6, 1.0, noise_dimensions="4D").outputs["Color"]
+        v = n.node("VectorMath", v, (.5, .5, .5), operation="SUBTRACT").outputs[0]
+        v = n.node("VectorMath", v, None, None, operation="SCALE")
+        v.inputs["Scale"].default_value = strength / scale
+        push = n.node("VectorMath", at, v.outputs[0], operation="ADD").outputs[0]
+    return n.node("TexNoise", push, go, scale, detail, noise_dimensions="4D").outputs[0]
+
+
+def ink():
+    """Ink spreading in water, in bands like marbled paper."""
+    world((0, 0, 0), 0)
+    n = Nodes("Ink")
+    v = warped(n, .55)
+    wide = n.math("ADD", n.math("MULTIPLY", n.math("SUBTRACT", v, .5), 2.1), .5)
+    screen_plane(n.finish(n.ramp(wide, [(0, (10, 14, 44)), (.2, (18, 60, 120)), (.32, (20, 140, 160)), (.42, (150, 222, 200)), (.47, (250, 240, 214)),
+                                        (.51, (226, 170, 60)), (.55, (250, 240, 214)), (.62, (246, 130, 120)), (.75, (190, 40, 100)), (.9, (70, 16, 80))])))
+
+
+def kaleidoscope():
+    """Stained glass folded eight ways round the middle."""
+    world((0, 0, 0), 0)
+    n = Nodes("Kaleidoscope")
+    x, _, z = n.node("SeparateXYZ", n.node("NewGeometry").outputs["Position"]).outputs[:3]
+    r = n.math("SQRT", n.math("ADD", n.math("MULTIPLY", x, x), n.math("MULTIPLY", z, z)))
+    turn = n.clock([.012 * f for f in range(FRAMES)])
+    a = n.math("PINGPONG", n.math("ADD", n.math("ARCTAN2", z, x), turn), math.pi / 8)
+    flow = n.clock([1.3 + 1.5 * smooth(f / 70) + .012 * f for f in range(FRAMES)])
+    at = n.node("CombineXYZ", n.math("ADD", n.math("MULTIPLY", r, n.math("COSINE", a)), flow), n.math("MULTIPLY", r, n.math("SINE", a)), n.math("MULTIPLY", flow, .7)).outputs[0]
+    cells = n.node("TexVoronoi", at, feature="F1")
+    cells.inputs["Scale"].default_value, cells.inputs["Randomness"].default_value = 1.05, .9
+    lead = n.node("TexVoronoi", at, feature="DISTANCE_TO_EDGE")
+    lead.inputs["Scale"].default_value, lead.inputs["Randomness"].default_value = 1.05, .9
+    pick = n.node("SeparateColor", cells.outputs["Color"]).outputs[0]
+    glass = n.ramp(pick, [(0, (20, 40, 130)), (.14, (230, 44, 80)), (.28, (255, 180, 40)), (.42, (20, 160, 170)), (.56, (124, 50, 180)), (.7, (255, 240, 210)), (.84, (255, 110, 50))], steps=True)
+    light_ = n.math("SUBTRACT", 1.12, n.math("MULTIPLY", cells.outputs["Distance"], .55))
+    line = n.math("GREATER_THAN", lead.outputs["Distance"], .045)
+    screen_plane(n.finish(glass, n.math("MULTIPLY", light_, line)))
+
+
+# ---------------------------------------------------------------- plain art, no names
+TURN = 2 * math.pi
+
+
+def view():
+    """Looks straight at the XZ plane, 8 wide and as tall as the screen makes it. Returns the height."""
+    camera((0, -60, 0), (0, 0, 0), 2 * math.degrees(math.atan(4 / 60)))
+    return 10 if TALL else 6.4
+
+
+def paper_sea():
+    """Waves cut from paper, a moon and a paper boat."""
+    world((255, 255, 255), .7)
+    light("SUN", (-5, -9, 9), (0, 0, 0), 1.9, (255, 246, 230))
+    h = view()
+    disc_shape("Moon", 1.75 if TALL else 1.35, mat((255, 238, 196), 0, .9), loc=(.9 if TALL else 1.5, 6, h * .2))
+    colors = [(150, 214, 208), (92, 180, 188), (52, 138, 166), (34, 96, 140), (26, 62, 108), (18, 36, 74)]
+    foam = mat((250, 246, 232), 0, .9)
+    for i, color in enumerate(colors):
+        long, tall = 2.5 + .3 * i, .62 + .09 * i
+        z = h * (.10 - .105 * i)
+        crest = lambda x: tall * (1 - abs(math.sin(math.pi * x / long))) ** 1.25
+        xs = [-14 + 28 * q / 336 for q in range(337)]
+        wave = empty("Wave")
+        for m, up, y in ((foam, .15, 4.12 - i), (mat(color, 0, .9), 0, 4 - i)):
+            plate("Paper", [(x, z + up + crest(x)) for x in xs] + [(14, -9), (-14, -9)], m, .08, parent=wave, loc=(0, y, 0))
+        way = 1 if i % 2 else -1
+        for f in range(FRAMES):
+            a = TURN * f / FRAMES
+            key(wave, f, location=(way * long * f / FRAMES * (1 if i < 3 else 2), 0, .2 * math.sin(2 * a + i * 1.1)))
+        if i == 2:
+            boat = empty("Boat")
+            red, dark = mat((232, 74, 56), 0, .9), mat((184, 44, 44), 0, .9)
+            plate("Hull", [(-1.15, .1), (1.15, .1), (.7, -.55), (-.7, -.55)], red, .1, parent=boat)
+            plate("Fold", [(0, .1), (1.15, .1), (.7, -.55), (.1, -.55)], dark, .1, parent=boat, loc=(0, -.05, 0))
+            plate("Sail", [(-.62, .1), (.05, 1.45), (.05, .1)], foam, .1, parent=boat, loc=(0, .1, 0))
+            plate("Sail", [(.05, .1), (.05, 1.45), (.75, .1)], mat((226, 214, 200), 0, .9), .1, parent=boat, loc=(0, .1, 0))
+            for f in range(FRAMES):
+                a = TURN * f / FRAMES
+                key(boat, f, location=(-.9 + .35 * math.sin(a), 1.5, z + .62 + .24 * math.sin(2 * a + 2)), rotation_euler=(0, .17 * math.sin(2 * a + .6), 0))
+
+
+def starry():
+    """Night in thick strokes: whirling stars, wind, a cypress."""
+    world((0, 0, 0), 0)
+    h, rnd = view(), random.Random(12)
+    blues = [(22, 40, 110), (32, 66, 158), (50, 104, 196), (92, 150, 214), (150, 190, 214)]
+    rim = lambda long, wide: [(long * math.cos(TURN * q / 10) * (1 if abs(math.cos(TURN * q / 10)) > .5 else .9), wide * math.sin(TURN * q / 10)) for q in range(10)]
+    def stroke(color, x, z, y, turn, long, wide, parent):
+        plate("Stroke", rim(long, wide), mat(color, 1), .01, parent=parent, loc=(x, y, z), rot=(0, -turn, 0))
+    plate("Night", [(-6, -7), (6, -7), (6, 7), (-6, 7)], mat((16, 26, 78), 1), .01, loc=(0, 9, 0))
+    for r in range(int(h / .36) + 2):                         # the wind, a row at a time
+        row, z0 = empty("Wind"), h / 2 - r * .36
+        x = -9
+        while x < 9:
+            bend = .42 * math.sin(TURN * x / 6 + z0 * .8)
+            slope = math.atan(.42 * TURN / 6 * math.cos(TURN * x / 6 + z0 * .8))
+            stroke(rnd.choice(blues[:4]), x, z0 + bend, 6 + rnd.random(), slope, rnd.uniform(.32, .5), .12, row)
+            x += rnd.uniform(.5, .72)
+        way = 1 if r % 3 else -1
+        for f in (0, FRAMES):
+            key(row, f, location=(way * (f / FRAMES - .5) * 2.6, 0, 0))
+        for c in row.animation_data.action.layers[0].strips[0].channelbags[0].fcurves:
+            for p in c.keyframe_points:
+                p.interpolation = "LINEAR"
+    stars = [(-1.7, h * .27, 1.5), (1.9, h * .1, 1.15), (2.2, h * .38, 1.25)] if TALL else [(-1.0, h * .16, 1.55), (2.6, h * .27, 1.2), (1.6, -h * .16, .85)]
+    for s, (cx, cz, big) in enumerate(stars):
+        moon = s == 1
+        warm = [(255, 250, 200), (255, 222, 92), (250, 184, 48), (206, 206, 130), (120, 176, 200), (60, 116, 196)]
+        ball("Glow", big * .24, mat((255, 246, 176), 1), 2, loc=(cx, 3, cz))
+        rings = max(4, int(big / .2))
+        for q in range(rings):
+            r = big * (.26 + .74 * q / (rings - 1))
+            turn, count = empty("Whirl", (cx, 4 + q * .05, cz)), max(6, int(TURN * r / .42))
+            color = warm[min(5, int(q / rings * 6))]
+            for c in range(count):
+                a = TURN * c / count + rnd.uniform(-.1, .1)
+                tint = tuple(max(0, min(255, v + rnd.randint(-16, 16))) for v in color) if rnd.random() < .3 else color
+                stroke(tint, r * math.cos(a), r * math.sin(a), rnd.random() * .04, a + math.pi / 2 + .25, .3, .1, turn)
+            for f in range(FRAMES):
+                key(turn, f, rotation_euler=(0, -(1.6 - .9 * q / rings) * (1 if s != 1 else -1) * TURN * f / FRAMES / 1.6, 0))
+    hill = [(-4.5 + 9 * q / 40, -h * .3 + .35 * math.sin(q * .24 + 1) + .15 * math.sin(q * .6)) for q in range(41)]
+    plate("Hill", hill + [(5, -8), (-5, -8)], mat((14, 34, 66), 1), .01, loc=(0, 2, 0))
+    for i in range(8):                                        # a village with its lights on
+        x = -.6 + i * .56
+        z = -h * .37 + .12 * math.sin(i * 2.1)
+        plate("House", [(-.22, -.4), (.22, -.4), (.22, .1), (0, .34), (-.22, .1)], mat(((30, 50, 96), (40, 66, 112))[i % 2], 1), .01, loc=(x, 1.5, z))
+        plate("Window", [(-.08, -.16), (.1, -.16), (.1, .04), (-.08, .04)], mat((255, 212, 84), 1), .01, loc=(x, 1.4, z))
+    foot = (-2.9 if TALL else -3.1, 1, -h * .55)
+    for k, (wide, tall, color) in enumerate(((.95, .82, (12, 26, 34)), (.62, .7, (24, 54, 46)), (.3, .55, (46, 84, 54)))):
+        side = [(wide * math.sin(math.pi * q / 16) ** .8 * (1 - .55 * q / 16) * (1 + .12 * math.sin(q * 2.4)), h * tall * q / 16) for q in range(17)]
+        tree_ = plate("Cypress", side + [(-x, z) for x, z in reversed(side[1:-1])], mat(color, 1), .01, loc=(foot[0], foot[1] - k * .1, foot[2]))
+        for f in range(FRAMES):
+            key(tree_, f, rotation_euler=(0, .045 * math.sin(TURN * f / 32 - k * .7), 0))
+
+
+def boogie():
+    """Lines cross the canvas, fields fill in, and then the lines start to dance."""
+    world((255, 255, 255), 1)
+    h = view()
+    ink, red, blue, yellow, grey = [mat(c, 1) for c in ((22, 22, 26), (222, 36, 32), (24, 72, 168), (250, 206, 26), (206, 208, 206))]
+    white = mat((248, 244, 234), 1)
+    plate("Canvas", [(-5, -6), (5, -6), (5, 6), (-5, 6)], white, .01, loc=(0, 5, 0))
+    t = .2
+    ups, flats = ([-2.4, .55, 2.75], [-3.4, -1.3, 1.1, 3.5]) if TALL else ([-2.7, -.55, 1.7, 3.0], [-1.9, .35, 2.1])
+    fields = [(0, 2, red), (2, 0, blue), (1, 3, yellow), (3, 1, yellow), (0, 0, grey), (2, 2, blue), (1, 1, white), (3, 3, red)]
+    xs, zs = [-4.6] + ups + [4.6], [-h / 2 - .6] + flats + [h / 2 + .6]
+    n = 0
+    for i, j, m in fields:
+        if i + 1 >= len(xs) or j + 1 >= len(zs) or m is white:
+            continue
+        x0, x1, z0, z1 = xs[i], xs[i + 1], zs[j], zs[j + 1]
+        side = n % 2
+        o = plate("Field", [(0, 0), (x1 - x0, 0), (x1 - x0, z1 - z0), (0, z1 - z0)], m, .01, loc=(x0, 4, z0))
+        for f in range(FRAMES):
+            v = smooth((f - 9 - n * 3) / 7) or .001
+            key(o, f, scale=(v, 1, 1) if side else (1, 1, v))
+        n += 1
+    for k, x in enumerate(ups):
+        o = plate("Line", [(-t, -7), (t, -7), (t, 7), (-t, 7)], ink, .01)
+        for f in range(FRAMES):
+            key(o, f, location=(x, 3, (14 if k % 2 else -14) * (1 - smooth((f + 5 - k * 3) / 9))))
+    for k, z in enumerate(flats):
+        o = plate("Line", [(-6, -t), (6, -t), (6, t), (-6, t)], ink, .01)
+        for f in range(FRAMES):
+            key(o, f, location=((12 if k % 2 else -12) * (1 - smooth((f + 4 - k * 3) / 9)), 3, z))
+    rnd = random.Random(2)
+    for along, where, low, high in [(0, z, -4.6, 4.6) for z in flats] + [(1, x, -h / 2 - .6, h / 2 + .6) for x in ups]:
+        for c in range(5):                                    # little squares that run along the lines
+            o = plate("Beat", [(-t, -t), (t, -t), (t, t), (-t, t)], rnd.choice((red, yellow, blue, white, yellow)), .01)
+            at, speed = rnd.random(), rnd.choice((-1, 1)) * rnd.choice((2, 3))
+            for f in range(FRAMES):
+                go = (at + speed * f * .008) % 1
+                p = low + (high - low) * go
+                on = f >= 25 + c * 4
+                key(o, f, location=(where, 2.5, p) if along else (p, 2.5, where), scale=[1 if on else .001] * 3)
+
+
+def op_art():
+    """A flat checkerboard that swells wherever something moves under it."""
+    world((0, 0, 0), 0)
+    n = Nodes("Op art")
+    x, _, z = n.node("SeparateXYZ", n.node("NewGeometry").outputs["Position"]).outputs[:3]
+    u, v = x, z
+    inside, shade = None, None
+    span = 1.55 if TALL else 1.9
+    for k, (r, phase) in enumerate(((2.75, 0), (1.9, math.pi))):
+        cx = n.clock([span * math.cos(TURN * f / FRAMES + phase) * (1 if TALL else 1.15) for f in range(FRAMES)])
+        cz = n.clock([(2.4 if TALL else 1.25) * math.sin(TURN * f / FRAMES + phase) for f in range(FRAMES)])
+        dx, dz = n.math("SUBTRACT", x, cx), n.math("SUBTRACT", z, cz)
+        d = n.math("DIVIDE", n.math("SQRT", n.math("ADD", n.math("MULTIPLY", dx, dx), n.math("MULTIPLY", dz, dz))), r)
+        d = n.math("MINIMUM", d, 1.0)
+        pull = n.math("MULTIPLY", n.math("SUBTRACT", n.math("POWER", d, 2.0), 1.0), .68)   # -0.68 in the middle, 0 at the rim
+        u = n.math("ADD", u, n.math("MULTIPLY", dx, pull))
+        v = n.math("ADD", v, n.math("MULTIPLY", dz, pull))
+        here = n.math("LESS_THAN", d, .985)
+        inside = here if inside is None else n.math("ADD", inside, n.math("MULTIPLY", here, 2.0))
+        fall = n.math("SUBTRACT", 1.0, n.math("MULTIPLY", n.math("POWER", d, 4.0), n.math("MULTIPLY", here, .42)))
+        shade = fall if shade is None else n.math("MULTIPLY", shade, fall)
+    size = 1.45
+    cells = n.math("ADD", n.math("FLOOR", n.math("MULTIPLY", u, size)), n.math("FLOOR", n.math("MULTIPLY", v, size)))
+    odd = n.math("GREATER_THAN", n.math("FLOORED_MODULO", cells, 2.0), .5)
+    pick = n.math("ADD", n.math("MULTIPLY", n.math("MINIMUM", inside, 2.0), 2.0), odd)
+    color = n.ramp(n.math("DIVIDE", n.math("ADD", pick, .5), 6.0), [(0, (248, 242, 228)), (1 / 6, (18, 18, 26)), (2 / 6, (255, 196, 60)), (3 / 6, (214, 40, 60)), (4 / 6, (110, 220, 214)), (5 / 6, (30, 50, 150))], steps=True)
+    screen_plane(n.finish(color, shade))
+
+
+def cut_outs():
+    """Scissors and painted paper: leaves in colored panels, and somebody dancing."""
+    world((255, 255, 255), 1)
+    h = view()
+    panel = [(250, 190, 40), (232, 84, 60), (38, 110, 90), (246, 150, 170), (30, 66, 150), (240, 232, 212)]
+    nx, nz = (2, 3) if TALL else (3, 2)
+    leafs = [(30, 66, 150), (250, 236, 206), (250, 190, 40), (38, 110, 90), (246, 150, 170), (232, 84, 60)]
+    w0, h0 = 9 / nx, (h + 1.3) / nz
+    for i in range(nx * nz):
+        ix, iz = i % nx, i // nx
+        cx, cz = (ix - (nx - 1) / 2) * w0, (iz - (nz - 1) / 2) * h0
+        plate("Panel", [(-w0 / 2, -h0 / 2), (w0 / 2, -h0 / 2), (w0 / 2, h0 / 2), (-w0 / 2, h0 / 2)], mat(panel[i], 1), .01, loc=(cx, 6, cz))
+        if cx == 0:
+            continue                                          # room for the dancer
+        m, frond = mat(leafs[i], 1), empty("Frond", (cx + (-.55 if cx < 0 else .55 if cx > 0 else 0), 5, cz))
+        size = min(w0, h0) * .46
+        disc_shape("Stem", size, m, .13, parent=frond, rot=(0, math.pi / 2, 0), thick=.01)
+        for q in range(4):
+            for side in (-1, 1):
+                a = side * .85
+                z = -size * .62 + q * size * .42
+                r = size * (.4 - .045 * q)
+                disc_shape("Lobe", r, m, .34, parent=frond, loc=(side * r * .72, 0, z + r * .55), rot=(0, -side * .72, 0), thick=.01)
+        for f in range(FRAMES):
+            grow = smooth((f + 4 - i * 2) / 8)
+            key(frond, f, rotation_euler=(0, .28 * math.sin(TURN * f / 32 + i * 1.3) + (i % 2) * .5 - .25, 0), scale=[max(.001, grow * (1 + .2 * math.sin(math.pi * grow)))] * 3)
+    black = mat((20, 24, 40), 1)
+    body = empty("Dancer", (0, 3, 0))
+    k = 1.0 if TALL else .82
+    part = lambda name, parent, at, r, squash, turn=0: disc_shape(name, r * k, black, squash, parent=parent, loc=(at[0] * k, 0, at[1] * k), rot=(0, turn, 0), thick=.01)
+    part("Chest", body, (0, .75), .85, .62, math.pi / 2)
+    part("Hips", body, (0, -.15), .68, .8)
+    head = empty("Neck", (0, 0, 1.5 * k), parent=body)
+    part("Head", head, (0, .42), .42, 1.15)
+    heart = disc_shape("Heart", .17 * k, mat((232, 44, 44), 1), parent=body, loc=(-.2 * k, -.2, .95 * k), thick=.01)
+    limbs = []
+    for side in (-1, 1):
+        for name, at, long, wide in (("Arm", (side * .42, 1.2), .82, .27), ("Leg", (side * .32, -.35), 1.02, .3)):
+            root = empty(name, (at[0] * k, 0, at[1] * k), parent=body)
+            part(name, root, (long * .8, 0), long, wide)
+            joint = empty("Joint", (long * 1.6 * k, 0, 0), parent=root)
+            part(name, joint, (long * .7, 0), long * .85, wide * .85)
+            limbs.append((name, side, root, joint))
+    for f in range(FRAMES):
+        a = TURN * f / 32
+        key(body, f, location=(.35 * math.sin(a), 3, (.1 if TALL else -.05) + .22 * abs(math.sin(a))), rotation_euler=(0, .16 * math.sin(a), 0), scale=[max(.001, smooth((f - 6) / 9))] * 3)
+        key(head, f, rotation_euler=(0, -.35 * math.sin(a + .5), 0))
+        key(heart, f, scale=[1 + .35 * max(0, math.sin(TURN * f / 10))] * 3)
+        for name, side, root, joint in limbs:                 # angles measured from pointing right, upwards
+            if name == "Arm":
+                up, bend = .75 + .45 * math.sin(a + side), .5 + .45 * math.sin(a * 1 + side * 2)
+            else:
+                up, bend = -1.15 + .3 * math.sin(a + (0 if side > 0 else math.pi)), -.45 - .35 * math.sin(a + (0 if side > 0 else math.pi))
+            key(root, f, rotation_euler=(0, -(up if side > 0 else math.pi - up), 0))
+            key(joint, f, rotation_euler=(0, -side * bend, 0))
+
+
+def koi():
+    """Two fish circling in a pond."""
+    world((255, 255, 255), .75)
+    light("SUN", (-5, -12, 8), (0, 0, 0), 1.5)
+    h = view()
+    plate("Water", [(-7, -8), (7, -8), (7, 8), (-7, 8)], mat((28, 104, 118), 0, 1), .01, loc=(0, 2.2, 0))
+    rnd = random.Random(9)
+    circle = (2.1, 2.7) if TALL else (2.5, 1.75)
+    wide = [.2, .36, .46, .5, .5, .47, .42, .36, .29, .22, .16, .12]
+    coats = [((250, 246, 236), (240, 96, 36), {1, 2, 5, 6, 9}), ((246, 120, 40), (250, 246, 236), {3, 4, 8})]
+    for k, (base, patch, spots) in enumerate(coats):
+        a0 = k * math.pi
+        rows = []
+        for q, r in enumerate(wide):
+            o = ball("Body", r * 1.12, mat(patch if q in spots else base, 0, .7), 2)
+            o.scale.y = .5
+            rows.append(o)
+        fins = [plate("Fin", [(0, 0), (side * .85, -.35), (side * .75, -.7), (side * .2, -.45)], mat(base, 0, .8), .03) for side in (-1, 1)]
+        tail = plate("Tail", [(0, .1), (.5, -.95), (.12, -.7), (-.12, -.7), (-.5, -.95)], mat(patch, 0, .8), .03)
+        eyes = [ball("Eye", .085, mat((20, 20, 30), 1), 1) for _ in (0, 1)]
+        def spot(s, f):
+            """Where the spine is, s behind the nose."""
+            a = a0 + TURN * f / FRAMES - s / 2.4
+            sway = .05 + .07 * s
+            off = sway * math.sin(s * 2.0 - TURN * f / 10.667)
+            return Vector(((circle[0] + off) * math.cos(a), 0, (circle[1] + off) * math.sin(a)))
+        for f in range(FRAMES):
+            head_ = lambda s: (lambda d: math.atan2(d.x, d.z))(spot(s - .1, f) - spot(s + .1, f))
+            for q, o in enumerate(rows):
+                key(o, f, location=spot(q * .27, f))
+            t = head_(.9)
+            for side, fin in zip((-1, 1), fins):
+                key(fin, f, location=spot(.85, f) + Vector((side * .3 * math.cos(t), .1, -side * .3 * math.sin(t))), rotation_euler=(0, t + side * .25 * math.sin(TURN * f / 16), 0))
+            key(tail, f, location=spot(12 * .27 - .15, f) + Vector((0, .05, 0)), rotation_euler=(0, head_(3.1) + .3 * math.sin(TURN * f / 10.667 + 1), 0))
+            t = head_(.2)
+            for side, eye in zip((-1, 1), eyes):
+                key(eye, f, location=spot(.12, f) + Vector((side * .24 * math.cos(t), -.2, -side * .24 * math.sin(t))))
+    pads = [(-3.2, h * .4, 1.25, 1), (3.3, -h * .39, 1.45, 2.4), (3.4, h * .44, .75, 4), (-3.5, -h * .44, .85, 5)]
+    for i, (x, z, r, turn) in enumerate(pads):
+        pad = disc_shape("Pad", r, mat(((82, 160, 84), (58, 136, 84))[i % 2], 0, .9), arc=(16, 344), thick=.06, loc=(x, -1.2, z))
+        for f in range(FRAMES):
+            key(pad, f, location=(x + .1 * math.sin(TURN * f / FRAMES + i), -1.2, z + .1 * math.cos(TURN * f / FRAMES + i)), rotation_euler=(0, turn + .12 * math.sin(TURN * f / FRAMES + i), 0))
+    for i in range(2):                                        # a lotus on a pad
+        for q in range(8):
+            disc_shape("Petal", .42 - .13 * i, mat(((250, 170, 196), (255, 226, 232))[i], 0, .8), .42, parent=None, loc=(pads[1][0] - .15 + .3 * math.cos(q * math.pi / 4 + i * .4), -1.35 - i * .1, pads[1][1] + .15 + .3 * math.sin(q * math.pi / 4 + i * .4)), rot=(0, -(q * math.pi / 4 + i * .4), 0), thick=.02)
+    ball("Heart", .13, mat((252, 206, 70), 1), 1, loc=(pads[1][0] - .15, -1.6, pads[1][1] + .15))
+    line = mat((150, 214, 214), 1)
+    for i, (x, z, start) in enumerate(((0, 0, 0), (-1.2, h * .3, 22), (1.4, -h * .2, 42))):
+        for q in range(2):
+            r = ring("Ripple", 1, .075, line, n=40, loc=(x, 1.9, z))
+            for f in range(FRAMES):
+                t = ((f - start - q * 6) % FRAMES) / 26
+                key(r, f, scale=[.15 + 1.9 * t if t < 1 else .001] * 3)
+
+
+def threads():
+    """A string sculpture, winding and unwinding."""
+    world((0, 0, 0), 0)
+    tall = 3.9 if TALL else 2.6
+    for k, (r, n, colors, way) in enumerate(((3.05 if TALL else 3.4, 40, ((255, 190, 70), (255, 116, 84), (236, 60, 130)), 1), (1.5, 24, ((90, 226, 230), (90, 130, 255)), -1))):
+        for part, color in enumerate(colors):
+            c = bpy.data.curves.new("Threads", "CURVE")
+            c.dimensions, c.bevel_depth, c.bevel_resolution = "3D", .036, 0
+            c.materials.append(mat(color, 1))
+            mine = [i for i in range(n) if i * len(colors) // n == part]
+            lines = []
+            for i in mine:
+                s = c.splines.new("POLY")
+                s.points.add(1)
+                lines.append((i, s))
+            add("Threads", c)
+            for f in range(FRAMES):
+                twist = way * (1.15 + 1.25 * math.sin(TURN * f / FRAMES - 1.2))
+                spin = way * TURN * f / FRAMES / 4 * (1 if k == 0 else 2)
+                for i, s in lines:
+                    a = TURN * i / n + spin
+                    for p, z, b in ((s.points[0], -tall, a - twist), (s.points[1], tall, a + twist)):
+                        p.co = (r * math.cos(b), r * math.sin(b), z, 1)
+                        p.keyframe_insert("co", frame=f)
+        for z in (-tall, tall):
+            lathe("Hoop", [(r - .05, z - .07), (r + .07, z - .07), (r + .07, z + .07), (r - .05, z + .07)], mat((250, 240, 220), 1), n=56)
+    ball("Heart", .5, mat((255, 250, 230), 1), 3)
+    camera((0, -40, 13), (0, 0, 0), 12.4 if TALL else 14.4)
+
+
+def bloom():
+    """A flower of cut paper that keeps opening."""
+    world((255, 255, 255), .62)
+    light("SUN", (-5, -10, 8), (0, 0, 0), 2.1, (255, 246, 232))
+    view()
+    plate("Ground", [(-7, -8), (7, -8), (7, 8), (-7, 8)], mat((22, 66, 70), 0, 1), .01, loc=(0, 7, 0))
+    colors = [(120, 30, 90), (190, 40, 110), (236, 74, 116), (250, 124, 110), (253, 172, 112), (255, 214, 130), (255, 240, 186)]
+    n = 9
+    side = [(.27 * math.sin(math.pi * q / 12) ** .75 * (1 + .25 * math.sin(math.pi * (q / 12) ** 2)), q / 12) for q in range(13)]
+    for i in range(14):                                       # each ring grows out from the middle and leaves at the edge
+        whorl = empty("Whorl")
+        color = colors[i % 7]
+        lit, dark = mat(color, 0, .9), mat(tuple(int(v * .8) for v in color), 0, .9)
+        for q in range(n):
+            spoke = empty("Spoke", rot=(0, TURN * q / n + (i % 2) * math.pi / n, 0), parent=whorl)
+            petal = empty("Petal", rot=(-.22, 0, 0), parent=spoke)
+            plate("Half", [(0, 0)] + side[1:], lit, .015, parent=petal)
+            plate("Half", [(0, 0)] + [(-x, z) for x, z in side[1:]], dark, .015, parent=petal)
+        for f in range(FRAMES):
+            t = (i / 14 + f / FRAMES * .5) % 1
+            key(whorl, f, location=(0, 5.6 * t - .6, 0), rotation_euler=(0, .9 * t, 0), scale=[.02 + 7.6 * t ** 1.35] * 3)
+    for q in range(13):
+        a = q * 2.4
+        ball("Seed", .15, mat((90, 40, 60) if q % 3 else (255, 200, 60), 1), 1, loc=(.12 * math.sqrt(q) * math.cos(a), -1.5, .12 * math.sqrt(q) * math.sin(a)))
+
+
+def stairs():
+    """A ball on its way down stairs without an end."""
+    world((255, 236, 240), .75)
+    light("SUN", (-3, -9, 9), (0, 0, 0), 1.9, (255, 244, 226))
+    step, loop = 1.25, 8
+    pink, rose, sand, teal, plum = [mat(c, 0, .9) for c in ((250, 178, 170), (238, 128, 140), (255, 222, 178), (92, 170, 176), (92, 62, 120))]
+    for i in range(-14, 22):
+        q = i % loop
+        x, z = i * step, -i * step * .62
+        box("Step", (step, 3.2, 16), sand if q % 2 else pink, loc=(x, 0, z - 8))
+        if q in (1, 5):                                       # doorways in the wall
+            plate("Door", [(-.42, 0), (.42, 0), (.42, 1.2)] + [(.42 * math.cos(a * math.pi / 8), 1.2 + .42 * math.sin(a * math.pi / 8)) for a in range(1, 8)] + [(-.42, 1.2)], plum, .02, loc=(x, -1.62, z - 3.2))
+        if q == 3:
+            cyl("Column", .3, 2.6, teal, n=12, loc=(x, 1.2, z + 1.3))
+            ball("Cap", .5, rose, 2, loc=(x, 1.2, z + 2.9))
+        if q == 6:
+            box("Tower", (2.2, 2.2, 20), rose, loc=(x + .3, 3.6, z - 5.6))
+            lathe("Roof", [(1.7, z + 4.4), (0, z + 6.6)], teal, n=4, smooth=False, loc=(x + .3, 3.6, 0), rot=(0, 0, math.pi / 4))
+            plate("Window", [(-.3, 0), (.3, 0), (.3, .7), (0, 1.0), (-.3, .7)], plum, .02, loc=(x + .3, 2.48, z + 2.4))
+        if q == 0:
+            box("Block", (1.6, 1.6, 20), teal, loc=(x, -3.4, z - 14.6))
+            ball("Tree", .85, mat((60, 130, 120), 0, .9), 2, smooth=False, loc=(x, -3.4, z - 3.8))
+    red = ball("Ball", .62, mat((232, 60, 50), 0, .4), 3)
+    ring_ = lathe("Stripe", [(.61, -.13), (.635, 0), (.61, .13)], mat((255, 246, 230), 0, .5), n=24, parent=red)
+    cam = camera((14, -30, 17), (0, 0, 0), 14.2 if TALL else 19)
+    home = cam.location.copy()
+    for f in range(FRAMES):
+        t = f / 8
+        i, u = int(t), t % 1
+        x = (i + u) * step
+        z = -i * step * .62 + .62 + 1.75 * u - (1.75 + step * .62) * u * u
+        squash = 1 - .28 * max(0, 1 - min(u, 1 - u) * 7)
+        key(red, f, location=(x, -.75, z - .62 * (1 - squash)), rotation_euler=(0, x * 1.4, 0), scale=(1, 1, 1))
+        key(cam, f, location=home + Vector((t * step, 0, -t * step * .62)))
+
+
+def bar(name, wide, tall, m, **where):
+    """A strip with round ends."""
+    r = tall / 2
+    rim = [((wide / 2 - r) * (1 if abs(a) < 90 else -1) + r * math.cos(math.radians(a)), r * math.sin(math.radians(a))) for a in (-90 + .1, -60, -30, 0, 30, 60, 90 - .1, 90.1, 120, 150, 180, -150, -120, -90.1)]
+    return plate(name, rim, m, .01, **where)
+
+
+def fuji():
+    """The mountain as a woodblock print, with blossom coming down."""
+    world((0, 0, 0), 0)
+    h = view()
+    disc_shape("Sun", 1.25, mat((252, 238, 206), 1), loc=(1.7 if TALL else 2.1, 8, h * .27))
+    base, peak = -h * .3, h * (.18 if TALL else .24)
+    side = lambda x: base + (peak - base) * (max(0, 1 - abs(x) / 5.4) ** 1.75)
+    xs = [-5.4 + 10.8 * q / 60 for q in range(61)]
+    body = [(x - .5, min(side(x), peak - .16 - .06 * math.sin(x * 9))) for x in xs]
+    plate("Foot", body + [(6, -8), (-6, -8)], mat((44, 84, 86), 1), .01, loc=(0, 6, 0))
+    cut = lambda low, wave: [(x - .5, z) for x, z in ((x, min(side(x), peak - .16 - .06 * math.sin(x * 9))) for x in xs) if z > low]
+    for low, color, y, seed in ((base + (peak - base) * .26, (186, 72, 52), 5.8, 1), (base + (peak - base) * .68, (250, 246, 238), 5.6, 2)):
+        edge = cut(low, 0)
+        x0, x1 = edge[0][0], edge[-1][0]
+        n, rnd = (13, 9)[seed - 1], random.Random(seed)
+        teeth = [(x1 + (x0 - x1) * q / n, low + (.42 if q % 2 else -.3) * rnd.uniform(.7, 1.3) * (1 if 0 < q < n else 0)) for q in range(n + 1)]
+        plate("Slope", edge + teeth, mat(color, 1), .01, loc=(0, y, 0))
+    for i, (x, z, wide, color) in enumerate(((-2.6, h * .33, 3.4, (252, 238, 206)), (2.8, h * .1, 3.2, (252, 238, 206)), (-2.9, h * .04, 2.6, (246, 200, 170)), (1.4, h * .42, 2.2, (246, 200, 170)))):
+        for q in range(2):
+            o = bar("Cloud", wide * (1 - .35 * q), .24, mat(color, 1), loc=(0, 5 + i * .02, 0))
+            for f in range(FRAMES):
+                key(o, f, location=(x + q * .7 + (1 if i % 2 else -1) * (.9 - 1.8 * f / FRAMES), 5 + i * .02 - q * .01, z - q * .24))
+    for q in range(6):                                        # the lake
+        o = bar("Water", 9 - q * .4, .14, mat(((130, 178, 176), (78, 130, 138))[q % 2], 1))
+        for f in range(FRAMES):
+            key(o, f, location=(.5 * math.sin(TURN * f / FRAMES + q), 4, -h * .34 - q * h * .032))
+    wood, pink, pale = mat((52, 34, 44), 1), mat((244, 150, 170), 1), mat((255, 214, 220), 1)
+    branch = empty("Branch", (4.6, 1, h * .5))
+    joints = [(0, 0), (-1.5, -.55), (-2.7, -.7), (-3.9, -1.25), (-5.0, -1.3)]
+    for q, (a, b) in enumerate(zip(joints, joints[1:])):
+        rod("Wood", (a[0], 0, a[1]), (b[0], 0, b[1]), .19 - .035 * q, wood, 6, branch)
+    rod("Twig", (-1.5, 0, -.55), (-2.3, 0, -1.7), .07, wood, 6, branch)
+    rod("Twig", (-2.7, 0, -.7), (-3.5, 0, .1), .07, wood, 6, branch)
+    for i, (x, z) in enumerate(((-.6, -.6), (-1.5, -.4), (-2.3, -1.7), (-2.8, -.9), (-3.5, .05), (-3.9, -1.3), (-5.0, -1.3), (-1.9, -1.2), (-4.5, -1.0))):
+        for q in range(5):
+            a = q * TURN / 5 + i
+            disc_shape("Petal", .24, pink if (i + q) % 3 else pale, thick=.01, n=10, parent=branch, loc=(x + .22 * math.cos(a), -.3 - .01 * q, z + .22 * math.sin(a)))
+        disc_shape("Heart", .1, mat((252, 238, 206), 1), thick=.01, n=8, parent=branch, loc=(x, -.5, z))
+    for f in range(FRAMES):
+        key(branch, f, rotation_euler=(0, .035 * math.sin(TURN * f / 32), 0))
+    rnd = random.Random(6)
+    for i in range(17):
+        x, z, speed, turn = rnd.uniform(-3, 6), rnd.uniform(0, 1), rnd.choice((1, 1, 2)), rnd.uniform(0, 6)
+        o = disc_shape("Falling", .17, pink if i % 3 else pale, .6, thick=.01, n=10)
+        for f in range(FRAMES):
+            t = (z + speed * f / FRAMES) % 1
+            key(o, f, location=(x - 2.6 * t + .35 * math.sin(TURN * t * 2 + turn), .5, h * .56 - (h * 1.12) * t), rotation_euler=(0, turn + TURN * t * 2, 0))
+
+
+def pop_art():
+    """Just the radio, turning. finish_3d.py prints it four times."""
+    world((80, 80, 80), .5)
+    light("SUN", (-6, -8, 7), (0, 0, 0), 3.4)
+    spot = empty("Radio")
+    handheld(spot)
+    mast = next(o for o in S.collection.all_objects if o.name.startswith("Antenna"))
+    mast.scale.z, mast.location.z = .5, 5.4
+    for f in range(FRAMES):
+        a = TURN * f / FRAMES
+        key(spot, f, rotation_euler=(0, 0, .55 * math.sin(a) + .003 * f))
+    camera((0, -40, 5), (0, 0, 3.05), 7.6 if TALL else 12.2)
+
+
+def zen():
+    """Raked sand, with the lines flowing round the stones."""
+    world((255, 255, 255), .7)
+    light("SUN", (-6, -8, 7), (0, 0, 0), 1.8)
+    n = Nodes("Zen")
+    x, _, z = n.node("SeparateXYZ", n.node("NewGeometry").outputs["Position"]).outputs[:3]
+    stones = [(-1.2, 2.0, 1.0, 2.35), (1.7, -2.3, .75, 1.9)] if TALL else [(-1.9, .5, .95, 2.3), (2.2, -1.0, .7, 1.75)]
+    drift = n.clock([-.5 * f / 16 for f in range(FRAMES)])
+    wave = n.math("MULTIPLY", n.math("SINE", n.math("MULTIPLY", x, .9)), .22)
+    lines = n.math("MULTIPLY", n.math("ADD", z, wave), 1.75)
+    shade = None
+    for k, (sx, sz, r, reach) in enumerate(stones):
+        dx, dz = n.math("SUBTRACT", x, sx), n.math("SUBTRACT", z, sz)
+        d = n.math("SQRT", n.math("ADD", n.math("MULTIPLY", dx, dx), n.math("MULTIPLY", dz, dz)))
+        far = n.clock([r + (reach - r) * smooth((f - 4 - k * 10) / 26) for f in range(FRAMES)])
+        inside = n.math("LESS_THAN", d, far)
+        rings = n.math("ADD", n.math("MULTIPLY", d, 1.75), drift)
+        lines = n.math("ADD", n.math("MULTIPLY", lines, n.math("SUBTRACT", 1.0, inside)), n.math("MULTIPLY", rings, inside))
+        ex, ez = n.math("SUBTRACT", dx, .32), n.math("ADD", dz, .3)
+        under = n.math("LESS_THAN", n.math("SQRT", n.math("ADD", n.math("MULTIPLY", ex, ex), n.math("MULTIPLY", ez, ez))), r * 1.02)
+        shade = under if shade is None else n.math("MAXIMUM", shade, under)
+    rows = n.math("ADD", n.math("MULTIPLY", n.math("SINE", n.math("MULTIPLY", lines, TURN)), .5), .5)
+    color = n.ramp(rows, [(0, (176, 150, 122)), (.3, (212, 188, 156)), (.6, (238, 220, 190)), (.9, (252, 242, 220))])
+    screen_plane(n.finish(color, n.math("SUBTRACT", 1.0, n.math("MULTIPLY", shade, .5))))
+    grey, dark, moss = mat((112, 116, 124), 0, .9), mat((78, 82, 94), 0, .9), mat((92, 138, 70), 0, 1)
+    for k, (sx, sz, r, _) in enumerate(stones):
+        for q, (ox, oz, rr, m) in enumerate(((0, 0, r, grey), (r * .75, -r * .35, r * .5, dark))):
+            o = ball("Stone", rr, m, 2, smooth=False, loc=(sx + ox, -.4 - q * .1, sz + oz))
+            o.scale, o.rotation_euler = (1.05, .6, .86), (0, .4 + k, 0)
+        o = ball("Moss", r * .5, moss, 2, smooth=False, loc=(sx - r * .3, -.4 - r * .42, sz + r * .3))
+        o.scale.y = .5
+    red = [mat((214, 62, 40), 0, .8), mat((240, 130, 50), 0, .8)]
+    star = [(.62 * r * math.cos(math.radians(a)), .62 * r * math.sin(math.radians(a))) for a, r in ((-86, 1.1), (-60, .3), (-28, .62), (-12, .4), (22, 1.0), (48, .48), (90, 1.15), (132, .48), (158, 1.0), (192, .4), (208, .62), (240, .3), (266, 1.1))]
+    for i, (x0, z0, start) in enumerate(((2.5, 3.4, 0), (-2.6, -3.0, 20), (.6, .1, 38)) if TALL else ((.3, 1.6, 0), (-3.1, -1.9, 20), (3.2, 1.7, 38))):
+        leaf = plate("Maple", star, red[i % 2], .03)
+        for f in range(FRAMES):                               # a leaf comes down and lies still, more or less
+            t = smooth((f - start) / 22)
+            key(leaf, f, location=(x0 + (1 - t) * (3 + math.sin(f * .4)), -1 - 5 * (1 - t), z0 + (1 - t) * 7), rotation_euler=((1 - t) * math.sin(f * .5), i + (1 - t) * 4 + .02 * math.sin(f), 0))
+
+
+def jellyfish():
+    """Slow lanterns of the deep."""
+    world((0, 0, 0), 0)
+    h, rnd = view(), random.Random(7)
+    tints = [((60, 20, 110), (150, 50, 190), (255, 120, 210), (255, 220, 240)), ((14, 50, 120), (20, 130, 190), (90, 230, 230), (220, 255, 246)), ((110, 30, 60), (220, 80, 70), (255, 170, 90), (255, 240, 200))]
+    who = [(-.7, .16, 1.55, 0, 2), (2.2, -.2, .95, 1, 5), (-2.6, -.3, .7, 2, 6)] if TALL else [(-1.7, .14, 1.25, 0, 2), (1.9, .0, .95, 1, 4), (3.3, .28, .55, 2, 7)]
+    for k, (x, z, size, tint, y) in enumerate(who):
+        n = Nodes(f"Jelly {tint}")
+        edge = n.node("LayerWeight", .45).outputs["Facing"]
+        bell = n.finish(n.ramp(edge, [(0, tints[tint][0]), (.3, tints[tint][1]), (.62, tints[tint][2]), (.85, tints[tint][3])]))
+        body = empty("Jelly")
+        dome = lathe("Bell", [(math.sin(a) * (1 + .12 * (a > 1.4)), math.cos(a) * .95) for a in [math.pi * .56 * q / 14 for q in range(15)]] + [(.8, -.02), (.3, .3), (0, .42)], bell, n=28, parent=body)
+        for q in range(5):
+            a = q * TURN / 5
+            ball("Mark", .13, mat(tints[tint][3], 1), 1, parent=dome, loc=(.45 * math.cos(a), .45 * math.sin(a) - .1, .72))
+        count = 7
+        c = bpy.data.curves.new("Tentacles", "CURVE")
+        c.dimensions, c.bevel_depth, c.bevel_resolution = "3D", .055, 1
+        c.materials.append(mat(tints[tint][2], 1))
+        c2 = c.copy()
+        c2.materials.clear()
+        c2.materials.append(mat(tints[tint][1], 1))
+        c2.bevel_depth = .12
+        lines = []
+        for q in range(count):
+            for curve, long, spread in ((c, 2.9, .85), (c2, 1.7, .3)):
+                if curve is c2 and q > 2:
+                    continue
+                s = curve.splines.new("POLY")
+                s.points.add(9)
+                lines.append((s, q, long, spread, 3 if curve is c2 else count))
+        add("Tentacles", c, parent=body)
+        add("Arms", c2, parent=body)
+        phase = k * 1.9
+        for f in range(FRAMES):
+            a = TURN * f / 21.333 + phase
+            beat = math.sin(a) + .25 * math.sin(2 * a)
+            key(dome, f, scale=(1 + .15 * beat, 1 + .15 * beat, 1 - .13 * beat))
+            key(body, f, location=(x + .3 * math.sin(TURN * f / FRAMES + phase), y, z * h + (f / FRAMES - .5) * 1.5 - .16 * math.sin(a + .9)), rotation_euler=(0, .14 * math.sin(TURN * f / FRAMES + phase + 1), 0), scale=[size] * 3)
+            for s, q, long, spread, many in lines:
+                at = (q / (many - 1) - .5) * 2 * spread
+                for p in range(10):
+                    v = p / 9
+                    point = s.points[p]
+                    point.co = (at * (1 + .15 * beat * (1 - v)) * (1 - .35 * v) + .3 * v * math.sin(v * 5 - a + q * .7), .2 * math.cos(q * 2), .02 - long * v * (1 + .08 * math.sin(q * 3)), 1)
+                    point.keyframe_insert("co", frame=f)
+    glow = [mat((90, 200, 230), 1), mat((40, 100, 170), 1)]
+    for i in range(34):
+        x, z, r, speed = rnd.uniform(-4.4, 4.4), rnd.random(), rnd.choice((.045, .06, .08)), rnd.choice((1, 1, 2))
+        o = ball("Plankton", r, glow[i % 2], 1)
+        for f in range(FRAMES):
+            key(o, f, location=(x + .15 * math.sin(TURN * f / FRAMES + i), 8, h * (.6 - 1.2 * ((z + speed * f / FRAMES) % 1))))
+
+
+def golden_tree():
+    """A tree of gold spirals, after Klimt."""
+    world((0, 0, 0), 0)
+    h = view()
+    gold, pale, bronze = mat((246, 190, 66), 1), mat((255, 232, 150), 1), mat((186, 116, 40), 1)
+    foot = -h * .52
+    def curl(at, heading, long, bend, tight, thick, m, start, last, y=0):
+        """A line that winds up into a spiral as it goes."""
+        c = bpy.data.curves.new("Curl", "CURVE")
+        c.dimensions, c.bevel_depth, c.bevel_resolution, c.use_fill_caps = "3D", thick, 1, True
+        n = 160
+        s = c.splines.new("POLY")
+        s.points.add(n)
+        x, z, a = at[0], at[1], heading
+        for q in range(n + 1):
+            s.points[q].co = (x, 0, z, 1)
+            s.points[q].radius = 1 - .55 * q / n
+            step, v = long / n, q / n
+            a += (bend + tight * v ** 3) * step
+            x, z = x + math.cos(a) * step, z + math.sin(a) * step
+        c.materials.append(m)
+        o = add("Curl", c, (0, y, 0))
+        for f in range(FRAMES):
+            c.bevel_factor_end = max(.001, smooth((f - start) / last))
+            c.keyframe_insert("bevel_factor_end", frame=f)
+        return x, z
+    up = math.pi / 2
+    trunk = h * .36
+    curl((-.35, foot), up - .1, trunk, .06, 0, .36, gold, -3, 14, .3)
+    curl((.3, foot), up + .12, trunk, -.08, 0, .28, bronze, -2, 14, .4)
+    top = foot + trunk
+    ends = []
+    size = 1 if TALL else .8                                  # everything about a spiral scales with it
+    for i, (z, heading, long, bend, tight, thick) in enumerate((
+            (top - .2, up + 1.0, 7.6, .16, 6.4, .17), (top - .2, up - 1.0, 7.6, -.16, -6.4, .17), (top, up + .42, 9.2, .06, 5.4, .16), (top, up - .42, 9.2, -.06, -5.4, .16),
+            (top - .7, up + 1.35, 5.2, -.06, -7.6, .14), (top - .7, up - 1.35, 5.2, .06, 7.6, .14), (top, up + .1, 7.4, -.1, -6.6, .14), (top + .1, up + .75, 5.4, .1, 7.4, .12), (top + .1, up - .75, 5.4, -.1, -7.4, .12))):
+        ends.append(curl((0, z), heading, long * size, bend / size, tight / size, thick, (gold, pale)[i % 2] if i < 6 else bronze, 8 + i * 2, 26, -.1 * i))
+    eye = [mat((250, 246, 230), 1), mat((36, 110, 150), 1), mat((20, 18, 34), 1)]
+    for i, (x, z) in enumerate(ends):
+        spot = empty("Eye", (x, -1.5, z))
+        for q, (r, squash) in enumerate(((.3, 1), (.19, 1), (.09, 1))):
+            disc_shape("Eye", r, eye[q], squash, thick=.01, parent=spot, loc=(0, -.02 * q, 0))
+        for f in range(FRAMES):
+            t = smooth((f - 30 - i * 3) / 6)
+            key(spot, f, scale=[max(.001, t * (1 + .14 * math.sin(f * .35 + i)))] * 3)
+    rnd = random.Random(8)
+    for i in range(26):                                       # the ground, set with tiles
+        x = rnd.uniform(-4.2, 4.2)
+        z = foot + rnd.uniform(.0, h * .11)
+        m = [gold, eye[1], mat((206, 60, 70), 1), pale, mat((60, 140, 90), 1)][i % 5]
+        o = disc_shape("Flower", .24, m, thick=.01, n=12, loc=(x, -2, z)) if i % 2 else plate("Tile", [(-.24, -.18), (.24, -.18), (0, .28)], m, .01, loc=(x, -2, z))
+        for f in range(FRAMES):
+            key(o, f, scale=[max(.001, smooth((f - i * .7) / 6) * (1 + .22 * math.sin(f * .3 + i * 2)))] * 3)
+
+
+def deco():
+    """Gold rays, a tower and searchlights: 1930."""
+    world((0, 0, 0), 0)
+    h = view()
+    night, teal, gold, pale, rust, ink = [mat(c, 1) for c in ((16, 30, 46), (24, 70, 84), (236, 180, 76), (255, 230, 164), (190, 96, 50), (10, 16, 28))]
+    foot = -h * .32
+    rays = empty("Rays", (0, 8, foot))
+    n = 28
+    for q in range(n):
+        a, b = TURN * q / n, TURN * (q + .5) / n
+        plate("Ray", [(0, 0), (12 * math.cos(a), 12 * math.sin(a)), (12 * math.cos(b), 12 * math.sin(b))], teal if q % 2 else rust, .01, parent=rays)
+    for f in range(FRAMES):
+        key(rays, f, rotation_euler=(0, TURN * f / FRAMES / 7, 0))
+    plate("Night", [(-6, -8), (6, -8), (6, 8), (-6, 8)], night, .01, loc=(0, 9, 0))
+    for q in range(4):                                        # hoops of light spread from behind the tower
+        o = ring("Hoop", 1, .035, gold, n=60, loc=(0, 7, foot))
+        for f in range(FRAMES):
+            t = (q / 4 + f / FRAMES) % 1
+            key(o, f, scale=[.4 + 8.4 * t] * 3)
+    for k, side_ in enumerate((-1, 1)):
+        beam = empty("Beam", (side_ * 3.1, 6, -h * .42))
+        plate("Beam", [(-.08, 0), (.08, 0), (.9, 12), (-.9, 12)], pale, .01, parent=beam)
+        for f in range(FRAMES):
+            key(beam, f, rotation_euler=(0, -side_ * (.42 + .3 * math.sin(TURN * f / FRAMES + k * 1.4)), 0))
+    tower = empty("Tower")
+    s = 1.0 if TALL else .72
+    tiers = [(1.55, 0, 2.6), (1.2, 2.6, 2.0), (.86, 4.6, 1.3)]
+    for q, (w, z, tall) in enumerate(tiers):
+        y = 4 - q * .01
+        plate("Edge", [(-w - .1, z), (w + .1, z), (w + .1, z + tall + .1), (-w - .1, z + tall + .1)], gold, .01, parent=tower, loc=(0, y + .1, 0))
+        plate("Tier", [(-w, z), (w, z), (w, z + tall), (-w, z + tall)], ink, .01, parent=tower, loc=(0, y, 0))
+        for c in range(5 - q):
+            x = (c - (4 - q) / 2) * w * 2 / (5 - q)
+            plate("Rib", [(x - .07, z), (x + .07, z), (x + .07, z + tall - .25), (x - .07, z + tall - .25)], pale if c % 2 else gold, .01, parent=tower, loc=(0, y - .1, 0))
+    for q in range(4):                                        # the crown: arch in arch
+        r = .86 - .2 * q
+        disc_shape("Crown", r, (gold, ink, pale, ink)[q], 1.5, arc=(0, 180), thick=.01, parent=tower, loc=(0, 3.8 - q * .1, 5.9))
+    plate("Spire", [(-.12, 7.0), (.12, 7.0), (0, 9.0)], pale, .01, parent=tower, loc=(0, 3.9, 0))
+    for f in range(FRAMES):
+        t = 1 - (1 - min(1, f / 26)) ** 3
+        key(tower, f, location=(0, 0, foot - .9 - 9 * s * (1 - t)), scale=(s, 1, s))
+    rnd = random.Random(3)
+    for i in range(11):                                       # the rest of town
+        x, tall = -4.6 + i * .92, rnd.uniform(.5, 1.7) * (1 if TALL else .6)
+        plate("Block", [(-.44, -4), (.44, -4), (.44, tall), (.2, tall), (.2, tall + .3), (-.2, tall + .3), (-.2, tall), (-.44, tall)], night if i % 2 else ink, .01, loc=(x, 2 - .01 * i, -h * .42))
+        for q in range(3):
+            o = plate("Window", [(-.08, -.08), (.08, -.08), (.08, .08), (-.08, .08)], gold, .01, loc=(x + rnd.uniform(-.25, .25), 1.5, -h * .42 + rnd.uniform(-.5, tall - .2)))
+            blink = rnd.randrange(8, 56)
+            for f in (0, blink, blink + 1):
+                key(o, f, scale=[1 if f > blink or q == 0 else .001] * 3)
+
+
+def circles():
+    """Squares with rings in them, always one more ring."""
+    world((0, 0, 0), 0)
+    h = view()
+    colors = [(232, 64, 48), (250, 190, 50), (40, 90, 170), (246, 236, 214), (70, 164, 140), (240, 130, 60), (110, 50, 110), (150, 200, 226), (30, 34, 60), (244, 150, 170)]
+    nx, nz = (3, 4) if TALL else (5, 4)
+    w, t = 8.05 / nx, h * 1.005 / nz
+    rnd = random.Random(5)
+    for ix in range(nx):
+        for iz in range(nz):
+            cx, cz = (ix - (nx - 1) / 2) * w, (iz - (nz - 1) / 2) * t
+            set_ = rnd.sample(colors, 6)
+            plate("Square", [(-w / 2, -t / 2), (w / 2, -t / 2), (w / 2, t / 2), (-w / 2, t / 2)], mat(set_[5], 1), .001, loc=(cx, 1, cz))
+            bumps = [rnd.uniform(-.05, .05) for _ in range(4)]
+            late = (ix + iz) * .06
+            for q in range(4):
+                rim = [(math.cos(TURN * a / 36) * (1 + bumps[q] * math.sin(TURN * a / 18 + q)), math.sin(TURN * a / 36) * (1 + bumps[q] * math.cos(TURN * a / 12 + q))) for a in range(36)]
+                o = plate("Ring", rim, mat(set_[q], 1), .001)
+                for f in range(FRAMES):
+                    v = (q / 4 + f / FRAMES * (1 if (ix + iz) % 2 else 1.5) + late) % 1
+                    size = min(w, t) * .47 * min(1, .02 + v * 1.32)
+                    key(o, f, location=(cx, 0 + v * .5, cz), scale=(size, 1, size))
+
+
+def lanterns():
+    """Paper lanterns going up from a lake at night."""
+    world((0, 0, 0), 0)
+    h, rnd = view(), random.Random(14)
+    shore = -h * .2
+    n = Nodes("Lantern")
+    z = n.node("SeparateXYZ", n.node("TexCoord").outputs["Object"]).outputs[2]
+    lit = n.finish(n.ramp(n.math("ADD", n.math("MULTIPLY", z, .8), .5), [(0, (255, 250, 200)), (.3, (255, 206, 90)), (.62, (250, 130, 50)), (1, (190, 60, 50))]))
+    n = Nodes("Reflection")
+    z = n.node("SeparateXYZ", n.node("TexCoord").outputs["Object"]).outputs[2]
+    dim = n.finish(n.ramp(n.math("ADD", n.math("MULTIPLY", z, .8), .5), [(0, (190, 130, 90)), (.5, (140, 70, 80)), (1, (80, 40, 80))]))
+    shape = [(.34, -.6), (.42, -.3), (.5, .1), (.5, .4), (.36, .6), (0, .68)]
+    for i in range(21):
+        x, size, late, y = rnd.uniform(-3.9, 3.9), rnd.choice((.34, .46, .6, .8, 1.0)), rnd.random(), 0
+        speed = .5 + size * .55
+        y = 6 - size * 4
+        a, b = lathe("Lantern", shape, lit, n=8, smooth=False), lathe("Reflection", shape, dim, n=8, smooth=False)
+        for f in range(FRAMES):
+            up = (late + speed * f / FRAMES * .7) % 1
+            sway = .22 * math.sin(TURN * f / FRAMES + i)
+            high = (up * 1.45 - .02) * h * .8
+            grow = smooth(up / .08)
+            key(a, f, location=(x + sway + up * .5, y, shore + .3 + high), rotation_euler=(0, .12 * math.sin(TURN * f / FRAMES + i + 1), 0), scale=[max(.001, size * grow)] * 3)
+            key(b, f, location=(x + sway + up * .5 + .1 * math.sin(f * .5 + i), 6.5, shore - .2 - high * .5), scale=(size * grow or .001, size, size * .8 * grow or .001))
+    hills = lambda q, amp, seed: [(-5 + 10 * v / 40, amp * (.5 + .5 * math.sin(v * .33 + seed)) * (.7 + .3 * math.sin(v * .8 + seed))) for v in range(41)]
+    for amp, color, y in ((1.7, (40, 34, 84), 9), (1.0, (24, 22, 58), 8.6)):
+        top = hills(0, amp, amp)
+        plate("Hills", top + [(5, 0), (-5, 0)], mat(color, 1), .01, loc=(0, y, shore))
+    plate("Lake", [(-6, 0), (6, 0), (6, -8), (-6, -8)], mat((18, 20, 54), 1), .01, loc=(0, 8, shore))
+    for i in range(12):
+        o = bar("Glint", rnd.uniform(.8, 2), .07, mat((52, 48, 106), 1))
+        x, z = rnd.uniform(-4, 4), shore - .25 - i * h * .024
+        for f in range(FRAMES):
+            key(o, f, location=(x + .4 * math.sin(TURN * f / FRAMES + i), 6, z))
+    plate("Jetty", [(-5, -.05), (-1.7, -.05), (-1.7, -.2), (-5, -.2)], mat((8, 8, 24), 1), .01, loc=(0, 1, -h * .37))
+    for x in (-3.6, -2.0):
+        plate("Post", [(-.07, 0), (.07, 0), (.07, -1.4), (-.07, -1.4)], mat((8, 8, 24), 1), .01, loc=(x, 1, -h * .37))
+    disc_shape("Head", .2, mat((8, 8, 24), 1), thick=.01, loc=(-2.5, .9, -h * .37 + .98))
+    plate("Someone", [(-.22, 0), (.22, 0), (.16, .85), (-.16, .85)], mat((8, 8, 24), 1), .01, loc=(-2.5, .9, -h * .37 - .06))
+
+
+def whale():
+    """A whale on its way through the night clouds."""
+    world((120, 130, 200), .55)
+    light("SUN", (4, -8, 8), (0, 0, 0), 2.6, (255, 240, 220))
+    h = view()
+    disc_shape("Moon", 2.2 if TALL else 1.9, mat((255, 240, 200), 1), loc=(1.1, 9, h * .2))
+    disc_shape("Crater", .4, mat((240, 218, 172), 1), thick=.01, loc=(1.9, 8.8, h * .27))
+    disc_shape("Crater", .25, mat((240, 218, 172), 1), thick=.01, loc=(.4, 8.8, h * .3))
+    rnd = random.Random(10)
+    for i in range(30):
+        o = ball("Star", rnd.choice((.04, .055, .075)), mat((255, 250, 226), 1), 1, loc=(rnd.uniform(-4.5, 4.5), 10, rnd.uniform(-h * .1, h * .55)))
+        for f in range(FRAMES):
+            key(o, f, scale=[1 if (f + i * 7) % 26 > 4 else .5] * 3)
+    blue, deep, belly = mat((104, 164, 232), 0, .8), mat((60, 104, 196), 0, .8), mat((250, 250, 255), 0, .8)
+    nose = [(0, .0), (.25, .5), (.9, .92), (1.8, 1.12), (2.7, 1.05), (3.6, .8), (4.4, .52), (5.1, .3), (5.6, .2)]
+    bm_verts, n = [], 12
+    swing = lambda s: .16 * max(0, s - 1.6) ** 1.35
+    shapes = ([], [])
+    for s, r in nose:
+        for q in range(n):
+            a = TURN * (q + .5) / n
+            v = (2.6 - s, r * math.cos(a) * .9, r * math.sin(a) * (1 if math.sin(a) < 0 else .82))
+            bm_verts.append(v)
+            for shape, lag in zip(shapes, (math.sin(s * .45), -math.cos(s * .45))):
+                shape.append((v[0], v[1], v[2] + swing(s) * lag))
+    faces = [(j * n + q, j * n + (q + 1) % n, (j + 1) * n + (q + 1) % n, (j + 1) * n + q) for j in range(len(nose) - 1) for q in range(n)]
+    body = empty("Whale")
+    o = poly("Body", bm_verts, faces, [blue, deep, belly], parent=body)
+    for p in o.data.polygons:
+        front = p.center.x > -.7
+        p.material_index = 2 if p.normal.z < -.25 and front else 1 if p.normal.z < .3 else 0
+    o.shape_key_add(name="Still")
+    keys = []
+    for shape in shapes:
+        k = o.shape_key_add(name="Swim")
+        k.slider_min = -1
+        for v, at in zip(k.data, shape):
+            v.co = at
+        keys.append(k)
+    fluke = empty("Fluke", parent=body)
+    for s in (-1, 1):
+        poly("Fluke", [(.25, 0, 0), (-.2, s * .25, .04), (-1.35, s * 1.5, .1), (-.75, s * .2, 0)], [(0, 1, 2, 3)], blue if s < 0 else deep, parent=fluke)
+    fins = []
+    for s in (-1, 1):
+        fin = empty("Fin", (1.0, s * .85, -.45), parent=body)
+        poly("Fin", [(.45, 0, 0), (-.35, 0, 0), (-1.35, s * 1.25, -.25), (-.7, s * 1.35, -.3)], [(0, 1, 2, 3)], deep if s < 0 else blue, parent=fin)
+        fins.append((s, fin))
+    ball("Eye", .19, mat((20, 22, 40), 1), 1, parent=body, loc=(1.55, -.9, -.05))
+    for f in range(FRAMES):
+        a = TURN * f / 32
+        for k, value in zip(keys, (math.cos(a), math.sin(a))):
+            k.value = value
+            k.keyframe_insert("value", frame=f)
+        z = swing(5.6) * (math.cos(a) * math.sin(5.6 * .45) - math.sin(a) * math.cos(5.6 * .45))
+        slope = -.75 * (math.cos(a) * math.cos(5.6 * .45) + math.sin(a) * math.sin(5.6 * .45)) * .9
+        key(fluke, f, location=(-3.0, 0, z), rotation_euler=(.0, slope, 0))
+        for s, fin in fins:
+            key(fin, f, rotation_euler=(s * (.15 + .4 * math.sin(a + 1)), 0, 0))
+        b = TURN * f / FRAMES
+        key(body, f, location=(.25 + .3 * math.sin(b), 0, h * .04 + .35 * math.sin(b * 2)), rotation_euler=(-.1, -.12 - .1 * math.cos(b * 2), -.36), scale=[1.06 if TALL else 1.0] * 3)
+    puff = [mat(c, 0, 1) for c in ((186, 178, 226), (222, 206, 236), (250, 232, 240))]
+    for k, (z, y, size, speed) in enumerate(((-h * .26, 5, .9, 1), (-h * .38, 0, 1.1, 2), (-h * .5, -5, 1.3, 3))):
+        bank = empty("Bank")
+        span = 5.0
+        lumps = [(i * span / 5 + rnd.uniform(-.2, .2), rnd.uniform(.55, 1) * size, rnd.uniform(-.3, .3)) for i in range(5)]
+        for turn in range(-2, 5):
+            for x, r, up in lumps:
+                ball("Puff", r, puff[k], 2, smooth=False, parent=bank, loc=(x + turn * span, 0, up))
+        for f in range(FRAMES):
+            key(bank, f, location=(-span * speed * f / FRAMES, y, z))
+    for x, z, y in ((-3.4, h * .4, 3), (3.4, h * .02, 4)):    # and a small one up there
+        o = empty("Small cloud")
+        for q, r in ((-.55, .35), (0, .5), (.55, .33)):
+            ball("Puff", r, puff[1], 2, smooth=False, parent=o, loc=(q, 0, 0))
+        for f in range(FRAMES):
+            key(o, f, location=(x + 1.0 - 2.4 * f / FRAMES, y, z))
+
+
+def soft_clock():
+    """A watch that has had enough of the heat."""
+    world((255, 236, 214), .75)
+    light("SUN", (-9, -5, 7), (0, 0, 0), 2.6, (255, 226, 180))
+    box("Desert", (200, 160, 1), mat((226, 170, 104), 0, 1), loc=(0, 60, -5.5))
+    for x, tall, y in ((-13, 5, 60), (-6, 7.5, 66), (15, 6, 62), (22, 9, 70)):
+        poly("Cliff", [(x - 6, y, -5), (x + 6, y, -5), (x + 3, y, tall - 5), (x - 2.5, y, tall - 4), (x, y - 4, -5)], [(0, 4, 3), (4, 2, 3), (4, 1, 2)], mat((190, 112, 86), 0, 1))
+    wide = 3.0 if TALL else 4.3
+    box("Ledge", (wide * 2, 5, 5), mat((116, 78, 88), 0, .9), loc=(0, 2.5, -2.5))
+    face, rim, ink, blue = mat((130, 206, 226), 0, .5), mat((250, 196, 70), 0, .35), mat((30, 28, 54), 1), mat((224, 52, 60), 1)
+    R, centre, soft = 2.35, (0, -.55), .5
+    def place(x, y, z, m):
+        """Where a spot on the watch ends up when it is m soft: over the edge and down, a bit longer each time."""
+        past = -(y + centre[1] - .35)
+        if past <= 0:
+            return (x, y + centre[1], z)
+        past *= 1 + .5 * m * (.55 + .45 * math.sin(x * 1.5 + .8))
+        a = min(past / soft, math.pi / 2 * m)
+        rest = past - a * soft
+        return (x * (1 + .06 * m * min(1, past)), .35 - soft * math.sin(a) - rest * math.cos(a) - z * math.sin(a), z * math.cos(a) - soft * (1 - math.cos(a)) - rest * math.sin(a))
+    nr, na = 12, 40
+    levels = [0, .2, .4, .6, .8, 1]
+    parts = []
+    def sheet(name, r0, r1, z, m, count=na, rows=nr):
+        spots = [((r0 + (r1 - r0) * i / rows) * math.cos(TURN * q / count), (r0 + (r1 - r0) * i / rows) * math.sin(TURN * q / count)) for i in range(rows + 1) for q in range(count)]
+        faces = [(i * count + q, i * count + (q + 1) % count, (i + 1) * count + (q + 1) % count, (i + 1) * count + q) for i in range(rows) for q in range(count)]
+        o = poly(name, [place(x, y, z, 0) for x, y in spots], faces, m)
+        o.shape_key_add(name="0")
+        for v in levels[1:]:
+            k = o.shape_key_add(name=str(v))
+            for d, (x, y) in zip(k.data, spots):
+                d.co = place(x, y, z, v)
+        parts.append(o)
+    sheet("Rim", R * .8, R * 1.1, .10, rim, rows=5)
+    sheet("Face", .001, R * .93, .16, face)
+    marks = []
+    for q in range(12):
+        a = TURN * q / 12
+        marks.append((ball("Hour", .27 if q % 3 == 0 else .15, ink, 1), R * .72 * math.cos(a), R * .72 * math.sin(a)))
+    hands = []
+    for long, thick, m, turns in ((1.5, .11, ink, 1), (1.0, .15, blue, .25)):
+        c = bpy.data.curves.new("Hand", "CURVE")              # a line, so that it can melt with the rest
+        c.dimensions, c.bevel_depth, c.bevel_resolution = "3D", thick, 1
+        c.materials.append(m)
+        line = c.splines.new("POLY")
+        line.points.add(6)
+        add("Hand", c)
+        hands.append((line, long, turns))
+    pin = ball("Pin", .2, rim, 2)
+    drops = [ball("Drop", .2, face, 2) for _ in range(2)]
+    for f in range(FRAMES):
+        m = smooth(f / 46)
+        m = .06 + .94 * m + (.03 * math.sin((f - 46) * .4) if f > 46 else 0)
+        m = min(1, m)
+        for o in parts:
+            for k, v in zip(o.data.shape_keys.key_blocks[1:], levels[1:]):
+                k.value = max(0, 1 - abs(m - v) / .2)
+                k.keyframe_insert("value", frame=f)
+        for o, x, y in marks:
+            key(o, f, location=place(x, y, .2, m))
+        for line, long, turns in hands:
+            a = 1.9 - TURN * turns * f / FRAMES
+            for q, point in enumerate(line.points):
+                point.co = (*place(long * q / 6 * math.cos(a), long * q / 6 * math.sin(a), .3, m), 1)
+                point.keyframe_insert("co", frame=f)
+        key(pin, f, location=place(0, 0, .32, m))
+        low = place(.0, -R * 1.08, .1, m)
+        for q, o in enumerate(drops):
+            t = (f - 30 - q * 11) % 22 / 22
+            on = f >= 30 + q * 11
+            key(o, f, location=(low[0] + (q - .5) * .7, low[1] - .05, low[2] - 5 * t * t), scale=[1 if on else .001] * 3)
+    camera((2, -19, 6.4 if TALL else 5.8), (0, .2, .7 if TALL else .9), 27 if TALL else 37)
+
+
 ANIMATIONS = {"blocks": blocks, "night-drive": night_drive, "orbit": orbit, "power-on": power_on, "strike": strike, "aero": aero,
-              "turkey": turkey, "pipes": pipes, "dolphin": dolphin, "warp": warp}
+              "turkey": turkey, "pipes": pipes, "dolphin": dolphin, "warp": warp,
+              "silk": silk, "liquid": liquid, "ripple": ripple, "letters": letters, "mobile": mobile, "tiles": tiles, "crane": crane, "one-line": one_line,
+              "hologram": hologram, "ink": ink, "kaleidoscope": kaleidoscope,
+              "paper-sea": paper_sea, "starry": starry, "boogie": boogie, "op-art": op_art, "cut-outs": cut_outs, "koi": koi,
+              "threads": threads, "bloom": bloom, "stairs": stairs,
+              "fuji": fuji, "pop-art": pop_art, "zen": zen, "jellyfish": jellyfish, "golden-tree": golden_tree, "deco": deco, "circles": circles,
+              "lanterns": lanterns, "whale": whale, "soft-clock": soft_clock}
 PICTURES = {"handheld": handheld_picture, "sky-island": sky_island, "vacuum-tubes": vacuum_tubes, "dish-array": dish_array, "rover": rover,
             "table-radio": table_radio, "meadow": meadow, "aquarium": aquarium, "eco-city": eco_city, "arcade-cabinet": arcade_cabinet,
             "submarine": submarine, "lava-lamps": lava_lamps}

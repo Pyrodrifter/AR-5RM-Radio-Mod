@@ -67,7 +67,11 @@ READY = {
                                      "submarine": "Submarine", "lava-lamps": "Lava lamps"}),
     "ANIMATIONS": ("animations", "gif", {"liftoff": "Liftoff", "campfire": "Campfire", "visitors": "Visitors", "lighthouse": "Lighthouse", "blocks": "Blocks",
                                            "night-drive": "Night drive", "orbit": "Orbit", "power-on": "Power on", "strike": "Strike", "aero": "Aero",
-                                           "turkey": "Turkey", "pipes": "Pipes", "dolphin": "Dolphin", "warp": "Warp"}),
+                                           "turkey": "Turkey", "pipes": "Pipes", "dolphin": "Dolphin", "warp": "Warp",
+                                           "silk": "Silk", "liquid": "Liquid", "ripple": "Ripple", "letters": "Letters", "mobile": "Mobile", "tiles": "Tiles", "crane": "Crane", "one-line": "One line", "hologram": "Hologram", "ink": "Ink", "kaleidoscope": "Kaleidoscope",
+                                           "paper-sea": "Paper sea", "starry": "Starry", "boogie": "Boogie", "op-art": "Op art", "cut-outs": "Cut outs", "koi": "Koi", "threads": "Threads",
+                                           "bloom": "Bloom", "stairs": "Stairs", "fuji": "Fuji", "pop-art": "Pop art", "zen": "Zen", "jellyfish": "Jellyfish", "golden-tree": "Golden tree",
+                                           "deco": "Deco", "circles": "Circles", "lanterns": "Lanterns", "whale": "Whale", "soft-clock": "Soft clock"}),
 }
 for marker, (folder, kind, titles) in READY.items():
     buttons = ""
