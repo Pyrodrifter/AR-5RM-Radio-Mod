@@ -143,6 +143,12 @@ impl FreqRanges {
     }
 }
 
+/// Civil airband with the VOR band below it (108-137MHz), and military
+/// airband (225-400MHz). Never transmitted on, whatever the band lock says.
+fn is_airband(freq_hz: u32) -> bool {
+    matches!(freq_hz, 108_000_000..=136_999_999 | 225_000_000..=399_999_999)
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum BandLock {
     /// EU & CN amateur: 144-146MHz + 430-440MHz
@@ -926,7 +932,8 @@ impl<'a> Radio<'a> {
 
     #[must_use]
     pub fn enter_tx(&mut self, syst: &mut SYST) -> bool {
-        if !self.tx_allowed.allows(self.cfg.tx_freq_hz)
+        if is_airband(self.cfg.tx_freq_hz)
+            || !self.tx_allowed.allows(self.cfg.tx_freq_hz)
             || self.cfg.modulation != Modulation::Fm
         {
             return false;

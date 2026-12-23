@@ -147,8 +147,8 @@ py source-changes\setup_radio.py COM3 skull_logo.rgb565 64 apps
 ```
 
 **5. Check transmit.** A freshly flashed radio starts with `TXINH` off and `FLOCK` set to `UNLOCK`,
-so it can transmit on any frequency it tunes. Transmit only where you're licensed or allowed to. To
-limit it, go to `SETTINGS` → `SYSTEM` → `FLOCK` and pick a band plan, such as `FCC HAM`. A radio that
+so it can transmit on any frequency it tunes except airband (108-137 and 225-400 MHz). Transmit only
+where you're licensed or allowed to. To limit it, go to `SETTINGS` → `SYSTEM` → `FLOCK` and pick a band plan, such as `FCC HAM`. A radio that
 already had this firmware keeps its own settings.
 
 **6. Set up bands.** Your radio keeps the channels it already had, but it has no bands until you

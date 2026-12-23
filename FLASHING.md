@@ -112,8 +112,8 @@ nothing to change. Run it anyway to confirm.
 
 - **Transmit:** `SETTINGS` → `TXINH` is off on a freshly flashed stock radio. A radio that already had
   this firmware keeps its own setting.
-- **TX lock:** `SETTINGS` → `SYSTEM` → `FLOCK` (default `UNLOCK`, no band limit). Pick a band plan such
-  as `FCC HAM` to limit transmit to the bands you're licensed for.
+- **TX lock:** `SETTINGS` → `SYSTEM` → `FLOCK` (default `UNLOCK`, no band limit except
+  airband, which is always blocked). Pick a band plan such as `FCC HAM` to limit transmit to the bands you're licensed for.
 - **Bands:** a radio flashed with this firmware for the first time only shows `ALL` and
   `CUSTOM RANGE` under **Band** until you write bands from `UV-5RM_Channels.html` (Chrome or Edge).
 - **Key test:** receive on a known channel, key up briefly on low power, and open `TEXT`.
