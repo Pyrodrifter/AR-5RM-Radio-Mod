@@ -148,6 +148,10 @@ fn dispatch_standby(app: &mut App, syst: &mut SYST, ev: KeyEvent) {
         KeyEventKind::Long => match ev.key {
             KeyId::Asterisk => app.key_lock = !app.key_lock,
             KeyId::Pound => scan::enter(app, syst),
+            #[cfg(feature = "ar5rm-nrf")]
+            KeyId::Digit7 => app.toggle_dual_watch(syst),
+            #[cfg(feature = "ar5rm-nrf")]
+            KeyId::Digit9 => app.step_brightness(),
             KeyId::Side1 | KeyId::Side2 | KeyId::Band | KeyId::Digit8 => {
                 let func = keyfn::from_u8(long_function(app, ev.key));
                 keyfn::invoke(app, syst, func);

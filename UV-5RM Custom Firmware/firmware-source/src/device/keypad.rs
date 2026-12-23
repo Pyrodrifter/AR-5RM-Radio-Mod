@@ -37,9 +37,9 @@ pub enum KeyId {
 }
 
 impl KeyId {
-    fn supports_long(self, power_shortcut: bool) -> bool {
+    fn supports_long(self, digit_shortcuts: bool) -> bool {
         match self {
-            KeyId::Digit8 => power_shortcut,
+            KeyId::Digit7 | KeyId::Digit8 | KeyId::Digit9 => digit_shortcuts,
             KeyId::Up
                 | KeyId::Down
                 | KeyId::Vm
@@ -162,7 +162,7 @@ impl<'a> Keypad<'a> {
         None
     }
 
-    pub fn poll(&mut self, syst: &mut SYST, power_shortcut: bool) {
+    pub fn poll(&mut self, syst: &mut SYST, digit_shortcuts: bool) {
         let now = uptime::now();
         let elapsed = now.wrapping_sub(self.last_poll);
         self.last_poll = now;
@@ -178,7 +178,7 @@ impl<'a> Keypad<'a> {
             if let Some(key) = self.stable {
                 self.hold_ticks += elapsed as u32;
                 if !self.long_fired
-                    && key.supports_long(power_shortcut)
+                    && key.supports_long(digit_shortcuts)
                     && self.hold_ticks >= LONG_PRESS_TICKS
                 {
                     self.long_fired = true;
