@@ -14,10 +14,11 @@ const UV5RM_KEYS = [...sharedKeys, TEXT_KEY];
 const YETI_KEYS = [...UV5RM_KEYS, { code: 9, menu: "BANDS", name: "Band menu", about: "Picks which band of channels to use." }];
 const KESTREL_KEYS = [...sharedKeys, { code: 5, menu: "SCANNER", name: "Scanner", about: "Opens the Scanner app.", app: "Scanner" }];
 
-/* The AR-5RM's settings with some left out, changed or added, and its keys limited to the codes there are. */
-function settingsLike({ without = [], change = {}, add = [], keys }) {
+/* The AR-5RM's settings with some left out, changed or added, and its keys limited to the codes there are.
+   The band lock is left out unless asked for: other firmwares may have other plans. */
+function settingsLike({ without = [], change = {}, add = [], keys, bandlock = false }) {
   const most = Math.max(...keys.map(f => f.code));
-  return [...SETTING_FIELDS.filter(f => !without.includes(f.key))
+  return [...SETTING_FIELDS.filter(f => !without.includes(f.key) && (bandlock || f.key !== "bandlock"))
     .map(f => ({ ...f, ...(f.kind === "key" ? { max: most } : {}), ...change[f.key] })), ...add];
 }
 const UV5RM_SETTINGS = settingsLike({ keys: UV5RM_KEYS, change: { bootscreen: { about: "None also turns the startup sound off." } } });
@@ -53,7 +54,7 @@ const RADIOS = {
     flash: "5RHNRF", boot: TWO_KEYS,
     has: ["bundled", "textApp", "background", "fourThemes", "animation", "readyArt", "sideKey2", "drawing"] },
   uv21r: { name: "UV-21R NRF", layout: "uv21r", pages: pagesWithout("drafts", "watch", "satellite"), slots: 9, abi: APP_ABI,
-    keys: KEY_FUNCTIONS.filter(f => f.code !== 12), settings: settingsLike({ keys: KEY_FUNCTIONS.filter(f => f.code !== 12) }),
+    keys: KEY_FUNCTIONS.filter(f => f.code !== 12), settings: settingsLike({ keys: KEY_FUNCTIONS.filter(f => f.code !== 12), bandlock: true }),
     art: { width: 128, height: 160 }, flash: "UV-21R with the NRF board",
     boot: "Take the battery out for 10 seconds, put it back, then hold both side keys while you turn the radio on. The screen stays dark and the flashlight comes on.",
     has: ["background", "fourThemes", "sideKey2"] },
@@ -135,7 +136,7 @@ async function meetRadio(link) {
 /* Drops everything that was read from, or staged for, another radio. The channel list stays. */
 function forgetRadio() {
   settingsRecord = null; settingEdits = {}; settingsBuilt = false;
-  appearance = null; pendingArt = {}; pendingThemes = null; pendingBackgroundClear = false; pendingDarkTheme = null;
+  appearance = null; pendingArt = {}; pendingThemes = null; themePicks = Array(THEME_SLOTS).fill(null); pendingBackgroundClear = false; pendingDarkTheme = null;
   yetiOnRadio = yetiPlan = null;
   $("radioTheme").value = "";
   if (!profile().pages.includes("tone")) { tuneDirty = false; $("bootSound").value = ""; }

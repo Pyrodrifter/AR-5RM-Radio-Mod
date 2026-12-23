@@ -916,7 +916,7 @@ test("the page lists the files with buttons, and the included firmware can be ch
 
 const readyArt = kind => [...page.matchAll(new RegExp(`data-ready="([^"]+)"><img src="data:image/${kind};base64,([^"]+)"`, "g"))];
 test("the ready-made pictures and animations are the files in startup_art", () => {
-  for (const [kind, folder, count] of [["png", "pictures", 10], ["gif", "animations", 4]]) {
+  for (const [kind, folder, count] of [["png", "pictures", 22], ["gif", "animations", 14]]) {
     const dir = path.join(__dirname, "startup_art", folder), found = readyArt(kind);
     assert.equal(found.length, count);
     assert.deepEqual(found.map(m => `${m[1]}.${kind}`).sort(), fs.readdirSync(dir).sort());

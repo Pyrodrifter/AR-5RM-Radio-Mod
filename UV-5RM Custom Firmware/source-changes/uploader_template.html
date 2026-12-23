@@ -469,6 +469,7 @@ tbody td.note { color: var(--muted); }
 .theme-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
 .theme-slots label { display: grid; gap: 7px; color: var(--ink-2); font-size: 13px; font-weight: 600; }
 .theme-slots select { width: 100%; }
+.theme-slot { display: grid; gap: 7px; align-content: start; }
 .theme-ticks { grid-template-columns: repeat(auto-fill, minmax(min(150px, 45%), 1fr)); margin-bottom: 14px; }
 .theme-ticks label { cursor: pointer; }
 .firmware-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 0 28px; margin: 6px 0 0; padding: 0; list-style: none; }
@@ -878,7 +879,7 @@ dialog .grid { margin-top: 14px; }
       <header class="page-head">
         <div>
           <h1 id="settingsTitle" tabindex="-1">Radio settings</h1>
-          <p>What the radio's own settings menu changes. Battery calibration, the band lock and the device ID can only be changed on the radio.</p>
+          <p>What the radio's own settings menu changes. Battery calibration and the device ID can only be changed on the radio.</p>
         </div>
         <div class="toolbar">
           <label class="filebtn">Open settings backup<input id="settingsBackup" type="file" accept=".json,application/json"></label>
@@ -1082,13 +1083,13 @@ dialog .grid { margin-top: 14px; }
           <h3 id="themesTitle">Themes on the radio</h3>
           <p id="themesNote" class="muted"></p>
           <div class="theme-slots">
-            <label>Theme 1 <canvas id="themePreview0" width="160" height="128" aria-hidden="true"></canvas><select id="themeSlot0" disabled></select></label>
-            <label>Theme 2 <canvas id="themePreview1" width="160" height="128" aria-hidden="true"></canvas><select id="themeSlot1" disabled></select></label>
-            <label>Theme 3 <canvas id="themePreview2" width="160" height="128" aria-hidden="true"></canvas><select id="themeSlot2" disabled></select></label>
-            <label>Day theme <canvas id="themePreview3" width="160" height="128" aria-hidden="true"></canvas><select id="themeSlot3" disabled></select></label>
+            <div class="theme-slot"><label>Theme 1 <canvas id="themePreview0" width="160" height="128" aria-hidden="true"></canvas><select id="themeSlot0"></select></label><button id="themeEdit0" type="button" aria-label="Edit Theme 1" disabled>Edit</button></div>
+            <div class="theme-slot"><label>Theme 2 <canvas id="themePreview1" width="160" height="128" aria-hidden="true"></canvas><select id="themeSlot1"></select></label><button id="themeEdit1" type="button" aria-label="Edit Theme 2" disabled>Edit</button></div>
+            <div class="theme-slot"><label>Theme 3 <canvas id="themePreview2" width="160" height="128" aria-hidden="true"></canvas><select id="themeSlot2"></select></label><button id="themeEdit2" type="button" aria-label="Edit Theme 3" disabled>Edit</button></div>
+            <div class="theme-slot"><label>Day theme <canvas id="themePreview3" width="160" height="128" aria-hidden="true"></canvas><select id="themeSlot3"></select></label><button id="themeEdit3" type="button" aria-label="Edit Day theme" disabled>Edit</button></div>
           </div>
           <label class="stacked-field theme-active">Theme in use
-            <select id="radioTheme" disabled><option value="">Keep current</option><option value="0">Theme 1</option><option value="1">Theme 2</option><option value="2">Theme 3</option><option value="3">Day theme</option></select>
+            <select id="radioTheme"><option value="">Keep current</option><option value="0">Theme 1</option><option value="1">Theme 2</option><option value="2">Theme 3</option><option value="3">Day theme</option></select>
           </label>
           <p class="muted">The menus also list 13 themes adapted from <a href="https://github.com/bryceroyal/Yetifeng5RM" target="_blank" rel="noopener">Yetifeng5RM</a> by bryceroyal.</p>
         </section>
@@ -1497,8 +1498,22 @@ const SECTIONS = __SECTIONS__;
 const DCS_CODES = __DCS__;
 const MAX_CHANNELS = 1000, REC = 32, TABLE_BYTES = MAX_CHANNELS * REC, SECTOR_CH = 128;
 const REQUIRED = ["Location", "Name", "Frequency", "Duplex", "Offset", "Tone", "rToneFreq", "cToneFreq", "DtcsCode", "DtcsPolarity", "RxDtcsCode", "Mode", "Skip", "Power", "Comment"];
-// Transmit plan built into the firmware. Outside it the radio shows TX PROHIBITED.
+// The transmit plan of firmwares whose band lock this CPS doesn't set. Outside it the radio shows TX PROHIBITED.
 const TX_PLAN = [[144e6, 148e6], [222e6, 225e6], [420e6, 450e6], [462.55e6, 462.725e6], [467.55e6, 467.725e6], [151.82e6, 151.94e6], [154.57e6, 154.6e6]];
+// The AR-5RM and UV-21R transmit wherever the factory calibrated their power, unless the band lock narrows it: BandLock in radio.rs.
+const TX_BANDS = [[136e6, 174e6], [220e6, 260e6], [400e6, 520e6]], UNLOCKED = 9;
+const BAND_LOCKS = [
+  ["CE amateur", [[144e6, 146e6], [430e6, 440e6]]],
+  ["FCC amateur, FRS, GMRS and MURS", TX_PLAN],
+  ["UK amateur", [[144e6, 148e6], [430e6, 440e6]]],
+  ["137-174 and 400-430 MHz", [[137e6, 174e6], [400e6, 430e6]]],
+  ["137-174 and 400-438 MHz", [[137e6, 174e6], [400e6, 438e6]]],
+  ["PMR446", [[446.00625e6, 446.19375e6]]],
+  ["GMRS, FRS and MURS", [[462.55e6, 462.725e6], [467.55e6, 467.725e6], ...[151.82e6, 151.88e6, 151.94e6, 154.57e6, 154.6e6].map(hz => [hz, hz])]],
+  ["Canadian amateur", [[144e6, 148e6], [430e6, 450e6]]],
+  ["No transmitting", []],
+  ["Unlocked", TX_BANDS],
+];
 
 /* ---------- CSV (raw fields kept so unedited rows save byte for byte) ---------- */
 function parseCsv(text) {
@@ -1676,7 +1691,11 @@ function txHz(c) {
   const rx = to10Hz(c.freq), off = to10Hz(c.offset || "0");
   return (c.duplex === "+" ? rx + off : c.duplex === "-" ? rx - off : rx) * 10;
 }
-const txAllowed = c => { const hz = txHz(c); return hz === null || TX_PLAN.some(([a, b]) => hz >= a && hz <= b); };
+function txPlan() {
+  if (!settingFields().some(field => field.key === "bandlock")) return TX_PLAN;
+  return BAND_LOCKS[settingsRecord || "bandlock" in settingEdits ? currentSetting("bandlock") : UNLOCKED][1];
+}
+const txAllowed = c => { const hz = txHz(c); return hz === null || txPlan().some(([a, b]) => hz >= a && hz <= b); };
 
 function fmtFreq(mhz) { return parseFloat(mhz).toFixed(5).replace(/0{1,2}$/, ""); }
 function toneLabel(c) {
@@ -1905,12 +1924,14 @@ function pendingAppearance() {
   const names = [];
   if (pendingArt.startup) names.push("Startup picture");
   if (pendingArt.background || pendingBackgroundClear) names.push("Menu background");
-  if (pendingThemes || yetiPlan) names.push("Themes");
+  if (pendingThemes || havePicks() || yetiPlan) names.push("Themes");
   if ($("radioTheme").value !== "") names.push("Theme in use");
   if (tuneDirty) names.push("Startup tune");
   if ($("bootSound").value !== "") names.push("Startup sound");
   return names;
 }
+/* These can be written without reading the pictures first. */
+const onlyThemes = () => has("fourThemes") && pendingAppearance().every(name => name === "Themes" || name === "Theme in use");
 const pendingSlots = () => hasApps() ? slotPlan.flatMap((choice, i) => choice === "keep" ? [] : [i + 1]) : [];
 function pendingFor(where) {
   const list = names => names.length ? "Will write: " + names.join(", ") : "";
@@ -1924,7 +1945,7 @@ function renderPending() {
   const keyEdits = Object.keys(settingEdits).filter(key => settingField(key).kind === "key").length;
   const marks = {
     channelsBtn: dirty, settingsBtn: Object.keys(settingEdits).length > keyEdits, keysBtn: keyEdits > 0,
-    appearanceBtn: Boolean(Object.keys(pendingArt).length || pendingBackgroundClear || pendingThemes || yetiPlan || $("radioTheme").value !== "" || themeUnsaved || modules.animation?.dirty()),
+    appearanceBtn: Boolean(Object.keys(pendingArt).length || pendingBackgroundClear || pendingThemes || havePicks() || yetiPlan || $("radioTheme").value !== "" || themeUnsaved || modules.animation?.dirty()),
     startupToneBtn: tuneDirty || $("bootSound").value !== "", appsBtn: pendingSlots().length > 0, updatesBtn: Boolean(modules.updates?.dirty()),
   };
   for (const [id, on] of Object.entries(marks)) $(id).classList.toggle("unsaved", on);
@@ -2079,7 +2100,7 @@ function render() {
       tr.children[0].append(pick);
       const flag = channelDiff(c);
       if (flag) { const t = document.createElement("span"); t.className = "tag" + (flag === "new" ? " new" : ""); t.textContent = flag === "new" ? "not on radio" : "different"; tr.children[9].append(t); }
-      if (!txAllowed(c)) { const t = document.createElement("span"); t.className = "tag new"; t.textContent = "TX blocked"; t.title = "Outside the radio's transmit plan"; tr.children[9].append(" ", t); }
+      if (!txAllowed(c)) { const t = document.createElement("span"); t.className = "tag new"; t.textContent = "TX blocked"; t.title = "Outside the bands this radio can transmit on"; tr.children[9].append(" ", t); }
       tr.addEventListener("click", e => {
         if (e.shiftKey) pickRow(c, "range", order);
         else if (e.ctrlKey || e.metaKey) pickRow(c, "toggle", order);
@@ -2475,18 +2496,29 @@ async function readThemes(link) {
 }
 
 let pendingThemes = null;
+/* Themes picked before the radio's own were read: one for each place, or null to keep what is there. */
+let themePicks = Array(THEME_SLOTS).fill(null);
+const havePicks = () => themePicks.some(Boolean);
 /* Every theme the pickers offer: the library, this session's own, and what the radio holds. */
-const themeRecords = () => [...themeLibrary().map(themeRecord), ...(appearance?.themes ?? []), ...(pendingThemes ?? [])];
+const themeRecords = () => [...themeLibrary().map(themeRecord), ...(appearance?.themes ?? []), ...(pendingThemes ?? []), ...themePicks.filter(Boolean)];
 const themeChoices = () => new Map(themeRecords().map(record => [themeKey(record), themeLabel(record)]));
 
 // Puts a theme in one of the four places. One that is loaded already trades places instead of doubling up.
-function chooseTheme(slot, key) {
-  const now = [...(pendingThemes ?? appearance.themes)];
-  const chosen = themeRecords().find(record => themeKey(record) === key);
-  if (!chosen) return;
-  const other = now.findIndex(record => themeKey(record) === key);
+function placeTheme(themes, slot, chosen) {
+  const now = [...themes], other = now.findIndex(record => record && themeKey(record) === themeKey(chosen));
   if (other >= 0) now[other] = now[slot];
   now[slot] = chosen;
+  return now;
+}
+const withPicks = themes => themePicks.reduce((now, pick, slot) => pick ? placeTheme(now, slot, pick) : now, themes);
+function chooseTheme(slot, key) {
+  const chosen = themeRecords().find(record => themeKey(record) === key);
+  if (!appearance) {
+    if (chosen) themePicks = placeTheme(themePicks, slot, chosen); else themePicks[slot] = null;
+    return;
+  }
+  if (!chosen) return;
+  const now = placeTheme(pendingThemes ?? appearance.themes, slot, chosen);
   pendingThemes = sameThemes(now, appearance.themes) ? null : now;
 }
 
@@ -2525,22 +2557,24 @@ function drawThemePreview(canvas, record) {
 
 function renderThemes() {
   const loaded = appearance?.themes;
-  const now = pendingThemes ?? loaded;
+  const now = pendingThemes ?? loaded ?? (appearance ? null : themePicks);
   const active = $("radioTheme").value === "" ? appearance?.theme : Number($("radioTheme").value);
-  $("themesNote").textContent = !appearance ? "Read appearance to see the four themes on the radio and change them."
+  $("themesNote").textContent = !appearance ? (havePicks() ? "Ready to write. The places you leave alone keep the themes they have."
+      : "Pick a theme for any of the four places, or make your own below. Read appearance shows what the radio has now.")
     : !loaded ? "This radio's firmware can't load themes. Install the current baseline from Apps & firmware first."
     : pendingThemes ? "Ready to write. Your choice replaces the themes on the radio."
     : "The radio holds four themes. The Day or night theme key switches between the day theme and the last of the others you used.";
-  const names = Array.from({ length: THEME_SLOTS }, (_, i) => now ? themeLabel(now[i]) : appearance ? OLD_THEME_NAMES[i] : i === 3 ? "Day theme" : `Theme ${i + 1}`);
+  const names = Array.from({ length: THEME_SLOTS }, (_, i) => now?.[i] ? themeLabel(now[i]) : appearance ? OLD_THEME_NAMES[i] : i === 3 ? "Day theme" : `Theme ${i + 1}`);
   [...($("radioTheme").options ?? [])].forEach(option => {
     if (option.value !== "" && names[option.value]) option.textContent = names[option.value];
   });
   const choices = themeChoices();
   for (let slot = 0; slot < THEME_SLOTS; slot++) {
     const select = $("themeSlot" + slot);
-    select.disabled = busy || !loaded;
-    select.innerHTML = now ? [...choices].map(([key, label]) => `<option value="${key}">${label}</option>`).join("") : "";
-    select.value = now ? themeKey(now[slot]) : "";
+    select.disabled = busy || !now;
+    select.innerHTML = now ? (appearance ? "" : '<option value="">Keep the radio\'s</option>') + [...choices].map(([key, label]) => `<option value="${key}">${label}</option>`).join("") : "";
+    select.value = now?.[slot] ? themeKey(now[slot]) : "";
+    $("themeEdit" + slot).disabled = busy || !now?.[slot];
     drawThemePreview($("themePreview" + slot), now?.[slot]);
   }
   return names[active];
@@ -2564,10 +2598,10 @@ function renderAppearance() {
       ? `Theme in use: ${activeName}.`
       : "This firmware uses one picture for startup and menus, so changing the startup picture also changes the menu background.";
   $("appearanceRead").disabled = busy || !serial;
-  $("appearanceWrite").disabled = busy || !serial || !appearance || !pendingAppearance().length;
+  $("appearanceWrite").disabled = busy || !serial || !pendingAppearance().length || !appearance && !onlyThemes();
   $("backgroundFile").disabled = busy || !supported;
   $("backgroundClear").disabled = busy || appearance?.backgroundPresent !== true || pendingBackgroundClear;
-  theme.disabled = busy || !supported;
+  theme.disabled = busy || Boolean(appearance) && !supported;
   for (const id of ["startupFile", "imageFit", "appearanceBackup"]) $(id).disabled = busy;
   renderThemeEditor();
   renderYetiThemes();
@@ -2978,6 +3012,7 @@ const SETTING_FIELDS = [
   { key: "mic", at: 66, group: 1, min: 0, max: 128, show: v => v ? String(v - 1) : "Default", label: "Microphone gain", about: "Default leaves it as the radio ships." },
   { key: "tot", at: 8, group: 1, min: 0, max: 12, show: secondsOff(15), label: "Transmit time limit", about: "Ends a transmission that runs too long." },
   { key: "txinh", at: 3, group: 1, ...ON_OFF, label: "Block transmitting", about: "The radio only receives, on every channel." },
+  { key: "bandlock", at: 29, group: 1, min: 0, max: 9, options: BAND_LOCKS.map(([name]) => name), label: "Transmit bands", about: "Unlocked is 136-174, 220-260 and 400-520 MHz, all the radio can do. The others limit it to one plan." },
   { key: "roger", at: 10, group: 1, min: 0, max: 5, options: ["Off", "Roger beep", "MDC1200 burst", "Coin", "Morse K", "Chirp"], label: "End-of-transmission sound", about: "Sent when you let go of PTT." },
   { key: "ani", at: 18, group: 1, ...ON_OFF, label: "Send my ID", about: "Sends this radio's ID when you transmit." },
 
@@ -3049,6 +3084,7 @@ let settingsBuilt = false;
 function editSetting(key, value) {
   if (settingsRecord && settingValue(key, settingsRecord) === value) delete settingEdits[key];
   else settingEdits[key] = value;
+  if (key === "bandlock") render();
   renderSettings();
   renderPending();
 }
@@ -3056,8 +3092,10 @@ const currentSetting = key => key in settingEdits ? settingEdits[key] : settingV
 
 /* Every page that reads the record passes it here. Edits stay; ones the radio already has go. */
 function takeSettings(record) {
+  const plan = txPlan();
   settingsRecord = record.slice();
   for (const [key, value] of Object.entries(settingEdits)) if (settingValue(key, settingsRecord) === value) delete settingEdits[key];
+  if (txPlan() !== plan) render();
   if (!tuneDirty && profile().pages.includes("tone")) $("bootTune").value = formatBootTune(record.subarray(TUNE_OFFSET));
 }
 
@@ -3331,10 +3369,26 @@ function renderThemeEditor() {
   const base = $("themeBase"), choices = themeChoices();
   base.replaceChildren(new Option("Choose a theme", ""), ...[...choices].map(([key, label]) => new Option(label, key)));
   base.value = "";
-  $("themeUse").disabled = busy || !appearance?.themes;
-  $("themeUse").title = appearance?.themes ? "" : "Read appearance first";
+  $("themeUse").disabled = busy || Boolean(appearance) && !appearance.themes;
+  $("themeUse").title = appearance && !appearance.themes ? "This radio's firmware can't load themes" : "";
   for (const id of ["themeNameField", "themeBase", "themeImport", "themeExport", "themeTarget"]) $(id).disabled = busy;
   drawThemePreview($("themeEditPreview"), themeRecord({ name: "", colors: themeDraft.colors }));
+}
+/* Puts the theme from one of the four places in the editor. A library theme becomes a copy with its own name. */
+function editTheme(slot) {
+  const record = (pendingThemes ?? appearance?.themes ?? themePicks)[slot];
+  if (!record) return;
+  const mine = sessionThemes.find(theme => themeKey(themeRecord(theme)) === themeKey(record));
+  const known = mine ?? themeLibrary().find(theme => themeKey(themeRecord(theme)) === themeKey(record)) ?? themeFromRecord(record);
+  const taken = new Set([...THEME_LIBRARY, ...YETI_AS_AR5RM].map(theme => theme.name));
+  let name = known.name || "MY THEME";
+  for (let n = 2; taken.has(name); n++) name = `${known.name.slice(0, 11 - String(n).length).trim()} ${n}`;
+  themeDraft = { name, colors: { ...known.colors } };
+  $("themeTarget").value = String(slot);
+  themeUnsaved = false;
+  renderThemeEditor();
+  $("themeNameField").value = name;
+  themeStatus(`Editing ${themeLabel(record)}. Change its colors, then choose Use this theme.`);
 }
 function themeStatus(message, kind = "") { $("themeStatus").textContent = message; $("themeStatus").className = "live " + kind; }
 
@@ -3360,7 +3414,10 @@ function readAppearance() {
     yetiOnRadio = has("yetiThemes") ? await readYetiThemes(link) : null;
     yetiPlan = null;
     pendingThemes = null;
+    const picked = themes && havePicks() ? withPicks(themes) : null;
+    themePicks = Array(THEME_SLOTS).fill(null);
     appearance = { themes, startup, background, backgroundPresent, independent: Boolean(firstBlock), theme: (settings[BOOT_THEME_BYTE] >> 2) & 3 };
+    if (picked && !sameThemes(picked, themes)) pendingThemes = picked;
     takeSettings(settings);
     appearanceStatus("Read complete. The radio is restarting.", "ok");
   });
@@ -3419,7 +3476,46 @@ function loadAppearanceBackup(doc) {
   return { images, theme: doc.theme, tune, sound: doc.sound, backgroundPresent: doc.backgroundPresent, darkTheme: doc.darkTheme, themes };
 }
 
+/* Themes picked without reading the pictures: only the themes and the theme in use are touched. */
+function writePickedThemes() {
+  const theme = $("radioTheme").value;
+  return radioAction("appearanceStatus", "Backing up and writing the radio's themes…", async link => {
+    const old = await readThemes(link);
+    if (!old) throw new Error("This radio's firmware can't load themes, so nothing was written. Install the current baseline from Apps & firmware first.");
+    const next = withPicks(old), themesChanged = !sameThemes(next, old);
+    const settings = theme === "" ? null : await readThemeSettings(link), was = settings?.[BOOT_THEME_BYTE];
+    if (settings) {
+      const dark = Number(theme) < 3 ? Number(theme) : was >> 4 & 3;
+      settings[BOOT_THEME_BYTE] = was & 0xC3 | Number(theme) << 2 | dark << 4;
+    }
+    const themeChanged = Boolean(settings) && settings[BOOT_THEME_BYTE] !== was;
+    if (themesChanged || themeChanged) {
+      const saved = await saveFile(`radio-appearance-${stamp()}.json`, packAppearanceBackup({}, themeChanged ? was >> 2 & 3 : undefined, undefined, undefined,
+        undefined, themeChanged ? Math.min(2, was >> 4 & 3) : undefined, themesChanged ? old : undefined), "application/json");
+      if (saved === false) throw new Error("The backup wasn't saved, so nothing was written.");
+    }
+    try {
+      if (themesChanged) {
+        await link.send(CMD_WRITE, THEME_SET_ADDR, packThemeSet(next), 5000);
+        const stored = await readThemes(link);
+        if (!stored || !sameThemes(stored, next)) throw new Error("Themes failed read-back.");
+      }
+      if (themeChanged) {
+        await link.send(CMD_WRITE, SETTINGS_ADDR, settings);
+        if (!sameBytes(await readThemeSettings(link), settings)) throw new Error("Startup settings failed read-back.");
+      }
+    } catch (e) {
+      throw new Error(`${describeError(e)} A write may have been interrupted. The CPS saved the themes backup first.`);
+    }
+    themePicks = Array(THEME_SLOTS).fill(null);
+    $("radioTheme").value = "";
+    if (settings) takeSettings(settings);
+    appearanceStatus("Themes written and verified. The radio is restarting.", "ok");
+  });
+}
+
 function writeAppearance() {
+  if (!appearance) return writePickedThemes();
   const images = pendingArt;
   const theme = $("radioTheme").value;
   const sound = $("bootSound").value;
@@ -4421,6 +4517,11 @@ $("appearanceWrite").addEventListener("click", writeAppearance);
 for (let slot = 0; slot < THEME_SLOTS; slot++) {
   $("themeSlot" + slot).addEventListener("change", e => { chooseTheme(slot, e.target.value); renderAppearance(); });
 }
+for (let slot = 0; slot < THEME_SLOTS; slot++) $("themeEdit" + slot).addEventListener("click", () => {
+  editTheme(slot);
+  document.querySelector(".theme-editor").scrollIntoView({ block: "center" });
+  $("swatch-bg").querySelector("input").focus({ preventScroll: true });
+});
 $("radioTheme").addEventListener("change", () => { pendingDarkTheme = null; renderAppearance(); });
 $("backgroundClear").addEventListener("click", () => {
   delete pendingArt.background;
@@ -4526,7 +4627,8 @@ $("themeUse").addEventListener("click", () => {
     chooseTheme(slot, themeKey(themeRecord(theme)));
     themeUnsaved = false;
     renderAppearance();
-    themeStatus(`${theme.name} is chosen for ${$("themeTarget").selectedOptions[0].textContent}. Write and verify to send it.`, "ok");
+    const shown = $("radioTheme").value === "" ? appearance?.theme : Number($("radioTheme").value);
+    themeStatus(`${theme.name} is chosen for ${$("themeTarget").selectedOptions[0].textContent}. Write and verify to send it.${shown === slot ? "" : " To see it on the radio, set Theme in use to it as well."}`, "ok");
   } catch (e) { themeStatus(describeError(e), "err"); }
 });
 

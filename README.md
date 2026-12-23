@@ -44,6 +44,14 @@
 <img src="docs/screenshots/startup-animations.gif" width="760" alt="Startup animations: Liftoff, Campfire, Visitors and Lighthouse">
 <br><br>
 <img src="docs/screenshots/startup-pictures.png" width="760" alt="Startup pictures: Sunset tower, Carrier, Radar, Night pass, Beacon, City lights, Aurora, Ground station, Terminal and Operator">
+
+<img src="docs/screenshots/startup-animations-3d.gif" width="760" alt="3D startup animations: Blocks, Night drive, Orbit, Power on, Strike and Aero">
+
+<img src="docs/screenshots/startup-animations-3d-2.gif" width="760" alt="More 3D startup animations: Turkey, Pipes, Dolphin and Warp">
+
+<img src="docs/screenshots/startup-pictures-3d.png" width="760" alt="3D startup pictures: Handheld, Sky island, Vacuum tubes, Dish array, Rover, Table radio, Meadow and Aquarium">
+
+<img src="docs/screenshots/startup-pictures-3d-2.png" width="760" alt="More 3D startup pictures: Eco city, Arcade cabinet, Submarine and Lava lamps">
 <br><sub>Four animations and ten pictures are built into the CPS, or use your own</sub>
 </div>
 
@@ -200,9 +208,9 @@ choose the radio yourself before writing apps or firmware.
 | Page | What it does |
 |---|---|
 | **Channels** | Edit channels, change many at once, choose which are scanned, and import or export a CHIRP CSV. On firmware with bands, also edit the bands and which channels are in each. |
-| **Radio settings** | Everything the radio's own settings menu changes, except battery calibration, the band lock and the device ID. |
+| **Radio settings** | Everything the radio's own settings menu changes, except battery calibration and the device ID. **Transmit bands** is the band lock. |
 | **Side keys** | Choose what the side keys and the BAND key do. |
-| **Appearance** | Startup picture, menu background, themes and startup animation. Ten pictures and four pixel art animations are built in, or use your own. Pictures are fitted to the radio's screen. Themes can be edited, saved and shared as files. |
+| **Appearance** | Startup picture, menu background, themes and startup animation. Twenty-two pictures and fourteen animations are built in, or use your own. Pictures are fitted to the radio's screen. Themes can be edited, saved and shared as files. |
 | **Startup tone** | Load a built-in tune, including one made for each of the built-in pictures and animations, import MIDI or RTTTL, or type notes, and hear it first. Up to 48 single notes and rests. |
 | **Text messages** | Up to eight drafts for the TEXT app, or the ten quick messages on firmware that has them. Up to 50 plain characters each. |
 | **Scan lists** | Up to six named lists of up to 32 channels for RADIO WATCH, for example `Local: 1, 3, 5-9`. The first write replaces SPECTRUM. |
@@ -384,7 +392,7 @@ always use the Night Ops colors.
 | The CPS finds no radio | Turn the radio on to its normal screen, push the plug in fully, and close other programs that use the port. |
 | No serial port is listed | Check that the cable's driver is installed, and use Chrome or Edge. |
 | Flashing doesn't start | The screen must be black. Turn the radio off and repeat step 4, holding both side buttons before you turn it on. |
-| `TX PROHIBITED` when you press PTT | For safety, the AR-5RM blocks transmit every time it's turned on. In the SETTINGS app, set `TXINH` to `OFF`. You need to do this after each start. If it still says so, the frequency is outside 136-174, 220-260 and 400-520 MHz, or the radio has no factory power calibration for it. |
+| `TX PROHIBITED` when you press PTT | In the SETTINGS app, set `TXINH` to `OFF`. Firmware up to and including v0.2.1 sets `TXINH` to `ON` at every start. Newer builds from this source keep the setting you left. If it still says so, the frequency is outside 136-174, 220-260 and 400-520 MHz, or the radio has no factory power calibration for it. |
 
 ### With the command line
 
@@ -589,7 +597,7 @@ everything back to confirm it.
 py source-changes\setup_radio.py COM3 skull_logo.rgb565 64 apps
 ```
 
-**5. Turn on transmit.** It starts off as a safety step. Go to `SETTINGS` and set `TXINH` to off.
+**5. Turn on transmit.** Go to `SETTINGS` and set `TXINH` to off. Up to v0.2.1 it is off again after every start.
 
 **6. Load channels (optional).** Open the CPS, choose **UV-5RM**, and open your CSV on the
 **Channels** page. The tick beside each channel includes it in scans. Your radio should keep
