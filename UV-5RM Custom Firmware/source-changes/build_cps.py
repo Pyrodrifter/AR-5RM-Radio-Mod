@@ -4,6 +4,7 @@ import base64
 import hashlib
 import json
 import re
+import sys
 from pathlib import Path
 
 
@@ -71,6 +72,19 @@ for marker, (folder, kind, titles) in READY.items():
                 <button type="button" data-ready="{name}"><img src="data:image/{kind};base64,{data}" width="80" height="64" alt=""><span>{title}</span></button>'''
     assert page.count(f"<!-- __READY_{marker}__ -->") == 1
     page = page.replace(f"<!-- __READY_{marker}__ -->", buttons + "\n              ")
+
+sys.path.insert(0, str(source_changes / "startup_art"))
+from startup_tones import MORSE_NAME, tones  # noqa: E402
+
+art_tones = tones()
+groups = [("Made for the startup animations", READY["ANIMATIONS"][2]), ("Made for the startup pictures", READY["PICTURES"][2])]
+options = "".join(f'        <optgroup label="{label}">' + "".join(
+    f'<option value="{name}">{title}{f" ({MORSE_NAME} in Morse code)" if name == "beacon" else ""}</option>' for name, title in titles.items()) + "</optgroup>\n"
+    for label, titles in groups)
+assert sorted(art_tones) == sorted(name for _, titles in groups for name in titles)
+for marker, text in [("<!-- __ART_TUNE_OPTIONS__ -->", options), ("/* __ART_TUNES__ */", ", ".join(f'"{name}": "{tune}"' for name, tune in art_tones.items()))]:
+    assert page.count(marker) == 1
+    page = page.replace(marker, text)
 
 output = firmware.parent / "AR-5RM_CPS.html"
 output.write_text(page, encoding="utf-8", newline="\n")

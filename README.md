@@ -149,7 +149,7 @@ choose the radio yourself before writing apps or firmware.
 | **Radio settings** | Everything the radio's own settings menu changes, except battery calibration, the band lock and the device ID. |
 | **Side keys** | Choose what the side keys and the BAND key do. |
 | **Appearance** | Startup picture, menu background, themes and startup animation. Ten pictures and four pixel art animations are built in, or use your own. Pictures are fitted to the radio's screen. Themes can be edited, saved and shared as files. |
-| **Startup tone** | Load a built-in tune, import MIDI or RTTTL, or type notes, and hear it first. Up to 48 single notes and rests. |
+| **Startup tone** | Load a built-in tune, including one made for each of the built-in pictures and animations, import MIDI or RTTTL, or type notes, and hear it first. Up to 48 single notes and rests. |
 | **Text messages** | Up to eight drafts for the TEXT app, or the ten quick messages on firmware that has them. Up to 50 plain characters each. |
 | **Scan lists** | Up to six named lists of up to 32 channels for RADIO WATCH, for example `Local: 1, 3, 5-9`. The first write replaces SPECTRUM. |
 | **Satellite passes** | Works out passes for the next 48 hours from a location and current orbital elements (TLE), for SATELLITE RX. The first write replaces BAND SWEEP. |

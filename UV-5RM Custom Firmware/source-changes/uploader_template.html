@@ -452,6 +452,7 @@ tbody td.note { color: var(--muted); }
 .artwork canvas { display: block; width: min(100%, 240px); height: auto; margin: 0 auto 14px; border: 6px solid #06090b; border-radius: var(--r); background: #000; image-rendering: pixelated; box-shadow: 0 0 0 1px var(--line-2); }
 .artwork .muted { overflow-wrap: anywhere; }
 .artwork .ready-title { margin: 16px 0 8px; }
+.ready-tone { margin-top: 12px; }
 .ready-pictures { display: grid; grid-template-columns: repeat(auto-fit, minmax(78px, 1fr)); gap: 8px; }
 .ready-pictures button { display: grid; justify-items: center; gap: 6px; height: auto; padding: 8px 2px; font-size: 12px; }
 .ready-pictures img { display: block; border-radius: 4px; image-rendering: pixelated; }
@@ -1046,6 +1047,7 @@ dialog .grid { margin-top: 14px; }
             <div data-has="readyArt">
               <p class="muted ready-title" id="readyTitle">Or use one made for the AR-5RM</p>
               <div id="readyPictures" class="ready-pictures" role="group" aria-labelledby="readyTitle"><!-- __READY_PICTURES__ --></div>
+              <label class="check ready-tone"><input type="checkbox" data-ready-tone> With its startup tone</label>
             </div>
           </section>
           <section class="artwork picture" aria-labelledby="backgroundTitle" data-has="background">
@@ -1120,6 +1122,8 @@ dialog .grid { margin-top: 14px; }
         <section class="artwork" data-has="readyArt" aria-labelledby="readyAnimationsTitle">
           <h3 id="readyAnimationsTitle">Made for the AR-5RM</h3>
           <div id="readyAnimations" class="ready-pictures ready-animations" role="group" aria-labelledby="readyAnimationsTitle"><!-- __READY_ANIMATIONS__ --></div>
+          <label class="check ready-tone"><input type="checkbox" data-ready-tone> With its startup tone</label>
+          <p id="readyToneNote" class="muted" role="status"></p>
         </section>
         <div id="animationPanel" class="panel pad"></div>
       </div>
@@ -1169,7 +1173,7 @@ dialog .grid { margin-top: 14px; }
           <div class="grid" style="margin-top:12px">
             <label class="wide">Built-in tunes <select id="tunePreset">
         <option value="">Choose a tune</option>
-        <option value="launch">Launch</option>
+<!-- __ART_TUNE_OPTIONS__ -->        <option value="launch">Launch</option>
         <option value="arcade">Arcade</option>
         <option value="ocean">Ocean bell</option>
         <option value="racer">Racer</option>
@@ -2396,6 +2400,9 @@ const TUNE_PRESETS = {
   tetris: "Tetris:d=4,o=4,b=80:8f5,16c5,16c#5,16d#5,32f5,32d#5,16c#5,16c5,8a#,16a#,16c#5,8f5,16d#5,16c#5,8c.5,16c#5,8d#5,8f5,8c#5,8a#,a#,8d#5,16f#5,8a#5,16g#5,16f#5,8f.5,16c#5,8f5,16d#5,16c#5,8c5,16c5,16c#5,8d#5,8f5,8c#5,8a#,8a#",
   aroundworld: "ATC - Around The World:d=4,o=5,b=140:8e6,8a,8c6,8e6,8b,8e,8g,8b,8c6,8f,8a,8c6,8d6,8g,8b,4d6"
 };
+// The tones made for the ready-made startup pictures and animations, as "note.length" pairs.
+const ART_TUNES = { /* __ART_TUNES__ */ };
+const artTune = name => ART_TUNES[name].replaceAll(".", ", ").replaceAll(/ (?=\d+,)/g, "\n");
 // The library the radio's four themes are picked from: Pyrodrifter's RadioFoundry themes. The radio's
 // format is in firmware-source/src/ui/theme.rs: four records (ten RGB565 colors, then a name), then a mark.
 const THEME_KEYS = ["bg", "card", "card_hi", "line", "text", "dim", "accent", "ok", "warn", "alert"];
@@ -4428,6 +4435,21 @@ for (const kind of ["startup", "background"]) {
     appearanceStatus("Picture ready. Write and verify puts it on the radio.");
   });
 }
+/* Loads the tone that goes with a ready-made picture or animation, if that is asked for. */
+const toneBoxes = document.querySelectorAll?.("[data-ready-tone]") ?? [];
+let readyChosen = "";
+for (const box of toneBoxes) box.addEventListener("change", () => {
+  for (const other of toneBoxes) other.checked = box.checked;
+  $("readyToneNote").textContent = readyChosen ? readyTone(readyChosen) : "";
+});
+function readyTone(name) {
+  readyChosen = name;
+  if (![...toneBoxes].some(box => box.checked)) return "";
+  if (!settingsRecord || !settingsRecord[BOOT_SOUND_BYTE]) $("bootSound").value = "1";
+  $("tunePreset").value = name;
+  loadTune(artTune(name), "");
+  return "Its tone is ready too. Write it from the Startup tone page.";
+}
 /* The ready-made pictures and animations go through the same code as files the user opens. */
 const readyFile = (button, type) => new File([fromBase64(button.querySelector("img").src.split(",")[1])], button.textContent.trim() + "." + type, { type: "image/" + type });
 for (const button of $("readyPictures").querySelectorAll?.("button") ?? []) button.addEventListener("click", async () => {
@@ -4435,7 +4457,8 @@ for (const button of $("readyPictures").querySelectorAll?.("button") ?? []) butt
   try {
     const name = button.textContent.trim();
     pendingArt.startup = { name, bytes: await loadArtwork(readyFile(button, "png"), "fit") };
-    appearanceStatus(`${name} is ready. ${appearance ? "Write and verify puts it on the radio." : "Read appearance, then write it."}`);
+    const tone = readyTone(button.dataset.ready);
+    appearanceStatus(`${name}${tone ? " and its tone are" : " is"} ready. ${appearance ? "Write and verify puts " + (tone ? "them" : "it") + " on the radio." : "Read appearance, then write " + (tone ? "them." : "it.")}`);
   } catch (error) { appearanceStatus(describeError(error), "err"); }
   renderAppearance();
 });
@@ -4557,7 +4580,8 @@ $("bootSound").addEventListener("change", () => { renderSettings(); renderAppear
 $("tunePreview").addEventListener("click", () => previewBootTune().catch(e => settingsSay(describeError(e), "err")));
 const loadTune = (tune, message) => { parseBootTune(tune); notePick = 0; setTune(tune); $("tuneScroll").scrollLeft = 0; renderSettings(); settingsSay(message, "ok"); };
 $("tuneLoadPreset").addEventListener("click", () => {
-  const preset = TUNE_PRESETS[$("tunePreset").value];
+  const chosen = $("tunePreset").value, preset = TUNE_PRESETS[chosen];
+  if (ART_TUNES[chosen]) { loadTune(artTune(chosen), "Tune loaded. Play it, then write it to the radio."); return; }
   if (!preset) { settingsSay("Choose a built-in tune first.", "err"); return; }
   try { loadTune(importRtttl(preset), "Tune loaded. Play it, then write it to the radio."); } catch (error) { settingsSay(error.message, "err"); }
 });
@@ -4605,7 +4629,9 @@ modules.updates = mountInto("updatesPanel", typeof mountUpdates === "function" ?
 modules.animation = mountInto("animationPanel", typeof mountAnimation === "function" ? mountAnimation : undefined, "The startup animation is");
 // A module's own edits change what is marked unsaved.
 for (const button of $("readyAnimations").querySelectorAll?.("button") ?? []) button.addEventListener("click", () => {
-  if (!busy) modules.animation?.open?.([readyFile(button, "gif")]);
+  if (busy) return;
+  $("readyToneNote").textContent = readyTone(button.dataset.ready);
+  modules.animation?.open?.([readyFile(button, "gif")]);
 });
 for (const id of ["updatesPanel", "animationPanel"]) for (const type of ["input", "change", "click"]) $(id).addEventListener(type, () => setTimeout(renderPending));
 
