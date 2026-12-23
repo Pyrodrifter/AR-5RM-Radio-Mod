@@ -1,8 +1,8 @@
 {
   "format": "ar-5rm-updates-v1",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "date": "2026-12-23",
-  "notes": "New CPS: six UIs to choose from, 30 more startup animations, factory backup and first-time steps. Five new app folders. The baseline firmware is the same as v0.2.2.",
+  "notes": "24 more UIs with menus of their own, and four color schemes for each of the 30 UIs. The baseline firmware and the apps are the same as in v0.2.3.",
   "firmware": {
     "name": "AR-5RM NRF baseline",
     "path": "AR-5RM Firmware/AR-5RM_NRF_BASELINE.BF",
@@ -227,10 +227,5 @@
       "sha256": "04f89d7f98bda88b9f27f6c193ec769cf71c5be8a8f25badda6533df41564e2a"
     }
   ],
-  "themes": [],
-  "cps": {
-    "path": "AR-5RM_CPS.html",
-    "size": 6568455,
-    "sha256": "9d120bdbbb4ebfb7603a7d314509cc3fe817b9e132a953877f6761026ac4a370"
-  }
+  "themes": []
 }
