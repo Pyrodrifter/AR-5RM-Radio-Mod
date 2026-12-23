@@ -15,7 +15,31 @@ import pack_games as pg
 # The folder's name and file, then each app's name in the list and its source folder.
 FOLDERS = [("RX TOOLS", "rx tools.app", [
     ("SPECTRUM", "spectrum"), ("BAND SWEEP", "bandsweep"), ("FOX HUNT", "foxhunt"), ("RPT FINDER", "rptfind"),
-    ("WEATHER", "weather"), ("SIGNAL GRAPH", "siggraph"), ("ACTIVITY LOG", "actlog")])]
+    ("WEATHER", "weather"), ("SIGNAL GRAPH", "siggraph"), ("ACTIVITY LOG", "actlog"),
+    ("SCANNER", "scanner"), ("NOISE CHECK", "noisecheck")]),
+    ("FIELD KIT", "field kit.app", [
+    ("GRID", "grid"), ("SUN AND MOON", "sunmoon"), ("LIGHT", "light"), ("RADIO TALK", "radiotalk"),
+    ("HAM QUIZ", "hamquiz"), ("RESISTOR", "resistor"), ("COUNTER", "counter"), ("DICE", "dice"),
+    ("UNITS", "units"), ("COAX", "coax")]),
+    ("FUN BOX", "fun box.app", [
+    ("ECHO", "echo"), ("REACTION", "reaction"), ("TIC TAC TOE", "tictac"), ("CHESS", "chess"), ("MAZE", "maze"),
+    ("LIFE", "life"), ("SECRET WORD", "secretword"), ("LANDER", "lander"), ("BLACKJACK", "blackjack"), ("SHOW", "show")]),
+    ("RADIO LAB", "radio lab.app", [
+    ("TOUCH TONES", "touchtones"), ("SOUND SCOPE", "soundscope"), ("SIGNAL SHAPE", "sigshape"),
+    ("CLEAR CHANNEL", "clearchan"), ("KEY FOB", "keyfob"), ("TONE CODES", "tonecodes"), ("CALL SIGNS", "callsigns"),
+    ("HORIZON", "horizon"), ("QR CODE", "qrcode"), ("CALCULATOR", "calc")]),
+    ("GAME ROOM", "game room.app", [
+    ("PONG", "pong"), ("CACTUS RUN", "cactus"), ("FLAP", "flap"), ("ROCKS", "rocks"), ("BATTLESHIP", "battleship"),
+    ("FIFTEEN", "fifteen"), ("BOX PUSH", "boxpush"), ("LIGHT TRAILS", "trails"), ("DUNGEON", "dungeon"),
+    ("CAVERNS", "caverns")]),
+    ("TRAIL KIT", "trail kit.app", [
+    ("CHECK IN", "checkin"), ("PACE COUNT", "pace"), ("CROSS FIX", "crossfix"), ("STORM", "storm"),
+    ("SEARCH PLAN", "searchplan"), ("FEELS LIKE", "feels"), ("AIR SIGNALS", "airsignals"), ("SEA FLAGS", "seaflags"),
+    ("CPR PACE", "cpr"), ("BIG SIGN", "bigsign")]),
+    ("GAME VAULT", "game vault.app", [
+    ("MUNCHER", "muncher"), ("SKY SHIELD", "skyshield"), ("MINI GOLF", "golf"), ("CANNONS", "cannons"),
+    ("NIGHT DRIVE", "nightdrive"), ("FIVE DICE", "fivedice"), ("GEMS", "gems"), ("VIDEO POKER", "poker"),
+    ("SWITCHES", "switches"), ("STACKER", "stacker")])]
 
 
 def build(build_dir, name, items):
@@ -35,8 +59,10 @@ def main():
     build_dir = os.path.abspath(sys.argv[1])
     out_dir = sys.argv[2] if len(sys.argv) > 2 else os.path.join(pg.HERE, "..", "apps")
     build_hash = zlib.crc32(open(os.path.join(pg.FW, "abi", "src", "lib.rs"), "rb").read())
-    for name, file, items in FOLDERS:
-        programs = build(build_dir, name, items)
+    # The folders don't share anything, so they are built side by side.
+    with ThreadPoolExecutor(len(FOLDERS)) as pool:
+        built = list(pool.map(lambda f: build(os.path.join(build_dir, f[0].replace(" ", "")), f[0], f[2]), FOLDERS))
+    for (name, file, items), programs in zip(FOLDERS, built):
         for program, (image, zeroed, _) in programs.items():
             print(f"  {program}: {len(image)} + {zeroed}")
         with ProcessPoolExecutor(max(1, (os.cpu_count() or 4) // 2)) as pool:
