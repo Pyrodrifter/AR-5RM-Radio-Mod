@@ -7,7 +7,9 @@
 use crate::app::{App, Modulation, Power, SubAudio};
 use crate::ui::{self, anim, boot, cps, modes, scan, theme};
 use crate::{emu, flash_map, nor_read_into, save_bmp};
+use crate::hal::uptime::PINNED;
 use std::path::Path;
+use std::sync::atomic::Ordering::Relaxed;
 
 /// One home-screen state: what it changes from the demo radio.
 type State = (&'static str, fn(&mut App, &mut Radio));
@@ -269,7 +271,24 @@ pub fn screens(dir: &Path) -> bool {
             let layout = if dual { "dual" } else { "single" };
             let mut running = ui::HomeCache::new();
             let mut last: Option<Vec<u16>> = None;
+            // Calls coming and going for as long as a graph shows.
+            let mut second = 1;
+            let mut wait = |n: u32| {
+                second += n;
+                PINNED.store(second * 10_000, Relaxed);
+            };
+            for s in 0..200 {
+                let level = [0, 0, 0, 70, 95, 108, 101, 112, 104, 0, 0, 82, 88, 60, 0, 0, 0, 99, 114, 109][s / 4 % 20];
+                let mut app = build(&STATES[0], dual, t);
+                app.pinned.rssi_raw = Some(level + s as u16 * 7 % 5);
+                let settings = *app.settings();
+                app.tick(settings, false, level > 0, 7);
+                wait(1);
+                ui::draw_home(emu(), &mut app, &mut running);
+            }
+            running.forget();
             for state in STATES {
+                wait(if state.0 == "vfo" { 42 } else { 1 });
                 let mut app = build(state, dual, t);
                 if let Some(fb) = last.take() {
                     emu().fb = fb;
@@ -277,7 +296,7 @@ pub fn screens(dir: &Path) -> bool {
                 ui::draw_home(emu(), &mut app, &mut running);
                 let stepped = emu().fb.clone();
                 emu().fb.fill(0xF81F);
-                ui::draw_home(emu(), &mut app, &mut ui::HomeCache::new());
+                running.fresh(|cache| ui::draw_home(emu(), &mut app, cache));
                 shot(format!("home{t}_{layout}_{}", state.0));
                 if stepped != emu().fb {
                     let i = (0..stepped.len()).find(|&i| stepped[i] != emu().fb[i]).unwrap();

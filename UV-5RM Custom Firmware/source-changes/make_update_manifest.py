@@ -1,8 +1,10 @@
 """Write updates.json, the list of files the CPS offers from a GitHub release (format: cps_updates.js).
 
-Run it last, after building the firmware, the apps and AR-5RM_CPS.html:
+Run it last, after building the firmware and the apps:
 
     python make_update_manifest.py --version 0.2.0 --notes "Startup animations."
+
+The CPS isn't in the list, because it finds new versions of itself in its own project.
 
 Then commit updates.json together with every file it lists, and tag that commit: the CPS reads them all at the
 release's tag. --themes takes a JSON file: [{"name": "EMBER", "colors": {"bg": [r, g, b], ...}}].
@@ -20,10 +22,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 APPS = "UV-5RM Custom Firmware/apps"
 FIRMWARE = "AR-5RM Firmware/AR-5RM_NRF_BASELINE.BF"
-CPS = "AR-5RM_CPS.html"
 THEME_KEYS = ["bg", "card", "card_hi", "line", "text", "dim", "accent", "ok", "warn", "alert"]
 # The CPS refuses larger files.
-MAX_FIRMWARE, MAX_APP, MAX_CPS = 61456, 32768, 8 << 20
+MAX_FIRMWARE, MAX_APP = 61456, 32768
 
 
 def git(*args):
@@ -88,12 +89,11 @@ def main():
         "firmware": {"name": "AR-5RM NRF baseline", **entry(FIRMWARE, MAX_FIRMWARE, tracked)},
         "apps": sorted(apps, key=lambda app: app["name"]),
         "themes": read_themes(args.themes) if args.themes else [],
-        "cps": entry(CPS, MAX_CPS, tracked),
     }
     args.out.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
-    print(f"Wrote {args.out}: version {args.version}, firmware, {len(apps)} apps, {len(manifest['themes'])} themes, CPS")
+    print(f"Wrote {args.out}: version {args.version}, firmware, {len(apps)} apps, {len(manifest['themes'])} themes")
 
-    listed = [manifest["firmware"]["path"], manifest["cps"]["path"], *(app["path"] for app in apps)]
+    listed = [manifest["firmware"]["path"], *(app["path"] for app in apps)]
     untracked = [path for path in listed if path not in tracked.values()]
     changed = {line[3:] for line in git("status", "--porcelain", "-z", "--untracked-files=no") if line}
     stale = [path for path in listed if path in changed]

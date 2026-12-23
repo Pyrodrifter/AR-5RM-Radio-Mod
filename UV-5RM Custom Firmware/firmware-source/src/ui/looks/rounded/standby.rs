@@ -548,7 +548,7 @@ where
     paint(lcd, app, x, y, BADGE_X - x, h, true);
 
     if !big {
-        x = bold(lcd, if i == 0 { "A" } else { "B" }, &FONT_6X10, x, y + 2, if is_master { t.accent } else { t.dim }) + 2;
+        x = bold(lcd, if i == 0 { "A" } else { "B" }, &FONT_6X10, x, y + 2, if is_master { t.accent } else { t.dim }) + 5;
     }
 
     // The channel box: memory number, input in progress, or VFO.

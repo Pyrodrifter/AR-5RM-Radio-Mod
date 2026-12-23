@@ -256,6 +256,16 @@ impl<'a> App<'a> {
     pub fn chan_mode_index(&self) -> usize {
         self.chan_mode as usize
     }
+    /// Whether the up and down keys stop at a channel in the channel list in use.
+    #[allow(dead_code)] // Only some home screens show the next channels.
+    pub fn mode_has_channel(&self, num: u16) -> bool {
+        contains(self.chan_mode, num)
+    }
+    /// How far the up and down keys tune in VFO mode.
+    #[allow(dead_code)]
+    pub fn side_step_hz(&self, index: usize) -> u32 {
+        self.sides[index].step_deci_hz() * 10
+    }
     pub fn chan_mode_name(&self) -> &'static str {
         MODES[self.chan_mode as usize].name
     }

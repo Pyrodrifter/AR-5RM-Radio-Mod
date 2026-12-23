@@ -10,6 +10,7 @@ pub(crate) mod fonts;
 // UI's; without one they are the current UI's.
 #[cfg_attr(any(feature = "ui-original", feature = "ui-rounded", feature = "ui-clean", feature = "ui-kestrel"), path = "looks/list.rs")]
 #[cfg_attr(feature = "ui-yetifeng", path = "looks/yetifeng/list.rs")]
+#[cfg_attr(feature = "ui-face", path = "looks/faces/list.rs")]
 mod list;
 #[cfg_attr(any(feature = "ui-original", feature = "ui-rounded", feature = "ui-clean", feature = "ui-yetifeng", feature = "ui-kestrel"), path = "looks/modes.rs")]
 mod modes;
@@ -22,6 +23,7 @@ mod scan;
 #[cfg_attr(feature = "ui-clean", path = "looks/clean/standby.rs")]
 #[cfg_attr(feature = "ui-yetifeng", path = "looks/yetifeng/standby.rs")]
 #[cfg_attr(feature = "ui-kestrel", path = "looks/kestrel/standby.rs")]
+#[cfg_attr(feature = "ui-face", path = "looks/faces/standby.rs")]
 mod standby;
 #[cfg(any(feature = "ui-original", feature = "ui-rounded", feature = "ui-clean", feature = "ui-kestrel"))]
 #[cfg_attr(feature = "ui-original", path = "looks/original/list_style.rs")]
@@ -242,10 +244,17 @@ pub fn draw(
     let mode = app.mode();
     // A new theme repaints everything, like a mode change does.
     let index = app.settings().theme;
+    #[cfg(feature = "ui-face")]
+    state.standby.listen(app);
     if theme::load(index, &mut |addr, buf| app.storage_mut().read_raw(addr, buf))
         || state.last_mode != Some(mode)
     {
-        state.standby = standby::Cache::new();
+        #[cfg(not(feature = "ui-face"))]
+        {
+            state.standby = standby::Cache::new();
+        }
+        #[cfg(feature = "ui-face")]
+        state.standby.forget();
         state.list = list::Cache::new();
         state.scan = scan::Cache::new();
         state.range = modes::RangeCache::new();

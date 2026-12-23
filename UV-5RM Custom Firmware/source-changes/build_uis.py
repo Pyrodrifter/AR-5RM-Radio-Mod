@@ -12,6 +12,7 @@ import base64
 import hashlib
 import json
 import os
+import random
 import re
 import struct
 import subprocess
@@ -36,7 +37,13 @@ MIXES = [("text", "dim"), ("card", "card_hi"), ("dim", "accent")]
 PAGES = {"home": "home{t}_single_rx", "vfo": "home{t}_single_vfo", "dual": "home{t}_dual_rx", "menu": "modes{t}"}
 # The theme each UI had when it was new, for the pictures in docs.
 OWN = {"original": "ORIGINAL RED", "rounded": "CLASSIC RED", "clean": "CLEAN BLUE", "current": "NIGHT OPS",
-       "yetifeng": "YETIFENG", "kestrel": "KESTREL"}
+       "yetifeng": "YETIFENG", "kestrel": "KESTREL", "whisper": "DARK", "beacon": "HI CONTRAST", "cockpit": "COCKPIT",
+       "halo": "HALO", "rescue": "RESCUE", "starship": "STARSHIP", "dotboard": "DOTBOARD", "mochi": "MOCHI",
+       "nixie": "NIXIE", "stencil": "STENCIL", "topo": "TOPO", "duplex": "DUPLEX", "terminal": "TERMINAL",
+       "poster": "POSTER", "metro": "METRO", "blueprint": "BLUEPRINT",
+       "quartz": "QUARTZ", "carousel": "CAROUSEL", "quest": "QUEST", "boarding": "BOARDING", "outrun": "OUTRUN", "comic": "COMIC", "cassette": "CASSETTE", "dusk": "DUSK"}
+# The home screens in src/ui/looks/faces. Their letters have smooth edges, so they use many more mixes (see `smooth`).
+FACES = [*OWN][6:]
 
 
 def pack(rgb):
@@ -52,15 +59,23 @@ def mix(a, b):
 # A dark theme whose ten colours, and the mixes of them, are all different and in no picture.
 MARKER = [0x0841, 0x07E1, 0x17FF, 0x27E5, 0xF81F, 0x881B, 0x3FE9, 0x47F3, 0x57ED, 0x67F7]
 
+# Four more, so that no two mixes are the same colour in all of them.
+MORE_MARKERS = [[random.Random(f"{t} {i}").randrange(1 << 16) for i in range(len(KEYS))] for t in range(4)]
+
 
 def palette(theme):
     """What each of a screenshot's first indexes stands for in a theme."""
     return theme + [mix(theme[KEYS.index(a)], theme[KEYS.index(b)]) for a, b in MIXES]
 
 
+def blend(a, b, k):
+    """The firmware's `blend`: k sixteenths of the way from a to b."""
+    return sum(((a >> at & bits) * (16 - k) + (b >> at & bits) * k >> 4) << at for at, bits in ((11, 31), (5, 63), (0, 31)))
+
+
 def theme_library():
     """The CPS's own themes, as RGB565."""
-    page = (HERE / "uploader_template.html").read_text(encoding="utf-8")
+    page = (HERE.parent.parent / "AR-5RM_CPS.html").read_text(encoding="utf-8")
     page = page.split("const THEME_LIBRARY = [")[1].split("\n];")[0]
     signals = {"ok": (92, 200, 96), "warn": (240, 180, 48), "alert": (232, 72, 56)}
     themes = {}
@@ -110,12 +125,17 @@ def screens(name, work):
     args = ["cargo", "build", "--release", "--target", host, "--target-dir", target]
     run(args + (["--features", features(name)] if name != "current" else []), emulator, {"CARGO_BUILD_JOBS": "4", "RUSTFLAGS": ""})
     library = theme_library()
-    themes = work / f"{name}.themes"
-    themes.write_bytes(theme_set([MARKER, library[OWN[name]], library["NIGHT RED"], library["LIGHT"]]))
-    shots = work / f"s-{name}"
-    print(run([target / host / "release" / ("emu.exe" if os.name == "nt" else "emu"), "--ar5rm", "--themes", themes, "--run", f"uis-{name}",
-               "--state", work / f"state-{name}", "--screens", shots], emulator).splitlines()[0].strip(), f"({name})")
-    return {page: [pixels(shots / (file.format(t=t) + ".bmp")) for t in range(4)] for page, file in PAGES.items()}
+    sets = [[MARKER, library[OWN[name]], library["NIGHT RED"], library["LIGHT"]]] + ([MORE_MARKERS] if name in FACES else [])
+    pages = {page: [] for page in PAGES}
+    for n, four in enumerate(sets):
+        themes, shots = work / f"{name}{n}.themes", work / f"s-{name}{n}"
+        themes.write_bytes(theme_set(four))
+        said = run([target / host / "release" / ("emu.exe" if os.name == "nt" else "emu"), "--ar5rm", "--themes", themes, "--run", f"uis-{name}{n}",
+                    "--state", work / f"state-{name}{n}", "--screens", shots], emulator)
+        print(said.splitlines()[0].strip(), f"({name})")
+        for page, file in PAGES.items():
+            pages[page] += [pixels(shots / (file.format(t=t) + ".bmp")) for t in range(4)]
+    return pages
 
 
 def colored(indexes, fixed, theme):
@@ -125,8 +145,41 @@ def colored(indexes, fixed, theme):
     return [look[i] if i < len(look) else look[0] if light else fixed[i - len(look)] for i in indexes]
 
 
+def packed(indexes):
+    runs = bytearray()
+    for i in indexes:
+        if runs and runs[-1] == i and runs[-2] < 255:
+            runs[-2] += 1
+        else:
+            runs += bytes([1, i])
+    return base64.b64encode(runs).decode("ascii")
+
+
+def smooth(name, pages, themes):
+    """`encode` for the faces: finds which mix of two theme colours each pixel is, by its colour in all the themes."""
+    plain = {tuple(t[i] for t in themes): i for i in range(len(KEYS))}
+    every = {tuple(blend(t[a], t[b], k) for t in themes): (KEYS[a], KEYS[b], k)
+             for a in range(len(KEYS)) for b in range(a + 1, len(KEYS)) for k in range(2, 16, 2)}
+    assert len(plain) == len(KEYS) and not plain.keys() & every.keys() and len(every) == 45 * 7
+    mixes, out = [], {}
+    for page, shots in pages.items():
+        indexes = []
+        for color in zip(*shots):
+            if color not in plain:
+                assert color in every, f"{name} {page}: {color} is no mix of two theme colors"
+                plain[color] = len(KEYS) + len(mixes)
+                mixes.append(every[color])
+            indexes.append(plain[color])
+        out[page] = packed(indexes)
+    assert len(plain) < 256
+    return {"fixed": [], "mixes": mixes, "pages": out}
+
+
 def encode(name, pages):
     """Screenshots as runs of palette indexes, so the CPS can show them in any theme."""
+    if name in FACES:
+        library = theme_library()
+        return smooth(name, pages, [MARKER, *(library[n] for n in (OWN[name], "NIGHT RED", "LIGHT")), *MORE_MARKERS])
     known = {c: i for i, c in enumerate(palette(MARKER))}
     assert len(known) == len(KEYS) + len(MIXES)
     library, fixed, out = theme_library(), [], {}
@@ -140,13 +193,7 @@ def encode(name, pages):
         for shot, theme in zip(shots[1:], [OWN[name], "NIGHT RED", "LIGHT"]):
             wrong = sum(a != b for a, b in zip(colored(indexes, fixed, library[theme]), shot))
             assert not wrong, f"{name} {page}: {wrong} pixels differ from the emulator in {theme}"
-        runs = bytearray()
-        for i in indexes:
-            if runs and runs[-1] == i and runs[-2] < 255:
-                runs[-2] += 1
-            else:
-                runs += bytes([1, i])
-        out[page] = base64.b64encode(runs).decode("ascii")
+        out[page] = packed(indexes)
     return {"fixed": fixed, "pages": out}
 
 

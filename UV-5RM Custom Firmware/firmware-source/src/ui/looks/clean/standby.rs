@@ -282,7 +282,7 @@ where
     let digits = [mhz / 100, mhz / 10 % 10, mhz % 10, khz / 100, khz / 10 % 10, khz % 10];
     let color = if typed.is_some() { t.warn } else { color };
     // Six digits, the point and the small tail fill 151 pixels.
-    let mut x = right - 151;
+    let mut x = right - 149;
     for (pos, &d) in digits.iter().enumerate() {
         let glyph = match typed {
             Some(app) if pos < app.freq_input_len() => app.freq_input_digit(pos) as usize,
@@ -486,7 +486,7 @@ where
         (false, 0) => "A",
         (false, _) => "B",
     };
-    let mut x = text(lcd, side, &FONT_6X10, 5, y, t.accent) + 2;
+    let mut x = text(lcd, side, &FONT_6X10, 5, y, t.accent) + 6;
 
     if app.is_transmitting() {
         let secs = app.tx_elapsed_seconds();

@@ -318,14 +318,14 @@ where
         let (x, y) = (2 + n as i32 % 3 * 53, top + 1 + n as i32 / 3 * 23);
         fill(lcd, x, y, 51, 21, t.card);
         card(lcd, x, y, 51, 21, t.line, t.bg);
-        text(lcd, label, &FONT_5X8, x + 4, y + 8, t.dim, None);
-        text(lcd, value, &FONT_9X18, x + 4, y + 19, color, None);
+        text(lcd, label, &FONT_5X8, x + 4, y + 7, t.dim, None);
+        text(lcd, value, &FONT_9X18, x + 4, y + 18, color, None);
         if n == 4 {
             // A rising bar beside the squelch level.
             for k in 0..9 {
                 let h = k / 2 + 2;
                 let color = if k < settings.sql_level as i32 { t.ok } else { t.line };
-                fill(lcd, x + 14 + k * 4, y + 19 - h, 3, h, color);
+                fill(lcd, x + 14 + k * 4, y + 18 - h, 3, h, color);
             }
         }
     }
@@ -644,7 +644,7 @@ where
         fill(lcd, 0, METER_TOP, SCREEN_W, SCREEN_H - METER_TOP, t.bg);
         if !meter.tx {
             // Two letters are as wide as two segments.
-            text(lcd, "1 3 5 7 9 +20", &FONT_5X8, S_METER_X, SCREEN_H - 2, t.dim, None);
+            text(lcd, "1 3 5 7 9 +20", &FONT_5X8, S_METER_X, SCREEN_H - 1, t.dim, None);
         }
     }
 

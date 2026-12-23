@@ -596,6 +596,12 @@ impl App<'_> {
     pub fn chan_mode_index(&self) -> usize {
         if self.pinned.mode == "ALL" { 0 } else { 7 }
     }
+    pub fn mode_has_channel(&self, _: u16) -> bool {
+        true
+    }
+    pub fn side_step_hz(&self, _: usize) -> u32 {
+        12_500
+    }
     pub fn mode_menu_index(&self) -> usize {
         2
     }

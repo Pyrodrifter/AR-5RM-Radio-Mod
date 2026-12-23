@@ -4,11 +4,11 @@
 
 The PC program for the radio, page by page, and the other radios it works with.
 
-The CPS is the PC program for the radio. Use it in either of two ways:
+BaoForge is the CPS, the PC program for the radio. Use it in either of two ways:
 
 - **In a browser:** open [AR-5RM_CPS.html](../AR-5RM_CPS.html) in Chrome or Edge. It's one
   file and works offline.
-- **As a Windows app:** see [Radio Mod CPS for Windows](../desktop-cps/README.md).
+- **As a Windows app:** see [BaoForge for Windows](https://github.com/Pyrodrifter/Radio-Mod-CPS/blob/main/desktop/README.md).
 
 ![The CPS channel list, set to AR-5RM](screenshots/cps-channels.png)
 
@@ -42,11 +42,11 @@ choose the radio yourself before writing apps or firmware.
 | **Appearance** | Startup picture, menu background, themes and startup animation. Twenty-two pictures and forty-four animations are built in, or use your own. Pictures are fitted to the radio's screen. Themes can be edited, saved and shared as files. |
 | **Startup tone** | Load a built-in tune, including one made for each of the built-in pictures and animations, import MIDI or RTTTL, or type notes, and hear it first. Up to 48 single notes and rests. |
 | **Text messages** | Up to eight drafts for the TEXT app, or the ten quick messages on firmware that has them. Up to 50 plain characters each. |
-| **Scan lists** | Up to six named lists of up to 32 channels for RADIO WATCH, for example `Local: 1, 3, 5-9`. The first write replaces SPECTRUM. |
-| **Satellite passes** | Works out passes for the next 48 hours from a location and current orbital elements (TLE), for SATELLITE RX. The first write replaces BAND SWEEP. |
+| **Scan lists** | Up to six named lists of up to 32 channels for RADIO WATCH, for example `Local: 1, 3, 5-9`. On an AR-5RM the first write replaces SPECTRUM. |
+| **Satellite passes** | Works out passes for the next 48 hours from a location and current orbital elements (TLE), for SATELLITE RX. On an AR-5RM the first write replaces BAND SWEEP. |
 | **SSTV picture** | Fit any image to 160 by 120, add your call sign, and write it to the SSTV app. Install SSTV from **Apps & firmware** first. |
 | **Apps & firmware** | Choose an app for each slot, open `.app` files, download firmware for your radio, and flash it. |
-| **Updates** | Checks this project's GitHub releases when you ask, and links to the other firmware projects. |
+| **Updates** | Keeps BaoForge itself up to date, automatically if you switch that on. Checks your radio's project for new firmware, apps and themes, and links to the other firmware projects. |
 
 The CPS shows only the pages the chosen radio has.
 
@@ -55,8 +55,8 @@ scanning. Press **#** for Recent Activity and **Menu** on a hit to listen.
 In **SATELLITE RX**, press **\*** to set the radio's UTC clock, then select a
 pass and press **Menu** to track it.
 
-The page is built from the [Radio Mod CPS](https://github.com/Pyrodrifter/Radio-Mod-CPS) project. Make changes there. This
-project keeps a copy of the finished page.
+The page is built from the [BaoForge](https://github.com/Pyrodrifter/Radio-Mod-CPS) project. Make changes there. This
+project keeps a copy of the finished page, which is the same file for every radio.
 
 ## Supported radios and firmware
 
@@ -66,12 +66,12 @@ project keeps a copy of the finished page.
 > been tested against simulated radios. Support for the others was written from their
 > published source code. **Start by reading the radio and saving a backup.**
 
-The UV-21R has its own edition, set to that radio and already tested on a real one.
+The UV-21R has been flashed and programmed with it for real, except for its messages, scan lists, passes and SSTV pictures.
 
 | Choose in the CPS | Firmware | Hardware ID | What the CPS can do |
 |---|---|---|---|
 | **AR-5RM** | This project | `5RHNRF` | Everything above |
-| **UV-21R NRF** | [UV-21R Radio Mod](https://github.com/Pyrodrifter/UV-21R-Radio-Mod), the sister project | `UV21NRF` | Channels, settings, side keys, appearance, startup tone, its nine apps and firmware |
+| **UV-21R NRF** | [UV-21R Radio Mod](https://github.com/Pyrodrifter/UV-21R-Radio-Mod), the sister project | `UV21NRF` | Everything above, with its own 18 apps |
 | **UV-5RM** | [UV-5RM Radio Mod](https://github.com/jakegarrett13-afk/UV-5RM-Radio-Mod) | `5RHNRFB-YP07` | Channels and bands, settings, side keys, startup picture and tone, quick messages, apps and firmware |
 | **UV-5RM PLUS** | [UV-5RM PLUS Radio Mod](https://github.com/jakegarrett13-afk/UV-5RM-PLUS-Radio-Mod) | `5RHNRF` | Same as UV-5RM |
 | **UV-25** | [UV-25 Radio Mod](https://github.com/jakegarrett13-afk/UV-25-Radio-Mod) | `UV25NRF` | Same as UV-5RM |

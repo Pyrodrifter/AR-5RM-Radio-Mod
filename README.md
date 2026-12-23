@@ -15,7 +15,7 @@
 
 - **A home screen you can read**, with big channel names and a real signal meter.
 - **Nine app slots** to fill as you like. App folders fit up to ten apps in one slot.
-- **Your own look:** six UIs, 27 themes, and startup pictures, animations and tunes.
+- **Your own look:** 30 UIs with four color schemes each, 136 themes, and startup pictures, animations and tunes.
 - **One offline page** to edit channels, install apps and flash firmware.
 
 > [!WARNING]
@@ -79,8 +79,12 @@ There are also apps for FM radio, channel editing, fox hunting, repeater finding
 ## Make it yours
 
 <div align="center">
-<img src="docs/screenshots/uis.png" width="700" alt="The Current, Clean, Rounded, Original, Yetifeng and Kestrel home screens">
-<br><sub>Six UIs, each in any of the 27 themes. Only Current has been tried on a real AR-5RM</sub>
+<img src="docs/screenshots/uis.png" width="700" alt="The Reticle, Glacier, Pebble, Original, Yetifeng and Kestrel home screens">
+<br><br>
+<img src="docs/screenshots/uis-new.png" width="860" alt="The Whisper, Beacon, Cockpit, Halo, Rescue, Starship, Dotboard and Mochi home screens">
+<img src="docs/screenshots/uis-new-2.png" width="860" alt="The Nixie, Stencil, Topo, Duplex, Terminal, Poster, Metro and Blueprint home screens">
+<img src="docs/screenshots/uis-new-3.png" width="860" alt="The Quartz, Carousel, Quest, Boarding, Outrun, Comic, Cassette and Dusk home screens">
+<br><sub>30 UIs, each in any of the 136 themes. Only Reticle has been tried on a real AR-5RM</sub>
 <br><br>
 <img src="docs/screenshots/startup-animations-3d-5.gif" width="760" alt="Art startup animations: Fuji, Pop art, Zen, Jellyfish, Golden tree, Deco, Circles, Lanterns, Whale and Soft clock">
 <br><sub>10 of the 44 startup animations. There are 22 pictures too, or use your own</sub>
@@ -130,7 +134,7 @@ PTT, VOX, the TX tone key and the apps all go through this check, and no setting
 
 The CPS also works with the UV-21R, UV-5RM, UV-5RM PLUS, UV-25, UV-5RH PRO and UV-5R Mini mods, and with Yetifeng5RM
 and Kestrel. Most of that has only been tested on simulated radios, so read the radio and save a backup first. See
-[what works on each](docs/CPS.md#supported-radios-and-firmware). Its source is in [Radio Mod CPS](https://github.com/Pyrodrifter/Radio-Mod-CPS).
+[what works on each](docs/CPS.md#supported-radios-and-firmware). It's called BaoForge, and its source is in [its own project](https://github.com/Pyrodrifter/Radio-Mod-CPS).
 
 ## Guides
 

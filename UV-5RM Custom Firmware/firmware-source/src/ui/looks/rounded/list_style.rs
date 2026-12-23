@@ -4,10 +4,10 @@ use super::list::{draw_value, fill, ListSource, ROW_HEIGHT, TITLE_HEIGHT};
 use super::theme;
 use super::{SCREEN_H, SCREEN_W};
 use crate::ui::fonts::FONT_6X10;
-use embedded_graphics::mono_font::{MonoFont, MonoTextStyle};
-use embedded_graphics::pixelcolor::Rgb565;
+use embedded_graphics::image::GetPixel;
+use embedded_graphics::mono_font::MonoFont;
+use embedded_graphics::pixelcolor::{BinaryColor, Rgb565};
 use embedded_graphics::prelude::*;
-use embedded_graphics::text::Text;
 
 pub(super) const RIGHT_MARGIN: i32 = 4;
 pub(super) const TEXT_X: i32 = 6;
@@ -20,9 +20,20 @@ pub(super) fn txt<D>(lcd: &mut D, s: &str, x: i32, baseline_y: i32, color: Rgb56
 where
     D: DrawTarget<Color = Rgb565>,
 {
-    let style = MonoTextStyle::new(&MENU_FONT, color);
-    Text::new(s, Point::new(x + 1, baseline_y), style).draw(lcd).ok();
-    Text::new(s, Point::new(x, baseline_y), style).draw(lcd).ok();
+    let font = &MENU_FONT;
+    for (k, c) in s.bytes().enumerate() {
+        let x = x + k as i32 * 7;
+        let corner = Point::new((c as i32 - 32) % 16 * 6, (c as i32 - 32) / 16 * 10);
+        for at in 0..60 {
+            let (px, py) = (at % 6, at / 6);
+            if font.image.pixel(corner + Point::new(px, py)) == Some(BinaryColor::On) {
+                // Two pixels for each. An M or a W would fill up: only their middle gets two.
+                let thin = c == b'M' || c == b'W';
+                let w = if thin && px != 2 { 1 } else { 2 };
+                fill(lcd, x + px + (thin && px > 2) as i32, baseline_y - 7 + py, w, 1, color);
+            }
+        }
+    }
 }
 
 #[inline(never)]

@@ -296,6 +296,7 @@ where
             };
             if master_changed
                 || row1_input_changed
+                || p.freq_hz != s.freq_hz
                 || (p.is_channel_mode, p.channel_num)
                     != (s.is_channel_mode, s.channel_num)
             {
@@ -628,6 +629,23 @@ where
                 theme::t().dim,
             );
         }
+    } else if freq_above(app, i) {
+        let mut freq: TextBuf<12> = TextBuf::new();
+        freq_text(&mut freq, shown_hz(app, i), 4);
+        text_right(lcd, freq.as_str(), &FONT_6X10, baseline, if is_master { theme::t().text } else { slave() });
+    }
+}
+
+/// With name and frequency, whether the name leaves no room beside it.
+fn freq_above(app: &app::App, i: usize) -> bool {
+    app.channel_display_mode() == ChannelDisplayMode::NameFreq && app.side_is_channel_mode(i) && app.side_name_str(i).len() > 10
+}
+
+fn shown_hz(app: &app::App, i: usize) -> u32 {
+    if app.is_transmitting() && i == app.master_index() {
+        app.side_tx_freq_hz(i)
+    } else {
+        app.side_freq_hz(i)
     }
 }
 
@@ -638,18 +656,13 @@ where
     let y = top + ROW1_H;
     fill(lcd, CONTENT_X, y, SCREEN_W - CONTENT_X, ROW2_H, theme::t().bg);
     let is_master = i == app.master_index();
-    let transmitting_here = app.is_transmitting() && is_master;
     let baseline = y + FONT_9X18.baseline as i32 + 3;
     let channel_mode = app.side_is_channel_mode(i);
     let name = app.side_name_str(i);
     let has_name = channel_mode && !name.is_empty();
     let fg = if is_master { theme::t().text } else { slave() };
 
-    let freq_hz = if transmitting_here {
-        app.side_tx_freq_hz(i)
-    } else {
-        app.side_freq_hz(i)
-    };
+    let freq_hz = shown_hz(app, i);
 
     if is_master && app.freq_input_len() > 0 {
         draw_freq_input(lcd, app, baseline);
@@ -658,11 +671,13 @@ where
     } else {
         match app.channel_display_mode() {
             ChannelDisplayMode::NameFreq if has_name => {
-                let shown = &name[..name.len().min(10)];
+                let shown = &name[..name.len().min(16)];
                 text(lcd, shown, &FONT_9X18, CONTENT_X + 3, baseline, fg);
-                let mut freq_line: TextBuf<12> = TextBuf::new();
-                freq_text(&mut freq_line, freq_hz, 4);
-                text_right(lcd, freq_line.as_str(), &FONT_6X10, baseline, fg);
+                if !freq_above(app, i) {
+                    let mut freq_line: TextBuf<12> = TextBuf::new();
+                    freq_text(&mut freq_line, freq_hz, 4);
+                    text_right(lcd, freq_line.as_str(), &FONT_6X10, baseline, fg);
+                }
             }
             ChannelDisplayMode::Name if has_name => {
                 let shown = &name[..name.len().min(16)];

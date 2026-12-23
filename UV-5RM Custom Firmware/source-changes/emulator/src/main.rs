@@ -139,7 +139,8 @@ pub mod ui {
     }
     #[cfg_attr(any(feature = "ui-original", feature = "ui-rounded", feature = "ui-clean", feature = "ui-kestrel"), path = "../../../../firmware-source/src/ui/looks/list.rs")]
     #[cfg_attr(feature = "ui-yetifeng", path = "../../../../firmware-source/src/ui/looks/yetifeng/list.rs")]
-    #[cfg_attr(not(any(feature = "ui-original", feature = "ui-rounded", feature = "ui-clean", feature = "ui-yetifeng", feature = "ui-kestrel")), path = "../../../../firmware-source/src/ui/list.rs")]
+    #[cfg_attr(feature = "ui-face", path = "../../../../firmware-source/src/ui/looks/faces/list.rs")]
+    #[cfg_attr(not(any(feature = "ui-original", feature = "ui-rounded", feature = "ui-clean", feature = "ui-yetifeng", feature = "ui-kestrel", feature = "ui-face")), path = "../../../../firmware-source/src/ui/list.rs")]
     #[allow(unused, private_interfaces)]
     pub mod list;
     #[cfg_attr(any(feature = "ui-original", feature = "ui-rounded", feature = "ui-clean", feature = "ui-yetifeng", feature = "ui-kestrel"), path = "../../../../firmware-source/src/ui/looks/modes.rs")]
@@ -157,7 +158,8 @@ pub mod ui {
     #[cfg_attr(feature = "ui-clean", path = "../../../../firmware-source/src/ui/looks/clean/standby.rs")]
     #[cfg_attr(feature = "ui-yetifeng", path = "../../../../firmware-source/src/ui/looks/yetifeng/standby.rs")]
     #[cfg_attr(feature = "ui-kestrel", path = "../../../../firmware-source/src/ui/looks/kestrel/standby.rs")]
-    #[cfg_attr(not(any(feature = "ui-original", feature = "ui-rounded", feature = "ui-clean", feature = "ui-yetifeng", feature = "ui-kestrel")), path = "../../../../firmware-source/src/ui/standby.rs")]
+    #[cfg_attr(feature = "ui-face", path = "../../../../firmware-source/src/ui/looks/faces/standby.rs")]
+    #[cfg_attr(not(any(feature = "ui-original", feature = "ui-rounded", feature = "ui-clean", feature = "ui-yetifeng", feature = "ui-kestrel", feature = "ui-face")), path = "../../../../firmware-source/src/ui/standby.rs")]
     #[allow(unused, private_interfaces)]
     pub mod standby;
     #[cfg(any(feature = "ui-original", feature = "ui-rounded", feature = "ui-clean", feature = "ui-kestrel"))]
@@ -208,12 +210,35 @@ pub mod ui {
         pub fn new() -> Self {
             HomeCache(standby::Cache::new())
         }
+
+        /// Draws everything again next time.
+        pub fn forget(&mut self) {
+            #[cfg(feature = "ui-face")]
+            self.0.forget();
+            #[cfg(not(feature = "ui-face"))]
+            {
+                self.0 = standby::Cache::new();
+            }
+        }
+
+        /// One that has drawn nothing yet, but has heard the same.
+        pub fn fresh(&mut self, draw: impl FnOnce(&mut Self)) {
+            #[cfg(feature = "ui-face")]
+            {
+                self.0.forget();
+                draw(self);
+            }
+            #[cfg(not(feature = "ui-face"))]
+            draw(&mut HomeCache::new());
+        }
     }
 
     pub fn draw_home<D>(lcd: &mut D, app: &mut crate::app::App, cache: &mut HomeCache)
     where
         D: embedded_graphics::prelude::DrawTarget<Color = embedded_graphics::pixelcolor::Rgb565>,
     {
+        #[cfg(feature = "ui-face")]
+        cache.0.listen(app);
         standby::draw_standby(lcd, app, &mut cache.0);
     }
 }
@@ -330,6 +355,20 @@ impl DrawTarget for Emu {
             }
         }
         Ok(())
+    }
+}
+
+/// The firmware's clock, which `--screens` sets by hand.
+mod hal {
+    pub mod uptime {
+        pub static PINNED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        #[allow(dead_code)]
+        pub fn now32() -> u32 {
+            match PINNED.load(std::sync::atomic::Ordering::Relaxed) {
+                0 => crate::now_100us(),
+                at => at,
+            }
+        }
     }
 }
 
