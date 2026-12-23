@@ -462,7 +462,8 @@ function renderYetiThemes() {
 /* ---------- firmware this CPS recognizes ---------- */
 /* SHA-256 of the .BF files the projects publish, so one for another radio is caught before it is flashed. */
 const KNOWN_FIRMWARE = {
-  "a6a002468e61ef3df7976ac63ab94b69570a118309aba6ffafa07902bc0693d2": ["ar5rm", "the AR-5RM NRF baseline"],
+  "2b06c88361992a009f52ab4298a642ea01e09e3625df5350fd5e6fdc8796daf5": ["ar5rm", "the AR-5RM NRF baseline"],
+  "a6a002468e61ef3df7976ac63ab94b69570a118309aba6ffafa07902bc0693d2": ["ar5rm", "the AR-5RM NRF baseline v0.2.1, which can transmit on part of the airband"],
   "edb886a0c2bcce13923c6ab091fd3db919bd20adc51041d389ef10bb66dd0acf": ["ar5rm", "the AR-5RM NRF baseline v0.2.0, Low power only"],
   "b948bc4a58f54c1c383bb84fe2bc28ccde220f4dea5e4a80b27f4facf1058b12": ["ar5rm", "the AR-5RM NRF CLEAN build"],
   "cb85e213682bb96dfa8718642719b8c5714ef204b18c029ff353bd0c1328bf94": ["ar5rm", "the AR-5RM NRF ROUNDED build"],

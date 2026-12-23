@@ -52,7 +52,7 @@
 <img src="docs/screenshots/startup-pictures-3d.png" width="760" alt="3D startup pictures: Handheld, Sky island, Vacuum tubes, Dish array, Rover, Table radio, Meadow and Aquarium">
 
 <img src="docs/screenshots/startup-pictures-3d-2.png" width="760" alt="More 3D startup pictures: Eco city, Arcade cabinet, Submarine and Lava lamps">
-<br><sub>Four animations and ten pictures are built into the CPS, or use your own</sub>
+<br><sub>14 animations and 22 pictures are built into the CPS, or use your own</sub>
 </div>
 
 ## Apps
@@ -121,8 +121,7 @@ payload to the transmitted packet. The modem settings are based on the
 </details>
 
 > [!NOTE]
-> The apps and game packs marked 🧪 are in this repository's [CPS page](AR-5RM_CPS.html), but not in the v0.2.1
-> release.
+> The apps and game packs marked 🧪 are new in v0.2.2, and most have only been tested on a PC.
 
 ## Games
 
@@ -320,7 +319,7 @@ and the FM app installed.
 | **On a real AR-5RM (v0.22), with the baseline firmware** | Flashing with the command-line tool, and transmitting on Low, Mid and High. Channels, settings and calibration stayed the same |
 | **On the same radio, with v0.2.0** | SETTINGS, TEXT, CHAN MGR, SEARCH/QT SCAN, SATELLITE RX, SCRAMBLE LAB, ARCADE, TX LAB and FM opening and closing. v0.2.0 is the same firmware limited to Low power |
 | **On real AR-5RMs, with earlier builds** | A TEXT ping and acknowledgment, FM and airband receive, broadcast FM and the day/night key |
-| **On the PC only** | The airband block: the check in the finished firmware, run on 480,000 frequencies from 0 to 1,200 MHz. The firmware with it starts on a real AR-5RM, but nobody has pressed PTT on airband to see it refuse |
+| **With PTT, into a dummy load** | The airband block, in v0.2.2: the radio refuses to transmit on 136-137 and 225-260 MHz, and an SDR saw nothing there. The check in the finished firmware was also run on 480,000 frequencies from 0 to 1,200 MHz |
 | **Simulated radios only** | The apps marked 🧪, the CPS's **Flash firmware** button, and its writes other than installing apps |
 | **Not measured** | **Transmit power.** Check it into a dummy load before using it on the air |
 
@@ -342,8 +341,8 @@ Run them from the `UV-5RM Custom Firmware` folder.
 | Firmware file | What it is |
 |---|---|
 | [AR-5RM_NRF_BASELINE.BF](AR-5RM%20Firmware/AR-5RM_NRF_BASELINE.BF) | The newest, and the one in the CPS. No apps installed. Low, Mid and High power. Tested on v0.22. |
-| [AR-5RM_NRF_CLEAN.BF](AR-5RM%20Firmware/AR-5RM_NRF_CLEAN.BF) | The previous design, in use on v0.21 and v0.22 |
-| [AR-5RM_NRF_ROUNDED.BF](AR-5RM%20Firmware/AR-5RM_NRF_ROUNDED.BF) | The oldest, tested on v0.21 and v0.22 |
+| [AR-5RM_NRF_CLEAN.BF](AR-5RM%20Firmware/AR-5RM_NRF_CLEAN.BF) | The previous design, in use on v0.21 and v0.22. No airband block |
+| [AR-5RM_NRF_ROUNDED.BF](AR-5RM%20Firmware/AR-5RM_NRF_ROUNDED.BF) | The oldest, tested on v0.21 and v0.22. No airband block |
 
 ### With the CPS
 
@@ -393,7 +392,7 @@ always use the Night Ops colors.
 | The CPS finds no radio | Turn the radio on to its normal screen, push the plug in fully, and close other programs that use the port. |
 | No serial port is listed | Check that the cable's driver is installed, and use Chrome or Edge. |
 | Flashing doesn't start | The screen must be black. Turn the radio off and repeat step 4, holding both side buttons before you turn it on. |
-| `TX PROHIBITED` when you press PTT | In the SETTINGS app, set `TXINH` to `OFF`. Firmware up to and including v0.2.1 sets `TXINH` to `ON` at every start. Newer builds from this source keep the setting you left. If it still says so, the frequency is outside the [transmit limits](#transmit-limits), or the radio has no factory power calibration for it. |
+| `TX PROHIBITED` when you press PTT | In the SETTINGS app, set `TXINH` to `OFF`. Firmware up to and including v0.2.1 sets it back to `ON` at every start. From v0.2.2 it stays as you left it. If it still says so, the frequency is outside the [transmit limits](#transmit-limits), or the radio has no factory power calibration for it. |
 
 ### With the command line
 
@@ -512,9 +511,9 @@ Every way to transmit goes through the same check: PTT, VOX, the TX tone key and
 turns it off. `SETTINGS` → `SYSTEM` → `FLOCK`, or **Transmit bands** in the CPS, can only limit it further.
 
 > [!WARNING]
-> **The released firmware, up to and including v0.2.1, can transmit on part of the airband:** 136-137 MHz (civil) and 225-260 MHz (military), once
-> `TXINH` is off. The source here blocks both, but there is no release with the fix yet. Until then, set
-> `FLOCK` to anything but `UNLOCK`, which closes the gap, or build from source.
+> **Update if you have v0.2.1 or earlier.** Those can transmit on part of the airband once `TXINH` is off:
+> 136-137 MHz (civil) and 225-260 MHz (military). v0.2.2 blocks both. Until you update, setting `FLOCK` to
+> anything but `UNLOCK` closes the gap.
 
 This is the AR-5RM firmware. The [legacy UV-5RM image](#legacy-uv-5rm-installation) doesn't have the
 airband check, so keep its `FLOCK` on one of the band plans, not `UNLOCK`.

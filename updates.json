@@ -1,15 +1,21 @@
 {
   "format": "ar-5rm-updates-v1",
-  "version": "0.2.1",
-  "date": "2026-12-22",
-  "notes": "The same as 0.2.0 with Mid and High transmit power unlocked. The output power hasn't been measured, so check it into a dummy load first.",
+  "version": "0.2.2",
+  "date": "2026-12-23",
+  "notes": "Never transmits on airband. Earlier versions could, on 136-137 and 225-260 MHz, so please update. TXINH now stays as you left it. New apps, games, startup pictures and animations.",
   "firmware": {
     "name": "AR-5RM NRF baseline",
     "path": "AR-5RM Firmware/AR-5RM_NRF_BASELINE.BF",
-    "size": 61124,
-    "sha256": "a6a002468e61ef3df7976ac63ab94b69570a118309aba6ffafa07902bc0693d2"
+    "size": 60652,
+    "sha256": "2b06c88361992a009f52ab4298a642ea01e09e3625df5350fd5e6fdc8796daf5"
   },
   "apps": [
+    {
+      "name": "ACTIVITY LOG",
+      "path": "UV-5RM Custom Firmware/apps/activity log.app",
+      "size": 4004,
+      "sha256": "534541b035669042e663df89494570c2ba34d309336c3770c0f4c84464c1177b"
+    },
     {
       "name": "APRS RX",
       "path": "UV-5RM Custom Firmware/apps/aprs rx.app",
@@ -23,10 +29,28 @@
       "sha256": "8c625c00a707921b2cb04fa505cbb65ab3dc952396ab4c749d1687c7cdab8308"
     },
     {
+      "name": "ARCADE 2",
+      "path": "UV-5RM Custom Firmware/apps/arcade 2.app",
+      "size": 19392,
+      "sha256": "eb31a6ffd9de8dcc279f7fffc465374683aa565ec9fcc348b7ab07e5e78cc3b0"
+    },
+    {
       "name": "BAND SWEEP",
       "path": "UV-5RM Custom Firmware/apps/bandsweep.app",
       "size": 6864,
       "sha256": "6d4ff63fae730ffc8cec4c2fc7437a462cdc76a0eecebaa92ca0c66aff458ee0"
+    },
+    {
+      "name": "BOARD GAMES",
+      "path": "UV-5RM Custom Firmware/apps/board games.app",
+      "size": 24428,
+      "sha256": "a90408fbcac3d8cf1c5e1d6c70795103dfeec671e6f555eb09be077021891bb1"
+    },
+    {
+      "name": "BRAIN GAMES",
+      "path": "UV-5RM Custom Firmware/apps/brain games.app",
+      "size": 21760,
+      "sha256": "cb1eb236277288c8ad0c9951d52e703c40b90c4f818009f6a100cce3f222a743"
     },
     {
       "name": "CHAN MGR",
@@ -47,6 +71,24 @@
       "sha256": "86684cef74421ec62eba98329a0bd72493d0fd434d94e47380544bf50367cfe7"
     },
     {
+      "name": "GAMES",
+      "path": "UV-5RM Custom Firmware/apps/games.app",
+      "size": 25752,
+      "sha256": "3079432ea9477e7d1c3d7ec52e62a377e32834c17d0901b1c140af7653079046"
+    },
+    {
+      "name": "GAMES DATA",
+      "path": "UV-5RM Custom Firmware/apps/games data.app",
+      "size": 28922,
+      "sha256": "5a6dfa89fbf0f5c2b9c3ba131f7056e20cc02d4cfae051d544a8025742ee55aa"
+    },
+    {
+      "name": "MORSE",
+      "path": "UV-5RM Custom Firmware/apps/morse.app",
+      "size": 10940,
+      "sha256": "cfeca895f74446a215609102154cc71b2566cf8bb368389c8306db3737a5a325"
+    },
+    {
       "name": "PUZZLES",
       "path": "UV-5RM Custom Firmware/apps/puzzles.app",
       "size": 19278,
@@ -63,6 +105,12 @@
       "path": "UV-5RM Custom Firmware/apps/rptfinder.app",
       "size": 5908,
       "sha256": "3afc3cc3d7e0e4e6810492da471338d5520e60c8aac61200ad59e7c048137d57"
+    },
+    {
+      "name": "RX TOOLS",
+      "path": "UV-5RM Custom Firmware/apps/rx tools.app",
+      "size": 25219,
+      "sha256": "c582c9c0f78b0281fc2ab7db8cb10e53760118bd4965eae28220a799a5855faf"
     },
     {
       "name": "SATELLITE RX",
@@ -101,10 +149,22 @@
       "sha256": "1c5c2f57d14396f086268701a303a0c5fe4bd3f93fd1bd69ee2204b178e2b97b"
     },
     {
+      "name": "SIGNAL GRAPH",
+      "path": "UV-5RM Custom Firmware/apps/signal graph.app",
+      "size": 2464,
+      "sha256": "f742337fe668232e0e013d9c02e5bf20f571dcaedbe03e4c5125361a50300bbc"
+    },
+    {
       "name": "SPECTRUM",
       "path": "UV-5RM Custom Firmware/apps/spectrum.app",
       "size": 6328,
       "sha256": "71d62c9a4132857ad5188aca81baa1a21a13a3509e71bac9468135c76940f3fe"
+    },
+    {
+      "name": "SSTV",
+      "path": "UV-5RM Custom Firmware/apps/sstv.app",
+      "size": 6144,
+      "sha256": "f66b63f74082ae3789ce9a04df57bae6590c3161796023c0003947cc6867ed0b"
     },
     {
       "name": "TEXT",
@@ -113,16 +173,28 @@
       "sha256": "be5c9a5bffbbe7a56b2b2787249a142c3dbdb8556b0a83d418f90e480d76271e"
     },
     {
+      "name": "TOOLBOX",
+      "path": "UV-5RM Custom Firmware/apps/toolbox.app",
+      "size": 13984,
+      "sha256": "9bdd0436783625ce1a3c259105370dd9cf8389e5f809290623b1ff44c5fac99d"
+    },
+    {
       "name": "TX LAB",
       "path": "UV-5RM Custom Firmware/apps/txlab.app",
       "size": 4332,
       "sha256": "c17dbcb1e34d38c4f8623d9ee1828f1b2c756653dd87d1c5420f54409a50cdad"
+    },
+    {
+      "name": "WEATHER",
+      "path": "UV-5RM Custom Firmware/apps/weather.app",
+      "size": 2108,
+      "sha256": "04f89d7f98bda88b9f27f6c193ec769cf71c5be8a8f25badda6533df41564e2a"
     }
   ],
   "themes": [],
   "cps": {
     "path": "AR-5RM_CPS.html",
-    "size": 738082,
-    "sha256": "11eb97d3baad4262e13a63a3d45306afec0742f9def295988390d283ebad0210"
+    "size": 2705159,
+    "sha256": "fc6c1d5f41486957500e255bd6c3a2b2af8de43aa178bd99fbcf88781b0a267b"
   }
 }
