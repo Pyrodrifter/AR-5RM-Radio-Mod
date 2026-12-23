@@ -29,7 +29,7 @@ pub fn test() {
 }
 
 /// A key press as the radio sends it. True if the app leaves for its package's menu.
-fn tap(app: Entry, id: u8) -> bool {
+pub fn tap(app: Entry, id: u8) -> bool {
     let mut left = false;
     for kind in [PRESS, SINGLE, RELEASE] {
         left |= matches!(app(&API, AppEvent::Key { id, kind }), AppResult::Chain(0));
@@ -41,7 +41,7 @@ fn tap(app: Entry, id: u8) -> bool {
     false
 }
 
-fn frames(app: Entry, ms: u32) {
+pub fn frames(app: Entry, ms: u32) {
     let end = sim().now.wrapping_add(ms * 10);
     let mut last = sim().now;
     while (end.wrapping_sub(sim().now) as i32) > 0 {
@@ -53,7 +53,7 @@ fn frames(app: Entry, ms: u32) {
     }
 }
 
-fn open(app: Entry) {
+pub fn open(app: Entry) {
     app(&API, AppEvent::Enter);
     app(&API, AppEvent::Draw);
 }
@@ -68,7 +68,7 @@ fn install(name: &str) {
     nor()[slot + 12..slot + 12 + name.len()].copy_from_slice(name.as_bytes());
 }
 
-fn saw(what: &str) -> bool {
+pub fn saw(what: &str) -> bool {
     texts().iter().any(|t| t == what)
 }
 
@@ -78,7 +78,7 @@ fn number(label: &str) -> Option<u32> {
     found[label.len()..].trim().trim_end_matches(" S").parse().ok()
 }
 
-fn random() -> u32 {
+pub fn random() -> u32 {
     static mut X: u32 = 0x2545_F491;
     unsafe {
         X ^= X << 13;

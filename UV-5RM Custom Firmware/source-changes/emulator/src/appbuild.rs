@@ -56,16 +56,14 @@ pub fn read_folders(pack_folders: &Path) -> Result<Vec<Package>, String> {
         if what.ends_with(".app") {
             folders.push(Package {
                 name: name.to_string(),
-                segments: vec!["foldermenu".into()],
+                // Each folder has its own build of the menu, told apart by the number.
+                segments: vec![format!("foldermenu@{}", folders.len())],
                 folder: Some((what.to_string(), Vec::new())),
             });
         } else if let Some(Package { segments, folder: Some((_, names)), .. }) = folders.last_mut() {
             names.push(name.to_string());
             segments.push(what.to_string());
         }
-    }
-    if folders.len() > 1 {
-        return Err("the emulator builds one folder menu, so it needs work for a second folder".into());
     }
     Ok(folders)
 }
@@ -363,7 +361,8 @@ pub fn build_all(apps_dir: &Path, gen_root: &Path, packages: &[Package]) -> Resu
             let out = gen_root.join(&name);
             let orig_toml = fs::read_to_string(dir.join("Cargo.toml")).map_err(|e| e.to_string())?;
             let mut toml = cargo_toml(&dir, &orig_toml, &name);
-            if let Some((_, first)) = seg.split_once('@') {
+            let games = seg.split_once('@').filter(|_| pkg.folder.is_none());
+            if let Some((_, first)) = games {
                 let kit = games_kit(apps_dir, gen_root, first)?;
                 let lines: Vec<String> = toml.lines().map(|l| match l.starts_with("game-kit") {
                     true => format!("game-kit = {{ package = \"game-kit-{first}\", path = \"{}\" }}", slash(&kit)),
@@ -380,6 +379,10 @@ pub fn build_all(apps_dir: &Path, gen_root: &Path, packages: &[Package]) -> Resu
                 if p.extension().is_some_and(|e| e == "rs") && p.file_name().is_some_and(|n| n != "main.rs") {
                     let n = p.file_name().unwrap().to_string_lossy().to_string();
                     copier.copy(&p, &n)?;
+                } else if p.extension().is_some_and(|e| e == "txt") {
+                    // Text an app includes, like HAM QUIZ's questions.
+                    let text = fs::read_to_string(&p).map_err(|e| format!("reading {}: {e}", p.display()))?;
+                    write_if_changed(&out.join("src").join(p.file_name().unwrap()), &text)?;
                 }
             }
             let root = copier.copy(&dir.join("src").join("main.rs"), "main.rs.tmp")?;
@@ -395,6 +398,15 @@ pub fn build_all(apps_dir: &Path, gen_root: &Path, packages: &[Package]) -> Resu
                 text.push_str(API_SHIM);
             }
             write_if_changed(&out.join("src").join("main.rs"), &text)?;
+            // On the radio these are set for each build; here all apps are built at once.
+            if let (true, Some((_, names))) = (seg.starts_with("foldermenu@"), &pkg.folder) {
+                let logic = out.join("src").join("logic.rs");
+                let text = fs::read_to_string(&logic).map_err(|e| e.to_string())?;
+                let text = text
+                    .replace("env!(\"FOLDER_NAME\")", &format!("{:?}", pkg.name))
+                    .replace("env!(\"FOLDER_ITEMS\")", &format!("{:?}", names.join(",")));
+                fs::write(&logic, text).map_err(|e| e.to_string())?;
+            }
             if !members.contains(&name) {
                 members.push(name);
             }
@@ -407,13 +419,7 @@ pub fn build_all(apps_dir: &Path, gen_root: &Path, packages: &[Package]) -> Resu
     );
     write_if_changed(&gen_root.join("Cargo.toml"), &ws)?;
 
-    let mut cargo = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()));
-    for pkg in packages {
-        if let Some((_, names)) = &pkg.folder {
-            cargo.env("FOLDER_NAME", &pkg.name).env("FOLDER_ITEMS", names.join(","));
-        }
-    }
-    let output = cargo
+    let output = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
         .arg("build")
         .arg("--quiet")
         .arg("--manifest-path")

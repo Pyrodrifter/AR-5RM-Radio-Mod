@@ -66,7 +66,136 @@ mod actlog;
 mod mkey;
 #[path = "../../firmware-source/apps/morse/mbeacon/src/logic.rs"]
 mod mbeacon;
+#[path = "../../firmware-source/apps/scanner/src/logic.rs"]
+mod scanner;
+#[path = "../../firmware-source/apps/noisecheck/src/logic.rs"]
+mod noisecheck;
+#[path = "../../firmware-source/apps/grid/src/logic.rs"]
+mod grid;
+#[path = "../../firmware-source/apps/sunmoon/src/logic.rs"]
+mod sunmoon;
+#[path = "../../firmware-source/apps/light/src/logic.rs"]
+mod light;
+#[path = "../../firmware-source/apps/radiotalk/src/logic.rs"]
+mod radiotalk;
+#[path = "../../firmware-source/apps/hamquiz/src/logic.rs"]
+mod hamquiz;
+#[path = "../../firmware-source/apps/resistor/src/logic.rs"]
+mod resistor;
+#[path = "../../firmware-source/apps/counter/src/logic.rs"]
+mod counter;
+#[path = "../../firmware-source/apps/dice/src/logic.rs"]
+mod dice;
+#[path = "../../firmware-source/apps/echo/src/logic.rs"]
+mod echo;
+#[path = "../../firmware-source/apps/reaction/src/logic.rs"]
+mod reaction;
+#[path = "../../firmware-source/apps/tictac/src/logic.rs"]
+mod tictac;
+#[path = "../../firmware-source/apps/switches/src/logic.rs"]
+mod switches;
+#[path = "../../firmware-source/apps/maze/src/logic.rs"]
+mod maze;
+#[path = "../../firmware-source/apps/life/src/logic.rs"]
+mod life;
+#[path = "../../firmware-source/apps/secretword/src/logic.rs"]
+mod secretword;
+#[path = "../../firmware-source/apps/lander/src/logic.rs"]
+mod lander;
+#[path = "../../firmware-source/apps/blackjack/src/logic.rs"]
+mod blackjack;
+#[path = "../../firmware-source/apps/show/src/logic.rs"]
+mod show;
+#[path = "../../firmware-source/apps/units/src/logic.rs"]
+mod units;
+#[path = "../../firmware-source/apps/coax/src/logic.rs"]
+mod coax;
+#[path = "../../firmware-source/apps/touchtones/src/logic.rs"]
+mod touchtones;
+#[path = "../../firmware-source/apps/soundscope/src/logic.rs"]
+mod soundscope;
+#[path = "../../firmware-source/apps/sigshape/src/logic.rs"]
+mod sigshape;
+#[path = "../../firmware-source/apps/clearchan/src/logic.rs"]
+mod clearchan;
+#[path = "../../firmware-source/apps/keyfob/src/logic.rs"]
+mod keyfob;
+#[path = "../../firmware-source/apps/tonecodes/src/logic.rs"]
+mod tonecodes;
+#[path = "../../firmware-source/apps/callsigns/src/logic.rs"]
+mod callsigns;
+#[path = "../../firmware-source/apps/horizon/src/logic.rs"]
+mod horizon;
+#[path = "../../firmware-source/apps/qrcode/src/logic.rs"]
+mod qrcode;
+#[path = "../../firmware-source/apps/calc/src/logic.rs"]
+mod calc;
+#[path = "../../firmware-source/apps/pong/src/logic.rs"]
+mod pong;
+#[path = "../../firmware-source/apps/cactus/src/logic.rs"]
+mod cactus;
+#[path = "../../firmware-source/apps/flap/src/logic.rs"]
+mod flap;
+#[path = "../../firmware-source/apps/rocks/src/logic.rs"]
+mod rocks;
+#[path = "../../firmware-source/apps/battleship/src/logic.rs"]
+mod battleship;
+#[path = "../../firmware-source/apps/fifteen/src/logic.rs"]
+mod fifteen;
+#[path = "../../firmware-source/apps/boxpush/src/logic.rs"]
+mod boxpush;
+#[path = "../../firmware-source/apps/trails/src/logic.rs"]
+mod trails;
+#[path = "../../firmware-source/apps/stacker/src/logic.rs"]
+mod stacker;
+#[path = "../../firmware-source/apps/dungeon/src/logic.rs"]
+mod dungeon;
+#[path = "../../firmware-source/apps/chess/src/logic.rs"]
+mod chess;
+#[path = "../../firmware-source/apps/muncher/src/logic.rs"]
+mod muncher;
+#[path = "../../firmware-source/apps/skyshield/src/logic.rs"]
+mod skyshield;
+#[path = "../../firmware-source/apps/golf/src/logic.rs"]
+mod golf;
+#[path = "../../firmware-source/apps/cannons/src/logic.rs"]
+mod cannons;
+#[path = "../../firmware-source/apps/nightdrive/src/logic.rs"]
+mod nightdrive;
+#[path = "../../firmware-source/apps/fivedice/src/logic.rs"]
+mod fivedice;
+#[path = "../../firmware-source/apps/gems/src/logic.rs"]
+mod gems;
+#[path = "../../firmware-source/apps/caverns/src/logic.rs"]
+mod caverns;
+#[path = "../../firmware-source/apps/poker/src/logic.rs"]
+mod poker;
+#[path = "../../firmware-source/apps/checkin/src/logic.rs"]
+mod checkin;
+#[path = "../../firmware-source/apps/pace/src/logic.rs"]
+mod pace;
+#[path = "../../firmware-source/apps/crossfix/src/logic.rs"]
+mod crossfix;
+#[path = "../../firmware-source/apps/storm/src/logic.rs"]
+mod storm;
+#[path = "../../firmware-source/apps/searchplan/src/logic.rs"]
+mod searchplan;
+#[path = "../../firmware-source/apps/feels/src/logic.rs"]
+mod feels;
+#[path = "../../firmware-source/apps/airsignals/src/logic.rs"]
+mod airsignals;
+#[path = "../../firmware-source/apps/seaflags/src/logic.rs"]
+mod seaflags;
+#[path = "../../firmware-source/apps/cpr/src/logic.rs"]
+mod cpr;
+#[path = "../../firmware-source/apps/bigsign/src/logic.rs"]
+mod bigsign;
 mod new_apps;
+mod folder_apps;
+mod fun_apps;
+mod lab_apps;
+mod trail_apps;
+mod vault_apps;
 
 mod flash_map {
     pub mod addr {
@@ -337,7 +466,12 @@ extern "C" fn draw_text(x: i16, y: i16, t: *const u8, len: u16, fg: u16, bg: u16
     texts().push(text.to_string());
     x as u16 + (text.len() as u16 * f.character_size.width as u16)
 }
-extern "C" fn draw_line(_: i16, _: i16, _: i16, _: i16, _: u16) {}
+extern "C" fn draw_line(x0: i16, y0: i16, x1: i16, y1: i16, color: u16) {
+    use embedded_graphics::primitives::{Line, PrimitiveStyle};
+    let at = |x: i16, y: i16| Point::new(x as i32, y as i32);
+    let style = PrimitiveStyle::with_stroke(Rgb565::from(RawU16::new(color)), 1);
+    Line::new(at(x0, y0), at(x1, y1)).into_styled(style).draw(sim()).ok();
+}
 extern "C" fn draw_circle(x: i16, y: i16, r: u16, color: u16, filled: bool) {
     use embedded_graphics::primitives::{Circle, PrimitiveStyle};
     let color = Rgb565::from(RawU16::new(color));
@@ -465,9 +599,13 @@ extern "C" fn chan_read(num: u16, out: *mut u8, _len: u16) -> bool {
 }
 /// What `settings_get(16 + i)` answers; empty is firmware from before loadable themes.
 static mut THEME_COLORS: Vec<u16> = Vec::new();
+/// Latitude and longitude in SETTINGS, in units of 1e-5 degrees.
+static mut POSITION: (i32, i32) = (0, 0);
 extern "C" fn settings_get(id: u16) -> u32 {
     match id {
         0 => 3,
+        5 => unsafe { POSITION.0 as u32 },
+        6 => unsafe { POSITION.1 as u32 },
         16.. => unsafe { (&*std::ptr::addr_of!(THEME_COLORS)).get(id as usize - 16).copied().unwrap_or(0) as u32 },
         _ => 0,
     }
@@ -674,7 +812,14 @@ extern "C" fn holds(on: bool) {
 extern "C" fn af(on: bool) {
     sim().af = on;
 }
-extern "C" fn agc(_: i8) {}
+static mut GAIN_FIX: i8 = -1;
+extern "C" fn agc(rank: i8) {
+    unsafe { GAIN_FIX = rank };
+}
+static mut LIGHT_HELD: bool = false;
+extern "C" fn backlight_hold(on: bool) {
+    unsafe { LIGHT_HELD = on };
+}
 
 static API: Api = Api {
     uptime_100us: uptime,
@@ -730,7 +875,7 @@ static API: Api = Api {
     set_tx_enabled,
     utc_get,
     utc_set,
-    set_backlight_hold: nop_bool,
+    set_backlight_hold: backlight_hold,
     get_master_wide,
     squelch_open,
     set_subaudio_scan_filter: sub_filter,
@@ -3019,11 +3164,25 @@ fn test_sstv() {
 }
 
 fn main() {
+    // `lab` as the third argument runs only the newest apps, for work on them.
+    if std::env::args().nth(3).as_deref() == Some("lab") {
+        reset(OUT);
+        game_kit::load_theme(&API);
+        trail_apps::test();
+        vault_apps::test();
+        println!("\n{} passed, {} failed (only the newest apps)", unsafe { PASSES }, unsafe { FAILS });
+        std::process::exit(unsafe { FAILS > 0 } as i32);
+    }
     test_themes();
     test_weather();
     test_siggraph();
     test_sstv();
     new_apps::test();
+    folder_apps::test();
+    fun_apps::test();
+    lab_apps::test();
+    trail_apps::test();
+    vault_apps::test();
     test_txlab();
     test_repeater();
     test_sweep();

@@ -1040,6 +1040,22 @@ test("RX TOOLS is offered as one app that says what's inside, and flags the apps
   assert.equal(app.tail, 0);
   for (const name of APP_HOLDS["RX TOOLS"]) assert.ok(bundledApps().some(a => a.name === name), name);
   assert.equal(APP_HOLDS["RX TOOLS"].length, 7);
+  const kit = bundledApps().find(a => a.name === "FIELD KIT");
+  assert.ok(kit, "FIELD KIT isn't in the page");
+  assert.equal(kit.tail, 0);
+  assert.match(APP_ABOUT["RX TOOLS"], /Nine apps in one slot.*Scanner and Noise Check/);
+  assert.match(APP_ABOUT["FIELD KIT"], /Ten apps in one slot.*Units and Coax/);
+  const fun = bundledApps().find(a => a.name === "FUN BOX");
+  assert.ok(fun, "FUN BOX isn't in the page");
+  assert.equal(fun.tail, 0);
+  assert.match(APP_ABOUT["FUN BOX"], /Ten games and toys in one slot.*Chess.*Blackjack and Show/);
+  for (const [name, about] of [["RADIO LAB", /Ten apps in one slot.*QR Code and Calculator/], ["GAME ROOM", /Ten games in one slot.*Dungeon and Caverns/],
+    ["TRAIL KIT", /Ten apps in one slot.*CPR Pace and Big Sign/], ["GAME VAULT", /Ten games in one slot.*Switches and Stacker/]]) {
+    const folder = bundledApps().find(a => a.name === name);
+    assert.ok(folder, name + " isn't in the page");
+    assert.equal(folder.tail, 0);
+    assert.match(APP_ABOUT[name], about);
+  }
   const state = radioWith(["SETTINGS", "WEATHER", "SIGNAL GRAPH", "TEXT"]);
   const plan = keep.map((c, i) => i === 4 ? "app:RX TOOLS" : c), check = checkSlotPlan(plan, state);
   assert.deepEqual(check.errors, []);

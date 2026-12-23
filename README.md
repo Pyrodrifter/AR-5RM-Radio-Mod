@@ -14,7 +14,7 @@
 </div>
 
 - **A home screen you can read:** big channel names, a real signal meter, and symbols for bandwidth, power and tones.
-- **Pick your apps:** nine slots to fill as you like, from texting and spectrum to Solitaire. A folder puts seven receive apps in one slot.
+- **Pick your apps:** nine slots to fill as you like, from texting and spectrum to Solitaire. Seven app folders hold 69 apps in seven slots.
 - **15 games**, all in one app or in five smaller packs, including three board games against the radio.
 - **Make it yours:** themes, startup pictures, animations and tunes.
 - **One offline page to run it all:** the CPS edits channels, installs apps and flashes firmware. It also works with eight other radios and firmwares.
@@ -81,16 +81,171 @@ slot, because it holds the radio's own menus.
 </tr>
 </table>
 
-### Seven apps in one slot
+### App folders: 69 apps in seven slots
 
-<img src="docs/screenshots/apps/rx-tools.png" width="190" align="right" alt="The RX TOOLS list, with seven apps">
+<img src="docs/screenshots/apps/field-kit.png" width="190" align="right" alt="The FIELD KIT list, with ten apps">
+<img src="docs/screenshots/apps/rx-tools.png" width="190" align="right" alt="The RX TOOLS list, with nine apps">
 
-**RX TOOLS** 🧪 is an app folder. It holds SPECTRUM, BAND SWEEP, FOX HUNT, RPT FINDER, WEATHER, SIGNAL GRAPH and
-ACTIVITY LOG, and takes one slot instead of seven. Open it, then choose an app with the arrows and **Menu**, or press
-its number. **Exit** goes back to the list. The apps are the same as the separate ones, and all of them only receive.
-All seven have been tried on an AR-5RM v0.22.
+An app folder takes one slot and opens as a list. Choose an app with the arrows and **Menu**, or press its number
+(0 is the tenth). **Exit** goes back to the list. Nothing in these folders transmits or makes a sound of its own.
+
+- **RX TOOLS** 🧪 holds SPECTRUM, BAND SWEEP, FOX HUNT, RPT FINDER, WEATHER, SIGNAL GRAPH and ACTIVITY LOG, the same as
+  the separate apps, plus SCANNER and NOISE CHECK. The first seven have been tried on an AR-5RM v0.22.
+- **FIELD KIT** 🧪 holds GRID, SUN AND MOON, LIGHT, RADIO TALK, HAM QUIZ, RESISTOR, COUNTER, DICE,
+  UNITS and COAX.
+- **FUN BOX** 🧪 holds ECHO, REACTION, TIC TAC TOE, CHESS, MAZE, LIFE, SECRET WORD, LANDER, BLACKJACK and SHOW.
+- **RADIO LAB** 🧪 holds TOUCH TONES, SOUND SCOPE, SIGNAL SHAPE, CLEAR CHANNEL, KEY FOB, TONE CODES, CALL SIGNS, HORIZON,
+  QR CODE and CALCULATOR.
+- **GAME ROOM** 🧪 holds PONG, CACTUS RUN, FLAP, ROCKS, BATTLESHIP, FIFTEEN, BOX PUSH, LIGHT TRAILS, DUNGEON and CAVERNS.
+- **TRAIL KIT** 🧪 holds CHECK IN, PACE COUNT, CROSS FIX, STORM, SEARCH PLAN, FEELS LIKE, AIR SIGNALS, SEA FLAGS, CPR PACE
+  and BIG SIGN.
+- **GAME VAULT** 🧪 holds MUNCHER, SKY SHIELD, MINI GOLF, CANNONS, NIGHT DRIVE, FIVE DICE, GEMS, VIDEO POKER, SWITCHES
+  and STACKER.
+
+SETTINGS always takes one slot, so all seven folders leave one free for TEXT, FM or another app.
 
 <br clear="right">
+
+These 62 come only in the folders. First RX TOOLS, FIELD KIT and FUN BOX:
+
+<table>
+<tr>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/scanner.png" width="190" alt="The SCANNER app"><br><b>SCANNER</b> 🧪<br><sub>RX TOOLS. Marine, railroad, aircraft, FRS/GMRS, MURS and business channels, ready to scan</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/noise-check.png" width="190" alt="The NOISE CHECK app"><br><b>NOISE CHECK</b> 🧪<br><sub>RX TOOLS. Background noise on six bands, and what changes when you switch something off</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/grid.png" width="190" alt="The GRID app"><br><b>GRID</b> 🧪<br><sub>Distance and direction between two grid squares</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/sun-and-moon.png" width="190" alt="The SUN AND MOON app"><br><b>SUN AND MOON</b> 🧪<br><sub>Sunrise, sunset and the moon for any day</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/light.png" width="190" alt="The LIGHT app"><br><b>LIGHT</b> 🧪<br><sub>The screen as a lamp in white, red, amber or green, plus blink and SOS</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/radio-talk.png" width="190" alt="The RADIO TALK app"><br><b>RADIO TALK</b> 🧪<br><sub>The alphabet, Q codes, signal reports and radio words</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/ham-quiz.png" width="190" alt="The HAM QUIZ app"><br><b>HAM QUIZ</b> 🧪<br><sub>47 practice questions with a score</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/resistor.png" width="190" alt="The RESISTOR app"><br><b>RESISTOR</b> 🧪<br><sub>Color bands to ohms, for four and five bands</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/counter.png" width="190" alt="The COUNTER app"><br><b>COUNTER</b> 🧪<br><sub>Four counters on four keys</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/dice.png" width="190" alt="The DICE app"><br><b>DICE</b> 🧪<br><sub>Up to six dice, from D4 to D100</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/units.png" width="190" alt="The UNITS app"><br><b>UNITS</b> 🧪<br><sub>Miles, feet, inches, degrees, pounds, gallons, PSI and acres to metric, and back</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/coax.png" width="190" alt="The COAX app"><br><b>COAX</b> 🧪<br><sub>What seven common cables lose at 50, 146 and 440 MHz, and how many watts reach the antenna</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/echo.png" width="190" alt="The ECHO app"><br><b>ECHO</b> 🧪<br><sub>Repeat a pattern of lights that gets longer</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/reaction.png" width="190" alt="The REACTION app"><br><b>REACTION</b> 🧪<br><sub>Your reaction time over five tries</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/tic-tac-toe.png" width="190" alt="The TIC TAC TOE app"><br><b>TIC TAC TOE</b> 🧪<br><sub>Against the radio. On HARD it never loses</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/maze.png" width="190" alt="The MAZE app"><br><b>MAZE</b> 🧪<br><sub>A new maze every time, bigger each level</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/life.png" width="190" alt="The LIFE app"><br><b>LIFE</b> 🧪<br><sub>Conway's game of life, with six famous patterns</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/secret-word.png" width="190" alt="The SECRET WORD app"><br><b>SECRET WORD</b> 🧪<br><sub>Guess a radio word before the mast falls</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/lander.png" width="190" alt="The LANDER app"><br><b>LANDER</b> 🧪<br><sub>Land gently on a pad that gets narrower</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/blackjack.png" width="190" alt="The BLACKJACK app"><br><b>BLACKJACK</b> 🧪<br><sub>For play chips, against a dealer</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/show.png" width="190" alt="The SHOW app"><br><b>SHOW</b> 🧪<br><sub>Stars, falling letters, a bouncing sign, plasma and fireworks</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/chess.png" width="190" alt="The CHESS app"><br><b>CHESS</b> 🧪<br><sub>All the rules, three levels, against the radio</sub></td>
+</tr>
+</table>
+
+**RADIO LAB**
+
+<table>
+<tr>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/touch-tones.png" width="190" alt="The TOUCH TONES app"><br><b>TOUCH TONES</b> 🧪<br><sub>Shows the keys someone presses on another radio while it sends</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/sound-scope.png" width="190" alt="The SOUND SCOPE app"><br><b>SOUND SCOPE</b> 🧪<br><sub>How loud the sound on your channel is, as a moving picture</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/signal-shape.png" width="190" alt="The SIGNAL SHAPE app"><br><b>SIGNAL SHAPE</b> 🧪<br><sub>Where a signal sits around your channel, and how wide it is</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/clear-channel.png" width="190" alt="The CLEAR CHANNEL app"><br><b>CLEAR CHANNEL</b> 🧪<br><sub>Listens to every FRS/GMRS or MURS channel and names the quietest</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/key-fob.png" width="190" alt="The KEY FOB app"><br><b>KEY FOB</b> 🧪<br><sub>Does a remote send, and near which frequency? Measures strength only</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/tone-codes.png" width="190" alt="The TONE CODES app"><br><b>TONE CODES</b> 🧪<br><sub>Privacy codes 1 to 121 as real CTCSS and DCS tones</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/call-signs.png" width="190" alt="The CALL SIGNS app"><br><b>CALL SIGNS</b> 🧪<br><sub>The country of a call sign, and the states of a US one</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/horizon.png" width="190" alt="The HORIZON app"><br><b>HORIZON</b> 🧪<br><sub>How far two antennas can see each other</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/qr-code.png" width="190" alt="The QR CODE app"><br><b>QR CODE</b> 🧪<br><sub>Type a call sign, address or text for a phone to scan</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/calculator.png" width="190" alt="The CALCULATOR app"><br><b>CALCULATOR</b> 🧪<br><sub>Exact to four decimals</sub></td>
+</tr>
+</table>
+
+**GAME ROOM**
+
+<table>
+<tr>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/pong.png" width="190" alt="The PONG app"><br><b>PONG</b> 🧪<br><sub>Against the radio, first to seven</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/cactus-run.png" width="190" alt="The CACTUS RUN app"><br><b>CACTUS RUN</b> 🧪<br><sub>Jump, and hold for a higher jump</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/flap.png" width="190" alt="The FLAP app"><br><b>FLAP</b> 🧪<br><sub>One key, and gaps that get smaller</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/rocks.png" width="190" alt="The ROCKS app"><br><b>ROCKS</b> 🧪<br><sub>Turn, push and shoot. Big rocks break into smaller ones</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/battleship.png" width="190" alt="The BATTLESHIP app"><br><b>BATTLESHIP</b> 🧪<br><sub>Find the radio's five ships before it finds yours</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/fifteen.png" width="190" alt="The FIFTEEN app"><br><b>FIFTEEN</b> 🧪<br><sub>Slide the numbers into order</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/box-push.png" width="190" alt="The BOX PUSH app"><br><b>BOX PUSH</b> 🧪<br><sub>Ten levels, each checked to be possible</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/light-trails.png" width="190" alt="The LIGHT TRAILS app"><br><b>LIGHT TRAILS</b> 🧪<br><sub>Don't hit a trail. Five rounds win</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/dungeon.png" width="190" alt="The DUNGEON app"><br><b>DUNGEON</b> 🧪<br><sub>A maze from the inside, in 3D, with a map</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/caverns.png" width="190" alt="The CAVERNS app"><br><b>CAVERNS</b> 🧪<br><sub>Eight floors down to the crown. Every step is a turn</sub></td>
+</tr>
+</table>
+
+**TRAIL KIT**
+
+<table>
+<tr>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/check-in.png" width="190" alt="The CHECK IN app"><br><b>CHECK IN</b> 🧪<br><sub>Nine teams, and whose radio check is late</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/pace-count.png" width="190" alt="The PACE COUNT app"><br><b>PACE COUNT</b> 🧪<br><sub>Ranger beads: one key every 100 meters</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/cross-fix.png" width="190" alt="The CROSS FIX app"><br><b>CROSS FIX</b> 🧪<br><sub>Two bearings from two places give the distance to a signal</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/storm.png" width="190" alt="The STORM app"><br><b>STORM</b> 🧪<br><sub>From flash to thunder: how far, coming closer or not, and when it's safe again</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/search-plan.png" width="190" alt="The SEARCH PLAN app"><br><b>SEARCH PLAN</b> 🧪<br><sub>The chance to find something, from searchers, hours and spacing</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/feels-like.png" width="190" alt="The FEELS LIKE app"><br><b>FEELS LIKE</b> 🧪<br><sub>Wind chill and heat index, with the warnings that belong to them</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/air-signals.png" width="190" alt="The AIR SIGNALS app"><br><b>AIR SIGNALS</b> 🧪<br><sub>The ground signs that aircraft crews know, and what they mean</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/sea-flags.png" width="190" alt="The SEA FLAGS app"><br><b>SEA FLAGS</b> 🧪<br><sub>The 26 signal flags and what each one says</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/cpr-pace.png" width="190" alt="The CPR PACE app"><br><b>CPR PACE</b> 🧪<br><sub>110 pushes a minute, breaths after 30, change places after two minutes</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/big-sign.png" width="190" alt="The BIG SIGN app"><br><b>BIG SIGN</b> 🧪<br><sub>Your words across the whole screen, to read from far away</sub></td>
+</tr>
+</table>
+
+**GAME VAULT**
+
+<table>
+<tr>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/muncher.png" width="190" alt="The MUNCHER app"><br><b>MUNCHER</b> 🧪<br><sub>Eat every dot. Four ghosts hunt you</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/sky-shield.png" width="190" alt="The SKY SHIELD app"><br><b>SKY SHIELD</b> 🧪<br><sub>Shoot ahead of the rockets and save six towns</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/mini-golf.png" width="190" alt="The MINI GOLF app"><br><b>MINI GOLF</b> 🧪<br><sub>Nine holes with walls, sand and water. Each can be done under par</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/cannons.png" width="190" alt="The CANNONS app"><br><b>CANNONS</b> 🧪<br><sub>Angle, force and wind, against the radio</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/night-drive.png" width="190" alt="The NIGHT DRIVE app"><br><b>NIGHT DRIVE</b> 🧪<br><sub>A dark road, other cars and the clock</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/five-dice.png" width="190" alt="The FIVE DICE app"><br><b>FIVE DICE</b> 🧪<br><sub>Three rolls a turn and thirteen lines to fill</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/gems.png" width="190" alt="The GEMS app"><br><b>GEMS</b> 🧪<br><sub>Swap two to get three alike. Forty swaps</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/video-poker.png" width="190" alt="The VIDEO POKER app"><br><b>VIDEO POKER</b> 🧪<br><sub>Jacks or better, for points only</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/switches.png" width="190" alt="The SWITCHES app"><br><b>SWITCHES</b> 🧪<br><sub>Put out all the lights. Every level can be solved</sub></td>
+<td align="center" valign="top" width="25%"><img src="docs/screenshots/apps/stacker.png" width="190" alt="The STACKER app"><br><b>STACKER</b> 🧪<br><sub>Drop each floor on the one below</sub></td>
+</tr>
+</table>
+
+SUN AND MOON needs your position for the sun times. Set it in the radio's SETTINGS. The HAM QUIZ questions are our own,
+not the official exam questions. COAX uses typical figures from [Universal Radio](https://www.universal-radio.com/catalog/cable/coaxperf.html)
+and, for LMR-600, [Santa Clara County ARES/RACES](https://scc-ares-races.org/operations/equipment/antenna/cable).
+
+TONE CODES follows [Motorola's Talkabout list](https://www.repeater-builder.com/motorola/pdfs/talkabout-privacy-codes.pdf).
+Other brands may number their codes differently. CALL SIGNS follows the
+[international prefix table](https://en.wikipedia.org/wiki/ITU_prefix), and a US station may have moved since it got its call.
+TOUCH TONES, SOUND SCOPE and KEY FOB use parts of the receiver that we haven't tried on a real radio yet.
+KEY FOB doesn't read, store or send a remote's code.
+
+AIR SIGNALS follows [ICAO Annex 12](https://ffac.ch/wp-content/uploads/2019/12/ICAO-Annex-12-Search-and-Rescue-9th-ed.-amd.-19-2024.pdf),
+and SEA FLAGS the [international signal flags](https://en.wikipedia.org/wiki/International_maritime_signal_flags).
+FEELS LIKE uses the National Weather Service's [heat index](https://www.wpc.ncep.noaa.gov/html/heatindex_equation.shtml) and
+[wind chill](https://www.weather.gov/safety/cold-wind-chill-chart) formulas, for U.S. units. STORM counts
+[five seconds for a mile](https://www.noaa.gov/jetstream/learning-lesson-determining-distance-to-thunderstorm).
+SEARCH PLAN uses the [formula for a random search](https://apps.dtic.mil/sti/pdfs/ADA014558.pdf), so it's an estimate.
+CPR PACE keeps the time for people who have learned CPR. It doesn't replace a course or a call to emergency services.
 
 **Also in [`apps/`](UV-5RM%20Custom%20Firmware/apps):** APRS RX (experimental, see below), and the bench tools SCRAMBLE LAB and TX LAB.
 

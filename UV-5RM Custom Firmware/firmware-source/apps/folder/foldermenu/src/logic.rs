@@ -66,8 +66,10 @@ pub fn entry(api: &Api, ev: AppEvent) -> AppResult {
                 (KEY_UP, PRESS | REPEAT) => s.sel = (s.sel + N - 1) % N,
                 (KEY_DOWN, PRESS | REPEAT) => s.sel = (s.sel + 1) % N,
                 // On key up, so the key's release can't reach the app.
-                (KEY_MENU | 1..=9, SINGLE) => {
+                (KEY_MENU | 0..=9, SINGLE) => {
                     if id != KEY_MENU {
+                        // 0 is the tenth.
+                        let id = if id == 0 { 10 } else { id };
                         if id > N {
                             return AppResult::Continue;
                         }

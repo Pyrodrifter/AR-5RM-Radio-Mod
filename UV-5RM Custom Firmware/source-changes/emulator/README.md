@@ -74,7 +74,7 @@ Holding a key for a second gives a long press, and holding Up/Down repeats, with
   `%TEMP%\uv5rm-emu`, or `EMU_BUILD_DIR` if set.
 - Every launch loads a fresh copy of the DLL, so an app starts with clean state, as it does when the
   radio loads it into its RAM arena. Multi-segment apps (SETTINGS, SEARCH/QT SCAN) chain the same way.
-- On the radio, GAMES (and an app folder, such as RX TOOLS) unpacks the chosen game with a small ARM loader. The emulator can't run that, so it
+- On the radio, GAMES (and an app folder, such as RX TOOLS or GAME ROOM) unpacks the chosen game with a small ARM loader. The emulator can't run that, so it
   opens a PC build of each game instead. Its menu does read the real `apps/games.app` and
   `apps/games data.app`, which are put in slots 2 and 3 of the emulated flash.
 - Apps run on their own thread. A panic or `app_fault` returns to MENU with the reason in the title
