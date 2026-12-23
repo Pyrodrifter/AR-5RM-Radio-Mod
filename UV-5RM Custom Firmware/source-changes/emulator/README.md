@@ -56,6 +56,8 @@ Holding a key for a second gives a long press, and holding Up/Down repeats, with
 - `--screens DIR`: no window. Saves the firmware's own screens (home in every state, layout and
   theme, scan, modes, range, boot message, CPS) and frames of the startup animation. It exits
   non-zero if a home screen drawn step by step differs from the same one drawn afresh.
+- `--foldertest DIR`: no window. Opens every app in an app folder from its list, saves a screenshot,
+  and checks that EXIT goes back to the same place in the list.
 - `--gametest DIR`: no window. Add `--pack NAME` for one pack, and `--built --run NAME` to run
   several at once after one has built the apps. Plays every game in the game packs from the pack's
   menu with a bot (random keys; Snake chases the food and Minesweeper solves the board, both read
@@ -65,12 +67,16 @@ Holding a key for a second gives a long press, and holding Up/Down repeats, with
 
 ## How it works
 
-- The launcher lists the packages from `source-changes/pack_apps.py`, in that order.
+- The launcher lists the packages from `source-changes/pack_apps.py`, in that order, and GAMES and
+  app folders from `source-changes/pack_games.py` and `pack_folders.py`.
 - Each app segment is built as a DLL from an unmodified copy of its source (`src/appbuild.rs`
   drops `#![no_std]`, `#![no_main]` and `#[panic_handler]`, nothing else). Builds go to
   `%TEMP%\uv5rm-emu`, or `EMU_BUILD_DIR` if set.
 - Every launch loads a fresh copy of the DLL, so an app starts with clean state, as it does when the
   radio loads it into its RAM arena. Multi-segment apps (SETTINGS, SEARCH/QT SCAN) chain the same way.
+- On the radio, GAMES (and an app folder, such as RX TOOLS) unpacks the chosen game with a small ARM loader. The emulator can't run that, so it
+  opens a PC build of each game instead. Its menu does read the real `apps/games.app` and
+  `apps/games data.app`, which are put in slots 2 and 3 of the emulated flash.
 - Apps run on their own thread. A panic or `app_fault` returns to MENU with the reason in the title
   bar instead of closing the emulator.
 - SPI flash, settings and FM channels are kept in `state/` between runs. Delete it to start fresh.

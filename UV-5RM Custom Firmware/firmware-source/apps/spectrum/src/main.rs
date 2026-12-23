@@ -363,13 +363,16 @@ pub extern "C" fn app_entry(api: &Api, ev: AppEvent) -> AppResult {
     unsafe {
         API_PTR = api as *const Api;
     }
-    match ev {
+    let result = match ev {
         AppEvent::Enter => enter(api),
         AppEvent::Key { id, kind } => key(api, id, kind),
         AppEvent::Tick { dt_100us } => tick(api, dt_100us),
         AppEvent::Draw => draw(api),
         AppEvent::Leave => leave(api),
-    }
+    };
+    app_theme::in_folder(api, result, || {
+        leave(api);
+    })
 }
 
 fn enter(api: &Api) -> AppResult {

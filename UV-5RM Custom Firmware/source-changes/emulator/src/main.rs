@@ -1008,6 +1008,18 @@ impl Host {
 
     fn handle(&mut self, mut result: AppResult) -> Outcome {
         for _ in 0..4 {
+            // In a folder, an app does what it does for Leave, then goes back to the list
+            // (`app_theme::in_folder`).
+            if let (AppResult::Exit, Some(app)) = (&result, &self.app) {
+                if app.segment > 0 && self.packages[app.package].folder.is_some() {
+                    let (entry, item) = (app.entry, app.segment - 1);
+                    if self.thread.tx.send(Call(entry, AppEvent::Leave)).is_err() || !matches!(self.thread.rx.recv(), Ok(Reply::Done(_))) {
+                        return self.lose_thread("app stopped while closing");
+                    }
+                    emu().handoff = vec![item];
+                    result = AppResult::Chain(0);
+                }
+            }
             match result {
                 AppResult::Continue => return Outcome::Continue,
                 AppResult::Exit => {
@@ -1020,8 +1032,13 @@ impl Host {
                     self.back_to_launcher();
                     return Outcome::Left(format!("app returned fault {code:#x}"));
                 }
-                AppResult::Chain(seg) => {
+                AppResult::Chain(mut seg) => {
                     let pkg = self.app.as_ref().map(|a| a.package).unwrap_or(0);
+                    // The radio's loader unpacks the game that the menu asks for (see
+                    // apps/games/request.rs). Here each one is a segment after the menu.
+                    if seg == 1 && (self.packages[pkg].name == "GAMES" || self.packages[pkg].folder.is_some()) {
+                        seg = 1 + emu().handoff.get(10).copied().unwrap_or(0);
+                    }
                     self.app = None; // unload first: a fresh segment starts clean
                     match self.load(pkg, seg) {
                         Ok(l) => self.app = Some(l),
@@ -1052,6 +1069,12 @@ impl Host {
     }
 
     fn open(&mut self, package: usize) {
+        if self.packages[package].name == "GAMES" {
+            install(&[(1, "games.app"), (2, "games data.app")]);
+        }
+        if let Some((file, _)) = &self.packages[package].folder {
+            install(&[(3, file)]);
+        }
         match self.load(package, 0) {
             Ok(l) => {
                 clear_screen();
@@ -1431,6 +1454,20 @@ fn mouse_on_skin(window: &Window, skin: &Skin) -> Option<(i32, i32)> {
     Some((((mx - ox) / k) as i32, ((my - oy) / k) as i32))
 }
 
+/// GAMES and app folders look for what they hold in the app slots, so this puts the real
+/// packages there. GAMES keeps its scores.
+fn install(files: &[(usize, &str)]) {
+    let apps = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("apps");
+    for &(slot, file) in files {
+        let at = 0x14_C000 + slot * 0x8000;
+        match std::fs::read(apps.join(file)) {
+            Ok(d) if d.len() <= 0x8000 => emu().nor[at..at + d.len()].copy_from_slice(&d),
+            Ok(_) => eprintln!("{file} doesn't fit in a slot"),
+            Err(e) => eprintln!("{file}: {e}"),
+        }
+    }
+}
+
 fn build(apps: &Path, gen_root: &Path, packages: &[appbuild::Package], mut window: Option<(&mut Window, &mut [u32])>) -> bool {
     draw_message(&["BUILDING APPS...", "", "first build takes", "a minute"]);
     if let Some((w, b)) = window.as_mut() {
@@ -1451,6 +1488,51 @@ fn build(apps: &Path, gen_root: &Path, packages: &[appbuild::Package], mut windo
             false
         }
     }
+}
+
+/// `--foldertest DIR`: no window. Opens every app in every folder from its list, saves a
+/// screenshot, leaves it and checks that the list is back on that app.
+fn foldertest(host: &mut Host, dir: &Path) -> bool {
+    std::fs::create_dir_all(dir).ok();
+    let run = |host: &mut Host, ms: u64| {
+        for _ in 0..ms / 16 {
+            std::thread::sleep(Duration::from_millis(16));
+            for ev in [AppEvent::Tick { dt_100us: 160 }, AppEvent::Draw] {
+                if host.app.is_some() {
+                    host.call(ev);
+                }
+            }
+        }
+    };
+    let mut ok = true;
+    for p in 0..host.packages.len() {
+        let Some((_, names)) = host.packages[p].folder.clone() else { continue };
+        let folder = host.packages[p].name.clone();
+        host.open(p);
+        run(host, 100);
+        save_bmp(&dir.join(format!("{folder}_0.bmp")), &emu().fb, 4).ok();
+        for (i, name) in names.iter().enumerate() {
+            if i > 0 {
+                host.key(K_DOWN, KIND_PRESS);
+                host.key(K_DOWN, KIND_SINGLE);
+            }
+            run(host, 50);
+            let list = emu().fb.to_vec();
+            host.key(K_MENU, KIND_SINGLE);
+            run(host, 2500);
+            save_bmp(&dir.join(format!("{folder}_{}_{name}.bmp", i + 1)), &emu().fb, 4).ok();
+            let opened = host.app.as_ref().map(|a| a.segment as usize) == Some(i + 1);
+            host.key(K_EXIT, KIND_SINGLE);
+            run(host, 100);
+            let back = host.app.as_ref().map(|a| a.segment) == Some(0) && emu().fb[..] == list[..];
+            println!("  {}  {folder}: {name}{}", if opened && back { "ok  " } else { "FAIL" },
+                if !opened { " didn't open" } else if !back { " didn't go back to its place in the list" } else { "" });
+            ok &= opened && back;
+        }
+        host.key(K_EXIT, KIND_SINGLE);
+        ok &= host.app.is_none();
+    }
+    ok
 }
 
 /// `--selftest DIR`: no window. Opens every app, runs it for a moment, saves
@@ -1689,6 +1771,7 @@ fn gametest(host: &mut Host, dir: &Path, only: Option<&str>) -> bool {
         // Not games, but the same keys show whether anything stops them.
         (6, "TOOLBOX"),
         (6, "MORSE"),
+        (1, "GAMES"),
     ];
     for (slot, pack) in packs.into_iter().filter(|p| only.map_or(true, |o| o == p.1)) {
         let Some(pi) = host.packages.iter().position(|p| p.name == pack) else {
@@ -1709,6 +1792,10 @@ fn gametest(host: &mut Host, dir: &Path, only: Option<&str>) -> bool {
             h[o + 4..o + 8].copy_from_slice(&4000u32.to_le_bytes());
         }
         nor[base..base + 108].copy_from_slice(&h);
+        let all = pack == "GAMES"; // its real package instead, which the menu reads
+        if all {
+            nor[base..base + 2 * SLOT_SIZE].fill(0xFF);
+        }
 
         host.status.clear();
         host.open(pi);
@@ -1721,7 +1808,15 @@ fn gametest(host: &mut Host, dir: &Path, only: Option<&str>) -> bool {
         let games = host.packages[pi].segments.len() as u8 - 1;
         for game in 1..=games {
             let name = format!("{pack} game {game}");
-            tap(host, game);
+            if all {
+                // The cursor is on the game before, or on the first one.
+                if game > 1 {
+                    tap(host, K_DOWN);
+                }
+                tap(host, 5);
+            } else {
+                tap(host, game);
+            }
             let mut result = run(host, 300);
             if result.is_ok() && segment(host) != Some(game) {
                 result = Err(format!("menu key {game} did not open segment {game}"));
@@ -1742,6 +1837,8 @@ fn gametest(host: &mut Host, dir: &Path, only: Option<&str>) -> bool {
             let limit = match pack {
                 _ if sweeper => 90_0000,
                 "ARCADE" | "PUZZLES" | "ARCADE 2" => 45_0000,
+                // The same games as in the packs, so only a look at each.
+                "GAMES" => 2_5000,
                 // The simulator plays these to the end, which random keys rarely do.
                 _ => 16_0000,
             };
@@ -1790,7 +1887,7 @@ fn gametest(host: &mut Host, dir: &Path, only: Option<&str>) -> bool {
                     break;
                 }
                 let elapsed = now_100us() - start;
-                if shots < 3 && elapsed > (shots + 1) * 5_0000 {
+                if shots < 3 && elapsed > (shots + 1) * if all { 8000 } else { 5_0000 } {
                     shots += 1;
                     save_bmp(&dir.join(format!("{pack}_{game}_play{shots}.bmp")), &emu().fb, 4).ok();
                 }
@@ -1979,8 +2076,17 @@ fn main() {
         std::fs::remove_file(e.path()).ok(); // copies from the last run
     }
 
-    let packages = match appbuild::read_packages(&root.join("..").join("pack_apps.py")) {
-        Ok(p) => p,
+    let scripts = root.join("..");
+    let tables = appbuild::read_packages(&scripts.join("pack_apps.py"))
+        .and_then(|p| Ok((p, appbuild::read_games(&scripts.join("pack_games.py"))?)))
+        .and_then(|(p, g)| Ok((p, g, appbuild::read_folders(&scripts.join("pack_folders.py"))?)));
+    let packages = match tables {
+        Ok((mut p, games, folders)) => {
+            let at = p.iter().position(|p| p.name == "ARCADE").unwrap_or(p.len());
+            p.insert(at, games);
+            p.splice(at..at, folders);
+            p
+        }
         Err(e) => {
             eprintln!("{e}");
             std::process::exit(1);
@@ -2098,6 +2204,27 @@ fn main() {
         println!("self-test, screenshots in {dir}:");
         let ok = selftest(&mut host, Path::new(&dir));
         std::process::exit(if ok { 0 } else { 1 });
+    }
+
+    if let Some(dir) = value("--foldertest") {
+        if !flag("--built") && !build(&apps_dir, &gen_root, &packages, None) {
+            std::process::exit(2);
+        }
+        let mut host = Host {
+            gen_root: gen_root.clone(),
+            run_dir,
+            packages,
+            thread: spawn_app_thread(),
+            app: None,
+            launcher_index: 0,
+            load_counter: 0,
+            status: String::new(),
+            screen: Screen::Menu,
+            home: app::App::new(flash_map::Settings::from_bytes(&emu().settings), emu().master_hz),
+            home_cache: ui::HomeCache::new(),
+            return_home: false,
+        };
+        std::process::exit(if foldertest(&mut host, Path::new(&dir)) { 0 } else { 1 });
     }
 
     if let Some(dir) = value("--gametest") {

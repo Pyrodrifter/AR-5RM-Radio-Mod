@@ -12,7 +12,9 @@ static mut API_PTR: *const Api = core::ptr::null();
 pub extern "C" fn app_entry(api: &Api, ev: AppEvent) -> AppResult {
     app_theme::load(api);
     unsafe { API_PTR = api; }
-    logic::entry(api, ev)
+    app_theme::in_folder(api, logic::entry(api, ev), || {
+        logic::entry(api, AppEvent::Leave);
+    })
 }
 
 #[panic_handler]

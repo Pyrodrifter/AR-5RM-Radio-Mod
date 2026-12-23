@@ -5,11 +5,26 @@
 //! Games are silent on purpose: `Api::tone_on` keys the transmitter, so it
 //! must never be used for sound effects.
 #![no_std]
+#![allow(unexpected_cfgs)]
 
 use bf5rh_abi::{Api, AppEvent, AppResult, ListRow};
 pub use app_theme::{load as load_theme, pal};
 
 pub mod scores;
+
+/// How many games come before this pack's in GAMES, the app that holds all of them
+/// (`source-changes/pack_games.py` builds the games for it). 0 in the packs themselves.
+pub const FIRST: u8 = match option_env!("GAMES_FIRST") {
+    Some(s) => {
+        let (s, mut n, mut i) = (s.as_bytes(), 0, 0);
+        while i < s.len() {
+            n = n * 10 + s[i] - b'0';
+            i += 1;
+        }
+        n
+    }
+    None => 0,
+};
 
 pub const W: i16 = 160;
 pub const H: i16 = 128;
@@ -250,6 +265,7 @@ impl Held {
 
 /// Back to the pack's menu (segment 0), with the menu cursor on `index`.
 pub fn to_menu(api: &Api, index: u8) -> AppResult {
+    let index = index + FIRST;
     (api.handoff_write)(&index, 1);
     AppResult::Chain(0)
 }
@@ -265,7 +281,7 @@ pub struct Entry {
 struct MenuState {
     sel: u8,
     best: [u32; scores::IDS],
-    have: u8,
+    have: scores::Have,
     dirty: bool,
 }
 
@@ -314,18 +330,7 @@ pub fn menu(api: &Api, ev: AppEvent, title: &[u8], pkg: &[u8], games: &[Entry]) 
                 cursor: -1,
             }; 3];
             for (row, g) in rows.iter_mut().zip(games) {
-                copy(&mut row.label, g.name);
-                let id = g.id as usize;
-                if m.have & (1 << id) == 0 {
-                    copy(&mut row.value, b"-");
-                } else {
-                    let num = Num::new(api, m.best[id]);
-                    let at = copy(&mut row.value, if g.time { b"BEST " } else { b"HI " });
-                    let at = at + copy(&mut row.value[at..], num.as_bytes());
-                    if g.time {
-                        copy(&mut row.value[at..], b"S");
-                    }
-                }
+                fill_row(api, row, g, m.have, &m.best);
             }
             (api.draw_list)(
                 title.as_ptr(),
@@ -341,6 +346,23 @@ pub fn menu(api: &Api, ev: AppEvent, title: &[u8], pkg: &[u8], games: &[Entry]) 
         _ => {}
     }
     AppResult::Continue
+}
+
+/// A game's row in the list: its name and best score.
+#[inline(always)]
+pub fn fill_row(api: &Api, row: &mut ListRow, g: &Entry, have: scores::Have, best: &[u32; scores::IDS]) {
+    copy(&mut row.label, g.name);
+    let id = g.id as usize;
+    if have & (1 << id) == 0 {
+        copy(&mut row.value, b"-");
+    } else {
+        let num = Num::new(api, best[id]);
+        let at = copy(&mut row.value, if g.time { b"BEST " } else { b"HI " });
+        let at = at + copy(&mut row.value[at..], num.as_bytes());
+        if g.time {
+            copy(&mut row.value[at..], b"S");
+        }
+    }
 }
 
 fn copy(dst: &mut [u8], src: &[u8]) -> usize {

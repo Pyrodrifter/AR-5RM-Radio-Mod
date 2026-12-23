@@ -16,7 +16,21 @@ pub const AREA: u32 = SLOT_SIZE - SECTOR;
 const REC: u32 = 8;
 const MAGIC: u8 = 0xA5;
 /// Score ids are 1..IDS; 0 is unused.
+#[cfg(not(games_app))]
 pub const IDS: usize = 4;
+#[cfg(games_app)]
+pub const IDS: usize = 16;
+/// One bit for each id.
+#[cfg(not(games_app))]
+pub type Have = u8;
+#[cfg(games_app)]
+pub type Have = u16;
+
+/// The name and score id to use. In GAMES every pack's games share one slot.
+#[inline(always)]
+fn place(pkg: &[u8], id: u8) -> (&[u8], u8) {
+    if cfg!(games_app) { (b"GAMES", id + crate::FIRST) } else { (pkg, id) }
+}
 
 fn le(b: &[u8]) -> u32 {
     u32::from_le_bytes([b[0], b[1], b[2], b[3]])
@@ -53,7 +67,7 @@ fn find(api: &Api, pkg: &[u8]) -> Option<u32> {
 
 struct Scan {
     best: [u32; IDS],
-    have: u8,
+    have: Have,
     free: Option<u32>,
 }
 
@@ -85,7 +99,7 @@ fn write(api: &Api, area: u32, index: u32, id: u8, score: u32) {
 }
 
 /// Fills `best` with every saved score; returns a bit mask of the ids found.
-pub fn load(api: &Api, pkg: &[u8], best: &mut [u32; IDS]) -> u8 {
+pub fn load(api: &Api, pkg: &[u8], best: &mut [u32; IDS]) -> Have {
     match find(api, pkg) {
         Some(area) => {
             let s = scan(api, area);
@@ -98,6 +112,7 @@ pub fn load(api: &Api, pkg: &[u8], best: &mut [u32; IDS]) -> u8 {
 
 /// The saved score for one game.
 pub fn get(api: &Api, pkg: &[u8], id: u8) -> Option<u32> {
+    let (pkg, id) = place(pkg, id);
     let mut best = [0; IDS];
     if load(api, pkg, &mut best) & (1 << id) != 0 {
         Some(best[id as usize])
@@ -108,6 +123,7 @@ pub fn get(api: &Api, pkg: &[u8], id: u8) -> Option<u32> {
 
 /// Saves a new best for `id`. The caller decides what counts as better.
 pub fn save(api: &Api, pkg: &[u8], id: u8, score: u32) {
+    let (pkg, id) = place(pkg, id);
     if id as usize >= IDS {
         return;
     }

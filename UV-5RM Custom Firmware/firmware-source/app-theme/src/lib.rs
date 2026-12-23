@@ -8,7 +8,7 @@
 //! `bf5rh-abi` so the ABI hash, and with it every installed app, stays valid.
 #![no_std]
 
-use bf5rh_abi::Api;
+use bf5rh_abi::{Api, AppResult};
 
 /// RGB565 colours, named and ordered as in the firmware's `ui::theme`.
 #[derive(Clone, Copy)]
@@ -102,6 +102,27 @@ pub fn row(api: &Api, y: i16, h: u16, on: bool) -> u16 {
         }
     }
     p.card
+}
+
+/// The app's place in its folder, set by `source-changes/pack_folders.py`.
+const FOLDER_ITEM: Option<u8> = match option_env!("FOLDER_ITEM") {
+    Some(s) => Some(s.as_bytes()[0] - b'0'),
+    None => None,
+};
+
+/// Wrap `app_entry`'s result in this. In a folder, EXIT goes back to the folder's list.
+/// The firmware only puts the receiver right when an app leaves the package, so the app
+/// first does what it does for a `Leave` event. On its own, an app isn't changed by this.
+#[inline(always)]
+pub fn in_folder(api: &Api, result: AppResult, leave: impl FnOnce()) -> AppResult {
+    match (FOLDER_ITEM, result) {
+        (Some(item), AppResult::Exit) => {
+            leave();
+            (api.handoff_write)(&item, 1);
+            AppResult::Chain(0)
+        }
+        (_, result) => result,
+    }
 }
 
 /// Kept out of line: apps use colours in many places and have little room.

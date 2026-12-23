@@ -1000,13 +1000,81 @@ test("one busy flag covers every radio action", () => run(`
 test("Every built-in app has a description, and the newer packs keep their saved data", () => run(`
   const apps = bundledApps();
   for (const app of apps) assert.ok(app.about, app.name + " has no description");
-  for (const name of ["ARCADE", "PUZZLES", "ARCADE 2", "BOARD GAMES", "BRAIN GAMES", "MORSE"]) {
+  for (const name of ["ARCADE", "PUZZLES", "ARCADE 2", "BOARD GAMES", "BRAIN GAMES", "MORSE", "GAMES"]) {
     const app = apps.find(a => a.name === name);
     assert.ok(app, name + " isn't in the page");
     assert.equal(app.tail, 4096);
     assert.ok(app.size <= SLOT_BYTES - 4096, name + " reaches its saved data");
   }
-  for (const name of ["TOOLBOX", "ACTIVITY LOG"]) assert.equal(apps.find(a => a.name === name).tail, 0);
+  for (const name of ["TOOLBOX", "ACTIVITY LOG", "GAMES DATA"]) assert.equal(apps.find(a => a.name === name).tail, 0);
+`));
+
+const gamesRadio = `
+  const { abi } = profile();
+  const radioWith = names => Array.from({ length: SLOT_COUNT }, (_, i) => names[i]
+    ? { name: names[i], size: 1000, hash: abi, empty: false, unknown: false } : { name: "", size: 0, hash: 0, empty: true, unknown: false });
+  const keep = Array(SLOT_COUNT).fill("keep"), errors = (plan, state) => checkSlotPlan(plan, state).errors;
+`;
+
+test("GAMES brings its second slot along, and takes it away again", () => run(`${gamesRadio}
+  const state = radioWith(["SETTINGS", "TEXT", "", "FM", ""]);
+  let plan = chooseApp(keep, 1, "app:GAMES", state);
+  assert.deepEqual(plan.slice(0, 5), ["keep", "app:GAMES", "app:GAMES DATA", "keep", "keep"]);
+  assert.deepEqual(errors(plan, state), []);
+  plan = chooseApp(plan, 1, "keep", state);
+  assert.deepEqual(plan, keep, "changing your mind takes both out of the plan");
+  assert.deepEqual(chooseApp(keep, 4, "app:GAMES DATA", state).slice(0, 5), ["keep", "keep", "app:GAMES", "keep", "app:GAMES DATA"]);
+
+  const both = radioWith(["SETTINGS", "GAMES", "FM", "GAMES DATA"]);
+  plan = chooseApp(keep, 1, "app:GAMES", both);
+  assert.equal(plan[3], "app:GAMES DATA", "they are updated together");
+  plan = chooseApp(keep, 1, "app:TEXT", both);
+  assert.deepEqual(plan.slice(0, 4), ["keep", "app:TEXT", "keep", "empty"]);
+  assert.deepEqual(chooseApp(plan, 1, "keep", both), keep);
+  assert.deepEqual(chooseApp(keep, 2, "app:TEXT", both).slice(0, 4), ["keep", "keep", "app:TEXT", "keep"], "another slot leaves them alone");
+`));
+
+test("RX TOOLS is offered as one app that says what's inside, and flags the apps it already holds", () => run(`${gamesRadio}
+  const app = bundledApps().find(a => a.name === "RX TOOLS");
+  assert.ok(app, "RX TOOLS isn't in the page");
+  assert.equal(app.tail, 0);
+  for (const name of APP_HOLDS["RX TOOLS"]) assert.ok(bundledApps().some(a => a.name === name), name);
+  assert.equal(APP_HOLDS["RX TOOLS"].length, 7);
+  const state = radioWith(["SETTINGS", "WEATHER", "SIGNAL GRAPH", "TEXT"]);
+  const plan = keep.map((c, i) => i === 4 ? "app:RX TOOLS" : c), check = checkSlotPlan(plan, state);
+  assert.deepEqual(check.errors, []);
+  assert.match(check.notes.join(), /RX TOOLS already has WEATHER and SIGNAL GRAPH, so slots 2 and 3 could hold other apps/);
+  assert.doesNotMatch(checkSlotPlan(keep, state).notes.join(), /RX TOOLS/);
+  assert.match(checkSlotPlan(plan, radioWith(["SETTINGS", "FOX HUNT"])).notes.join(), /RX TOOLS already has FOX HUNT, so slot 2 could hold another app/);
+`));
+
+test("half of GAMES can't be written", () => run(`${gamesRadio}
+  const full = radioWith(["SETTINGS", "TEXT", "FM", "SSTV", "TX LAB", "WEATHER", "SPECTRUM", "ARCADE", "PUZZLES"]);
+  let plan = chooseApp(keep, 7, "app:GAMES", full);
+  assert.deepEqual(plan.filter(c => c !== "keep"), ["app:GAMES"], "nothing is replaced without being chosen");
+  assert.match(errors(plan, full).join(), /GAMES also needs a slot for GAMES DATA/);
+  plan = chooseApp(plan, 8, "app:GAMES DATA", full);
+  assert.deepEqual(errors(plan, full), []);
+  assert.equal(plan[7], "app:GAMES");
+
+  const both = radioWith(["SETTINGS", "GAMES", "FM", "GAMES DATA"]);
+  const change = (slot, choice) => keep.map((c, i) => i === slot ? choice : c);
+  assert.match(errors(change(3, "empty"), both).join(), /GAMES also needs a slot for GAMES DATA/);
+  assert.match(errors(change(1, "app:GAMES"), both).join(), /updated together/);
+  const broken = radioWith(["SETTINGS", "GAMES", "FM"]);
+  assert.deepEqual(errors(change(2, "app:TEXT"), broken), [], "other slots can still be changed");
+  assert.match(checkSlotPlan(keep, broken).notes.join(), /GAMES also needs a slot for GAMES DATA/);
+`));
+
+test("downloads and presets keep the two halves of GAMES together", () => run(`${gamesRadio}
+  const one = radioWith(["SETTINGS", "TEXT", "FM", "SSTV", "TX LAB", "WEATHER", "SPECTRUM", "ARCADE"]);
+  assert.deepEqual(placeApps(["GAMES", "GAMES DATA"], keep, one), { plan: keep, left: ["GAMES", "GAMES DATA"] });
+  assert.deepEqual(placeApps(["GAMES", "RPT FINDER"], keep, one), { plan: [...keep.slice(0, 8), "app:RPT FINDER"], left: ["GAMES", "GAMES DATA"] }, "one free slot still takes an app that fits");
+  const two = radioWith(["SETTINGS", "TEXT", "FM"]);
+  assert.deepEqual(placeApps(["GAMES"], keep, two).plan.slice(3, 6), ["app:GAMES", "app:GAMES DATA", "keep"]);
+  const both = radioWith(["SETTINGS", "GAMES", "FM", "GAMES DATA"]);
+  assert.deepEqual(placeApps(["GAMES DATA"], keep, both).plan.slice(0, 4), ["keep", "app:GAMES", "keep", "app:GAMES DATA"]);
+  assert.deepEqual(presetPlan(["GAMES"], two).slice(0, 4), ["app:SETTINGS", "app:GAMES", "app:GAMES DATA", "empty"]);
 `));
 
 test("every ready-made picture and animation has a startup tone the radio can play", () => {

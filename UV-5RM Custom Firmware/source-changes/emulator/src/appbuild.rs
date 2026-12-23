@@ -20,15 +20,60 @@ use std::process::Command;
 pub struct Package {
     pub name: String,
     pub segments: Vec<String>,
+    /// An app folder: its package file, and the names in its list.
+    pub folder: Option<(String, Vec<String>)>,
 }
 
 /// Reads the `APPS = [...]` table from `source-changes/pack_apps.py`, so the
 /// emulator's launcher always matches what gets packed for the radio.
 pub fn read_packages(pack_apps: &Path) -> Result<Vec<Package>, String> {
-    let text = fs::read_to_string(pack_apps)
-        .map_err(|e| format!("reading {}: {e}", pack_apps.display()))?;
-    let start = text.find("APPS = [").ok_or("no APPS table in pack_apps.py")?;
-    let body = &text[start + 8..];
+    read_table(pack_apps, "APPS = [")
+}
+
+/// GAMES, from the `PACKS` table in `source-changes/pack_games.py`. On the radio its
+/// second segment unpacks the chosen game. Here segment 0 is the menu and each game has
+/// a segment of its own. `name@3` is a game built for GAMES with 3 games before its pack.
+pub fn read_games(pack_games: &Path) -> Result<Package, String> {
+    let mut segments = vec!["gamesmenu@0".to_string()];
+    for pack in read_table(pack_games, "PACKS = [")? {
+        let first = segments.len() - 1;
+        segments.extend(pack.segments.iter().map(|g| format!("{g}@{first}")));
+    }
+    Ok(Package { name: "GAMES".into(), segments, folder: None })
+}
+
+/// App folders, from the `FOLDERS` table in `source-changes/pack_folders.py`. As with
+/// GAMES, segment 0 is the menu here and each app has a segment of its own.
+pub fn read_folders(pack_folders: &Path) -> Result<Vec<Package>, String> {
+    let text = fs::read_to_string(pack_folders).map_err(|e| format!("reading {}: {e}", pack_folders.display()))?;
+    let start = text.find("FOLDERS = [").ok_or("no FOLDERS table in pack_folders.py")?;
+    let table = &text[start..start + text[start..].find("\n\n").unwrap_or(text.len() - start)];
+    // A name and a .app file, then pairs of a name and a crate.
+    let words: Vec<&str> = table.split('"').skip(1).step_by(2).collect();
+    let mut folders: Vec<Package> = Vec::new();
+    for pair in words.chunks(2) {
+        let [name, what] = pair else { return Err("bad FOLDERS entry".into()) };
+        if what.ends_with(".app") {
+            folders.push(Package {
+                name: name.to_string(),
+                segments: vec!["foldermenu".into()],
+                folder: Some((what.to_string(), Vec::new())),
+            });
+        } else if let Some(Package { segments, folder: Some((_, names)), .. }) = folders.last_mut() {
+            names.push(name.to_string());
+            segments.push(what.to_string());
+        }
+    }
+    if folders.len() > 1 {
+        return Err("the emulator builds one folder menu, so it needs work for a second folder".into());
+    }
+    Ok(folders)
+}
+
+fn read_table(file: &Path, table: &str) -> Result<Vec<Package>, String> {
+    let text = fs::read_to_string(file).map_err(|e| format!("reading {}: {e}", file.display()))?;
+    let start = text.find(table).ok_or_else(|| format!("no {table} in {}", file.display()))?;
+    let body = &text[start + table.len()..];
     let mut packages = Vec::new();
     let mut rest = body;
     // Entries look like ("NAME", ["seg", "seg"]), and the table ends at "]\n".
@@ -47,17 +92,18 @@ pub fn read_packages(pack_apps: &Path) -> Result<Vec<Package>, String> {
             .map(|s| s.trim().trim_matches('"').to_string())
             .filter(|s| !s.is_empty())
             .collect();
-        packages.push(Package { name, segments });
+        packages.push(Package { name, segments, folder: None });
         rest = &after[list_close + 1..];
     }
     if packages.is_empty() {
-        return Err("APPS table in pack_apps.py is empty".into());
+        return Err(format!("the table in {} is empty", file.display()));
     }
     Ok(packages)
 }
 
 /// Finds a segment's crate directory: `apps/<seg>` or `apps/<group>/<seg>`.
 fn find_segment_dir(apps: &Path, seg: &str) -> Option<PathBuf> {
+    let seg = seg.split('@').next().unwrap_or(seg);
     let direct = apps.join(seg);
     if direct.join("Cargo.toml").is_file() {
         return Some(direct);
@@ -218,6 +264,31 @@ impl core::ops::Deref for EmuApi {
 pub(crate) static API: EmuApi = EmuApi;
 "#;
 
+/// The shared game code as `pack_games.py` builds it for a game in GAMES. One cargo
+/// build can't give each game its own settings, so each value gets its own copy.
+fn games_kit(apps: &Path, gen_root: &Path, first: &str) -> Result<PathBuf, String> {
+    let kit = apps.join("..").join("game-kit");
+    let out = gen_root.join(format!("game-kit-{first}"));
+    let read = |p: PathBuf| fs::read_to_string(&p).map_err(|e| format!("reading {}: {e}", p.display()));
+    for file in ["lib.rs", "scores.rs"] {
+        let text = read(kit.join("src").join(file))?
+            .replace("option_env!(\"GAMES_FIRST\")", &format!("Some(\"{first}\")"))
+            .replace("#[cfg(games_app)]", "#[cfg(all())]")
+            .replace("#[cfg(not(games_app))]", "#[cfg(any())]")
+            .replace("cfg!(games_app)", "true");
+        write_if_changed(&out.join("src").join(file), &text)?;
+    }
+    let mut toml = String::new();
+    for line in read(kit.join("Cargo.toml"))?.lines() {
+        // Two packages in one workspace can't have the same name.
+        let line = line.replace("\"game-kit\"", &format!("\"game-kit-{first}\""));
+        toml.push_str(&line.replace("path = \"..", &format!("path = \"{}/..", slash(&kit.canonicalize().unwrap_or(kit.clone())))));
+        toml.push('\n');
+    }
+    write_if_changed(&out.join("Cargo.toml"), &toml)?;
+    Ok(out)
+}
+
 /// Rewrites a segment's Cargo.toml as a cdylib with absolute dependency paths,
 /// keeping its `[features]` (Settings picks its menu groups that way).
 fn cargo_toml(orig_dir: &Path, orig: &str, crate_name: &str) -> String {
@@ -264,7 +335,7 @@ fn cargo_toml(orig_dir: &Path, orig: &str, crate_name: &str) -> String {
 }
 
 pub fn crate_name(seg: &str) -> String {
-    format!("emuapp_{}", seg.replace('-', "_"))
+    format!("emuapp_{}", seg.replace(['-', '@'], "_"))
 }
 
 /// Where cargo puts a segment's DLL.
@@ -291,7 +362,16 @@ pub fn build_all(apps_dir: &Path, gen_root: &Path, packages: &[Package]) -> Resu
             let name = crate_name(seg);
             let out = gen_root.join(&name);
             let orig_toml = fs::read_to_string(dir.join("Cargo.toml")).map_err(|e| e.to_string())?;
-            write_if_changed(&out.join("Cargo.toml"), &cargo_toml(&dir, &orig_toml, &name))?;
+            let mut toml = cargo_toml(&dir, &orig_toml, &name);
+            if let Some((_, first)) = seg.split_once('@') {
+                let kit = games_kit(apps_dir, gen_root, first)?;
+                let lines: Vec<String> = toml.lines().map(|l| match l.starts_with("game-kit") {
+                    true => format!("game-kit = {{ package = \"game-kit-{first}\", path = \"{}\" }}", slash(&kit)),
+                    false => l.to_string(),
+                }).collect();
+                toml = lines.join("\n") + "\n";
+            }
+            write_if_changed(&out.join("Cargo.toml"), &toml)?;
 
             let mut copier = Copier { out_src: out.join("src"), copied: HashMap::new(), counter: 0 };
             // Copy every plain module file next to main.rs (mod logic; etc.).
@@ -315,7 +395,9 @@ pub fn build_all(apps_dir: &Path, gen_root: &Path, packages: &[Package]) -> Resu
                 text.push_str(API_SHIM);
             }
             write_if_changed(&out.join("src").join("main.rs"), &text)?;
-            members.push(name);
+            if !members.contains(&name) {
+                members.push(name);
+            }
         }
     }
 
@@ -325,7 +407,13 @@ pub fn build_all(apps_dir: &Path, gen_root: &Path, packages: &[Package]) -> Resu
     );
     write_if_changed(&gen_root.join("Cargo.toml"), &ws)?;
 
-    let output = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
+    let mut cargo = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()));
+    for pkg in packages {
+        if let Some((_, names)) = &pkg.folder {
+            cargo.env("FOLDER_NAME", &pkg.name).env("FOLDER_ITEMS", names.join(","));
+        }
+    }
+    let output = cargo
         .arg("build")
         .arg("--quiet")
         .arg("--manifest-path")

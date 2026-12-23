@@ -14,8 +14,8 @@
 </div>
 
 - **A home screen you can read:** big channel names, a real signal meter, and symbols for bandwidth, power and tones.
-- **Pick your apps:** nine slots to fill as you like, from texting and spectrum to Solitaire.
-- **15 games** in five packs, including three board games against the radio.
+- **Pick your apps:** nine slots to fill as you like, from texting and spectrum to Solitaire. A folder puts seven receive apps in one slot.
+- **15 games**, all in one app or in five smaller packs, including three board games against the radio.
 - **Make it yours:** themes, startup pictures, animations and tunes.
 - **One offline page to run it all:** the CPS edits channels, installs apps and flashes firmware. It also works with eight other radios and firmwares.
 
@@ -52,7 +52,7 @@
 The firmware comes with no apps installed. Choose one for each of the nine slots in the CPS. **SETTINGS** always has a
 slot, because it holds the radio's own menus.
 
-🧪 means it passes the simulator and emulator, but hasn't been tried out on a radio yet.
+🧪 means it's new. It passes the simulator and emulator, but has had little or no use on a radio so far.
 
 <table>
 <tr>
@@ -81,6 +81,17 @@ slot, because it holds the radio's own menus.
 </tr>
 </table>
 
+### Seven apps in one slot
+
+<img src="docs/screenshots/apps/rx-tools.png" width="190" align="right" alt="The RX TOOLS list, with seven apps">
+
+**RX TOOLS** 🧪 is an app folder. It holds SPECTRUM, BAND SWEEP, FOX HUNT, RPT FINDER, WEATHER, SIGNAL GRAPH and
+ACTIVITY LOG, and takes one slot instead of seven. Open it, then choose an app with the arrows and **Menu**, or press
+its number. **Exit** goes back to the list. The apps are the same as the separate ones, and all of them only receive.
+All seven have been tried on an AR-5RM v0.22.
+
+<br clear="right">
+
 **Also in [`apps/`](UV-5RM%20Custom%20Firmware/apps):** APRS RX (experimental, see below), and the bench tools SCRAMBLE LAB and TX LAB.
 
 <details>
@@ -107,7 +118,8 @@ payload to the transmitted packet. The modem settings are based on the
 
 ## Games
 
-Each pack takes one slot and holds three games, with saved scores.
+**GAMES** 🧪 holds all 15 in one app and takes two slots. The five packs hold three games each and take one slot each.
+All of them save your high scores.
 
 <div align="center">
 <img src="docs/screenshots/games.png" width="900" alt="The 15 games: Snake II, Space Impact, Rapid Roll, Blocks, Minesweeper, 2048, Breakout, Invaders, Road Hopper, Four in a Row, Reversi, Checkers, Solitaire, Sudoku and Code Breaker">
@@ -115,6 +127,7 @@ Each pack takes one slot and holds three games, with saved scores.
 
 | Pack | Games |
 |---|---|
+| **GAMES** 🧪 | All 15, from one menu. Uses two slots: GAMES and GAMES DATA |
 | **ARCADE** | Snake II, Space Impact, Rapid Roll |
 | **PUZZLES** | Blocks, Minesweeper, 2048 |
 | **ARCADE 2** 🧪 | Breakout, Invaders, Road Hopper |
@@ -127,6 +140,10 @@ game shows its own keys before it starts, and most board and brain games let you
 scores are kept in the last 4 KB of each pack's own slot, so reinstalling a
 pack clears them. The games are silent, because the app tone call keys the
 transmitter.
+
+GAMES needs its second slot, **GAMES DATA**. Choose GAMES in the CPS and it adds GAMES DATA to a free slot, or
+asks you to choose one. Its scores are its own, so it starts without the ones from the packs. It has been
+tested in the emulators and on an AR-5RM v0.22.
 
 <details>
 <summary><b>Swapping packs from the command line</b></summary>

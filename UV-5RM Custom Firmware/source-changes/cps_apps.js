@@ -6,7 +6,12 @@ const UV21R_SETTINGS = "__UV21R_SETTINGS__";
 const APP_HEADER_BYTES = 108, APP_SEGMENT_BYTES = 20, APP_MAX_SEGMENTS = 4;
 /* Data an app keeps at the end of its own slot. A same-app update keeps it. */
 const APP_DATA_TAIL = { "TEXT": 512, "RADIO WATCH": 512, "SATELLITE RX": 4096, "ARCADE": 4096, "PUZZLES": 4096, "ARCADE 2": 4096,
-  "BOARD GAMES": 4096, "BRAIN GAMES": 4096, "MORSE": 4096, "SSTV": 24576 };
+  "BOARD GAMES": 4096, "BRAIN GAMES": 4096, "MORSE": 4096, "GAMES": 4096, "SSTV": 24576 };
+/* An app too big for one slot. Its other half can be in any slot, but both have to be there and from the same build. */
+const APP_PARTNER = { "GAMES": "GAMES DATA", "GAMES DATA": "GAMES" };
+const withPartners = names => [...new Set(names.flatMap(name => APP_PARTNER[name] ? [name, APP_PARTNER[name]].sort() : [name]))];
+/* App folders: one app that holds several, in the order of source-changes/pack_folders.py. */
+const APP_HOLDS = { "RX TOOLS": ["SPECTRUM", "BAND SWEEP", "FOX HUNT", "RPT FINDER", "WEATHER", "SIGNAL GRAPH", "ACTIVITY LOG"] };
 const APP_ABOUT = {
   "SETTINGS": "Radio, audio, display, keys and system menus",
   "TEXT": "Texts between radios, with delivery check and CPS drafts",
@@ -24,6 +29,9 @@ const APP_ABOUT = {
   "ARCADE 2": "Breakout, Invaders and Road Hopper",
   "BOARD GAMES": "Four in a Row, Reversi and Checkers against the radio",
   "BRAIN GAMES": "Solitaire, Sudoku and Code Breaker",
+  "GAMES": "All 15 games in one app. Takes two slots, this one and GAMES DATA",
+  "GAMES DATA": "The other half of GAMES. Open GAMES to play",
+  "RX TOOLS": "Seven apps in one slot: Spectrum, Band Sweep, Fox Hunt, Rpt Finder, Weather, Signal Graph and Activity Log",
   "TOOLBOX": "Timers, antenna and power calculator, band guide",
   "ACTIVITY LOG": "When a channel was busy, for how long and how strong",
   "MORSE": "Silent keying practice, and a fox-hunt beacon (transmits)",
@@ -162,6 +170,30 @@ function lockSettings(plan, state = slotState) {
   return next;
 }
 
+/* The plan after a choice in one slot's menu. An app with a second half brings it along to its own slot or a free
+   one, and takes it away again when it leaves. */
+function chooseApp(plan, slot, choice, state = slotState) {
+  const next = [...plan];
+  const planned = i => plannedSlot(i, next, state).name;
+  const slotOf = name => next.findIndex((_, i) => planned(i) === name);
+  const before = planned(slot);
+  next[slot] = choice;
+  const lost = APP_PARTNER[before], other = APP_PARTNER[planned(slot)];
+  if (lost && planned(slot) !== before && planned(slot) !== lost && slotOf(before) < 0) {
+    const at = slotOf(lost);
+    if (at >= 0) next[at] = state && state[at].name === lost ? "empty" : "keep";
+  }
+  if (other && choice === "keep") {
+    const home = state ? state.findIndex(now => now.name === other) : -1;
+    if (home >= 0) next[home] = "keep";
+  } else if (other && choice.startsWith("app:") && catalogApp(other)) {
+    let at = slotOf(other);
+    if (at < 0 && state) at = next.findIndex((c, i) => i !== slot && (c === "empty" || (c === "keep" && state[i].empty)));
+    if (at >= 0) next[at] = `app:${other}`;
+  }
+  return next;
+}
+
 /* What the menu for one slot offers. */
 function slotOffers(slot) {
   const home = permanentSlot(), locked = slot === home;
@@ -177,6 +209,24 @@ function checkSlotPlan(plan = slotPlan, state = slotState) {
     if (!p.name) continue;
     if (seen.has(p.name)) errors.push(`${p.name} would be in slots ${seen.get(p.name) + 1} and ${slot + 1}. Keep one.`);
     else seen.set(p.name, slot);
+  }
+  for (const [name, other] of Object.entries(APP_PARTNER)) {
+    const slot = seen.get(name), at = seen.get(other);
+    if (slot === undefined) continue;
+    if (at === undefined) {
+      // A radio that already has only half can still have its other slots changed.
+      const already = state && plan[slot] === "keep" && !state.some(now => now.name === other);
+      (already ? notes : errors).push(`${name} also needs a slot for ${other}. Choose one for it, or take ${name} out.`);
+    } else if (plan[slot].startsWith("app:") && !plan[at].startsWith("app:")) {
+      errors.push(`${name} and ${other} have to be updated together. Choose ${other} in slot ${at + 1} too.`);
+    }
+  }
+  const list = words => new Intl.ListFormat("en-GB", { type: "conjunction" }).format(words);
+  for (const [folder, holds] of Object.entries(APP_HOLDS)) {
+    const twice = holds.filter(name => seen.has(name)).sort((a, b) => seen.get(a) - seen.get(b));
+    if (!seen.has(folder) || !twice.length) continue;
+    const slots = list(twice.map(name => String(seen.get(name) + 1)));
+    notes.push(`${folder} already has ${list(twice)}, so ${twice.length > 1 ? `slots ${slots} could hold other apps` : `slot ${slots} could hold another app`}.`);
   }
   const { abi } = profile();
   if (state) {
@@ -435,7 +485,7 @@ function renderSlots() {
     select.append(group);
     select.value = slotPlan[slot];
     select.disabled = busy;
-    select.addEventListener("change", () => { slotPlan[slot] = select.value; renderSlots(); renderPending(); });
+    select.addEventListener("change", () => { slotPlan = chooseApp(slotPlan, slot, select.value); renderSlots(); renderPending(); });
     const about = p.name && APP_ABOUT[p.name] ? `${APP_ABOUT[p.name]}. ` : "";
     rows.push(make("div", { className: "slot-row" + (changed ? " changed" : "") },
       make("span", { className: "slot-num", textContent: slot + 1 }),
@@ -616,7 +666,7 @@ async function runAppsAction(kind) {
 /* Install the named apps, and always SETTINGS, and empty every other slot. An app the radio already has stays in
    its slot (an update there keeps its saved data); the rest fill the remaining slots in order. */
 function presetPlan(names, state = slotState) {
-  const wanted = [...new Set([PERMANENT_APP, ...names])].filter(name => catalogApp(name));
+  const wanted = [...new Set([PERMANENT_APP, ...withPartners(names)])].filter(name => catalogApp(name));
   const plan = Array(slotCount()).fill(null), home = permanentSlot(state);
   if (home >= 0 && !wanted.includes(PERMANENT_APP)) plan[home] = "keep";
   if (state) {
@@ -640,14 +690,22 @@ function presetSlots(names) {
 }
 
 /* Downloaded apps: an app the radio has is updated in its slot, a new one goes in an empty slot,
-   and nothing already there is replaced. What finds no room is returned in left. */
+   and nothing already there is replaced. What finds no room is returned in left, both halves of an app that has two. */
 function placeApps(names, plan, state) {
-  const next = [...plan], left = [];
-  for (const name of names) {
-    let slot = next.indexOf(`app:${name}`);
-    if (slot < 0) slot = state.findIndex((now, i) => now.name === name && next[i] === "keep");
-    if (slot < 0) slot = state.findIndex((now, i) => (now.empty && next[i] === "keep") || next[i] === "empty");
-    if (slot < 0) left.push(name); else next[slot] = `app:${name}`;
+  let next = [...plan];
+  const left = [];
+  const place = (name, into) => {
+    let slot = into.indexOf(`app:${name}`);
+    if (slot < 0) slot = state.findIndex((now, i) => now.name === name && into[i] === "keep");
+    if (slot < 0) slot = state.findIndex((now, i) => (now.empty && into[i] === "keep") || into[i] === "empty");
+    if (slot >= 0) into[slot] = `app:${name}`;
+    return slot >= 0;
+  };
+  for (const name of new Set(names)) {
+    const halves = withPartners([name]).filter(half => half === name || catalogApp(half));
+    if (left.includes(name)) continue;
+    const tried = [...next];
+    if (halves.every(half => place(half, tried))) next = tried; else left.push(...halves);
   }
   return { plan: next, left };
 }
@@ -656,7 +714,7 @@ const firmwareNote = () => firmwareChoice?.note ? firmwareChoice.note + " " : ""
 
 function placeStaged() {
   const { plan, left } = placeApps(stagedApps, slotPlan, slotState);
-  const placed = stagedApps.length - left.length;
+  const placed = stagedApps.filter(name => !left.includes(name)).length;
   slotPlan = plan;
   stagedApps = [];
   appsStatus(firmwareNote() + (placed ? `${placed} downloaded app${placed > 1 ? "s are" : " is"} in the plan. Check the slots, then write.` : "")

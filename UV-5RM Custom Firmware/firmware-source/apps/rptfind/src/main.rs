@@ -13,7 +13,9 @@ pub extern "C" fn app_entry(api: &Api, ev: AppEvent) -> AppResult {
     unsafe {
         API_PTR = api as *const Api;
     }
-    logic::entry(api, ev)
+    app_theme::in_folder(api, logic::entry(api, ev), || {
+        logic::entry(api, AppEvent::Leave);
+    })
 }
 
 #[panic_handler]
