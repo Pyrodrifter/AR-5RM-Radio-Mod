@@ -9,7 +9,7 @@
 [![Firmware: Rust](https://img.shields.io/badge/firmware-Rust-4a5058)](#building-from-source)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-4a5058)](LICENSE)
 
-[**Download**](https://github.com/Pyrodrifter/AR-5RM-Radio-Mod/releases) · [Check your radio](#check-your-radio-before-flashing) · [Apps](#apps) · [Games](#games) · [CPS](#the-cps) · [Install](#install-on-ar-5rm-nrf) · [Keys](#using-the-radio) · [Radios](#supported-radios-and-firmware) · [Build](#building-from-source)
+[**Download**](https://github.com/Pyrodrifter/AR-5RM-Radio-Mod/releases) · [Check your radio](#check-your-radio-before-flashing) · [Apps](#apps) · [Games](#games) · [CPS](#the-cps) · [Install](#install-on-ar-5rm-nrf) · [Keys](#using-the-radio) · [Transmit limits](#transmit-limits) · [Radios](#supported-radios-and-firmware) · [Build](#building-from-source)
 
 </div>
 
@@ -44,7 +44,15 @@
 <img src="docs/screenshots/startup-animations.gif" width="760" alt="Startup animations: Liftoff, Campfire, Visitors and Lighthouse">
 <br><br>
 <img src="docs/screenshots/startup-pictures.png" width="760" alt="Startup pictures: Sunset tower, Carrier, Radar, Night pass, Beacon, City lights, Aurora, Ground station, Terminal and Operator">
-<br><sub>Four animations and ten pictures are built into the CPS, or use your own</sub>
+
+<img src="docs/screenshots/startup-animations-3d.gif" width="760" alt="3D startup animations: Blocks, Night drive, Orbit, Power on, Strike and Aero">
+
+<img src="docs/screenshots/startup-animations-3d-2.gif" width="760" alt="More 3D startup animations: Turkey, Pipes, Dolphin and Warp">
+
+<img src="docs/screenshots/startup-pictures-3d.png" width="760" alt="3D startup pictures: Handheld, Sky island, Vacuum tubes, Dish array, Rover, Table radio, Meadow and Aquarium">
+
+<img src="docs/screenshots/startup-pictures-3d-2.png" width="760" alt="More 3D startup pictures: Eco city, Arcade cabinet, Submarine and Lava lamps">
+<br><sub>14 animations and 22 pictures are built into the CPS, or use your own</sub>
 </div>
 
 ## Apps
@@ -268,8 +276,9 @@ payload to the transmitted packet. The modem settings are based on the
 </details>
 
 > [!NOTE]
-> The apps and game packs marked 🧪 are in this repository's [CPS page](AR-5RM_CPS.html), but not in the v0.2.1
-> release.
+> The apps and game packs marked 🧪 are new in v0.2.2, and most have only been tested on a PC.
+> SCANNER, NOISE CHECK and the folders FIELD KIT, FUN BOX, RADIO LAB, GAME ROOM, TRAIL KIT and GAME VAULT are newer
+> than that release. They're in the CPS page here, and have only run on a PC.
 
 ## Games
 
@@ -355,9 +364,9 @@ choose the radio yourself before writing apps or firmware.
 | Page | What it does |
 |---|---|
 | **Channels** | Edit channels, change many at once, choose which are scanned, and import or export a CHIRP CSV. On firmware with bands, also edit the bands and which channels are in each. |
-| **Radio settings** | Everything the radio's own settings menu changes, except battery calibration, the band lock and the device ID. |
+| **Radio settings** | Everything the radio's own settings menu changes, except battery calibration and the device ID. **Transmit bands** is the band lock. |
 | **Side keys** | Choose what the side keys and the BAND key do. |
-| **Appearance** | Startup picture, menu background, themes and startup animation. Ten pictures and four pixel art animations are built in, or use your own. Pictures are fitted to the radio's screen. Themes can be edited, saved and shared as files. |
+| **Appearance** | Startup picture, menu background, themes and startup animation. Twenty-two pictures and fourteen animations are built in, or use your own. Pictures are fitted to the radio's screen. Themes can be edited, saved and shared as files. |
 | **Startup tone** | Load a built-in tune, including one made for each of the built-in pictures and animations, import MIDI or RTTTL, or type notes, and hear it first. Up to 48 single notes and rests. |
 | **Text messages** | Up to eight drafts for the TEXT app, or the ten quick messages on firmware that has them. Up to 50 plain characters each. |
 | **Scan lists** | Up to six named lists of up to 32 channels for RADIO WATCH, for example `Local: 1, 3, 5-9`. The first write replaces SPECTRUM. |
@@ -467,6 +476,7 @@ and the FM app installed.
 | **On a real AR-5RM (v0.22), with the baseline firmware** | Flashing with the command-line tool, and transmitting on Low, Mid and High. Channels, settings and calibration stayed the same |
 | **On the same radio, with v0.2.0** | SETTINGS, TEXT, CHAN MGR, SEARCH/QT SCAN, SATELLITE RX, SCRAMBLE LAB, ARCADE, TX LAB and FM opening and closing. v0.2.0 is the same firmware limited to Low power |
 | **On real AR-5RMs, with earlier builds** | A TEXT ping and acknowledgment, FM and airband receive, broadcast FM and the day/night key |
+| **With PTT, into a dummy load** | The airband block, in v0.2.2: the radio refuses to transmit on 136-137 and 225-260 MHz, and an SDR saw nothing there. The check in the finished firmware was also run on 480,000 frequencies from 0 to 1,200 MHz |
 | **Simulated radios only** | The apps marked 🧪, the CPS's **Flash firmware** button, and its writes other than installing apps |
 | **Not measured** | **Transmit power.** Check it into a dummy load before using it on the air |
 
@@ -488,8 +498,8 @@ Run them from the `UV-5RM Custom Firmware` folder.
 | Firmware file | What it is |
 |---|---|
 | [AR-5RM_NRF_BASELINE.BF](AR-5RM%20Firmware/AR-5RM_NRF_BASELINE.BF) | The newest, and the one in the CPS. No apps installed. Low, Mid and High power. Tested on v0.22. |
-| [AR-5RM_NRF_CLEAN.BF](AR-5RM%20Firmware/AR-5RM_NRF_CLEAN.BF) | The previous design, in use on v0.21 and v0.22 |
-| [AR-5RM_NRF_ROUNDED.BF](AR-5RM%20Firmware/AR-5RM_NRF_ROUNDED.BF) | The oldest, tested on v0.21 and v0.22 |
+| [AR-5RM_NRF_CLEAN.BF](AR-5RM%20Firmware/AR-5RM_NRF_CLEAN.BF) | The previous design, in use on v0.21 and v0.22. No airband block |
+| [AR-5RM_NRF_ROUNDED.BF](AR-5RM%20Firmware/AR-5RM_NRF_ROUNDED.BF) | The oldest, tested on v0.21 and v0.22. No airband block |
 
 ### With the CPS
 
@@ -539,7 +549,7 @@ always use the Night Ops colors.
 | The CPS finds no radio | Turn the radio on to its normal screen, push the plug in fully, and close other programs that use the port. |
 | No serial port is listed | Check that the cable's driver is installed, and use Chrome or Edge. |
 | Flashing doesn't start | The screen must be black. Turn the radio off and repeat step 4, holding both side buttons before you turn it on. |
-| `TX PROHIBITED` when you press PTT | For safety, the AR-5RM blocks transmit every time it's turned on. In the SETTINGS app, set `TXINH` to `OFF`. You need to do this after each start. If it still says so, the frequency is outside 136-174, 220-260 and 400-520 MHz, or the radio has no factory power calibration for it. |
+| `TX PROHIBITED` when you press PTT | In the SETTINGS app, set `TXINH` to `OFF`. Firmware up to and including v0.2.1 sets it back to `ON` at every start. From v0.2.2 it stays as you left it. If it still says so, the frequency is outside the [transmit limits](#transmit-limits), or the radio has no factory power calibration for it. |
 
 ### With the command line
 
@@ -644,6 +654,27 @@ when you opened it. Don't use a repeater.
   security, so any radio with this app can read them.
 - Range and long messages have barely been tested. Most testing was short pings a few feet apart.
 
+## Transmit limits
+
+| Band | Transmit |
+|---|---|
+| 137-174 MHz | Yes |
+| 220-225 MHz | Yes |
+| 400-520 MHz | Yes |
+| **Airband**, civil (108-137 MHz) and military (225-400 MHz) | **Never.** Receive only |
+| Anything else | No |
+
+Every way to transmit goes through the same check: PTT, VOX, the TX tone key and the apps. No setting
+turns it off. `SETTINGS` → `SYSTEM` → `FLOCK`, or **Transmit bands** in the CPS, can only limit it further.
+
+> [!WARNING]
+> **Update if you have v0.2.1 or earlier.** Those can transmit on part of the airband once `TXINH` is off:
+> 136-137 MHz (civil) and 225-260 MHz (military). v0.2.2 blocks both. Until you update, setting `FLOCK` to
+> anything but `UNLOCK` closes the gap.
+
+This is the AR-5RM firmware. The [legacy UV-5RM image](#legacy-uv-5rm-installation) doesn't have the
+airband check, so keep its `FLOCK` on one of the band plans, not `UNLOCK`.
+
 ## Legal
 
 > [!IMPORTANT]
@@ -744,7 +775,7 @@ everything back to confirm it.
 py source-changes\setup_radio.py COM3 skull_logo.rgb565 64 apps
 ```
 
-**5. Turn on transmit.** It starts off as a safety step. Go to `SETTINGS` and set `TXINH` to off.
+**5. Turn on transmit.** Go to `SETTINGS`, set `FLOCK` to your band plan (this image has no airband check, so not `UNLOCK`), and set `TXINH` to off. Up to v0.2.1 it is off again after every start.
 
 **6. Load channels (optional).** Open the CPS, choose **UV-5RM**, and open your CSV on the
 **Channels** page. The tick beside each channel includes it in scans. Your radio should keep

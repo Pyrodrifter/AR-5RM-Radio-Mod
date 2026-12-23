@@ -829,9 +829,41 @@ test("settings decode like the firmware and change only their own bytes", () => 
   assert.equal(settingValue("lon", placed), -74.0445);
   assert.equal(settingValue("lat", applySettingEdits(placed, { lat: null })), null);
   assert.throws(() => applySettingEdits(record, { lat: 91 }), /can't be/);
-  // Never offered: battery calibration and the transmit band lock.
-  assert.ok(!SETTING_FIELDS.some(f => [21, 22, 29].includes(f.at)));
+  // Never offered: battery calibration.
+  assert.ok(!SETTING_FIELDS.some(f => [21, 22].includes(f.at)));
 `));
+
+test("the band lock is set here, and the TX blocked tag follows it", () => run(`
+  const radioSource = ${JSON.stringify(fs.readFileSync(path.join(firmware, "src/device/radio.rs"), "utf8"))};
+  const names = ["Ce", "Fcc", "Gb", "Mhz430", "Mhz438", "Pmr", "GmrsFrsMurs", "Ca"];
+  names.forEach((name, i) => {                              // the same plans as the firmware
+    const at = radioSource.indexOf("BandLock::" + name + " =>", radioSource.indexOf("fn tx_ranges"));
+    const body = radioSource.slice(at, radioSource.indexOf("])", at));
+    const ranges = [...body.matchAll(/r\\((\\d[\\d_]*), (\\d[\\d_]*)\\)/g)].map(m => [1, 2].map(k => Number(m[k].replaceAll("_", ""))));
+    assert.deepEqual(BAND_LOCKS[i][1].map(r => r.map(Math.round)), ranges, name);
+  });
+  const on = freq => txAllowed({ freq, duplex: "", offset: "0" });
+  radioChoice = "ar5rm";
+  assert.ok(["137.000", "156.800", "173.900", "223.500", "446.100", "519.900"].every(on), "unlocked");
+  assert.ok(!["121.500", "136.000", "136.975", "225.000", "243.000", "259.900"].some(on), "airband");
+  assert.ok(!["300.000", "530.000"].some(on), "no power calibration there");
+  const allowed = [...${JSON.stringify(fs.readFileSync(path.join(firmware, "src/device/tx_bands.rs"), "utf8"))}.split("cfg(test)")[0].matchAll(/(\\d[\\d_]+)\\.\\.=(\\d[\\d_]+)/g)];
+  assert.deepEqual(TX_BANDS.map(r => r.map(Math.round)), allowed.map(m => [1, 2].map(k => Number(m[k].replaceAll("_", "")))), "the firmware's limits");
+  settingEdits.bandlock = 5;
+  assert.ok(on("446.100") && !on("146.520"));
+  settingEdits.bandlock = 8; assert.ok(!on("446.100"));
+  settingEdits = {};
+  settingsRecord = new Uint8Array(168); settingsRecord[29] = 9; assert.ok(on("156.800"));
+  assert.equal(applySettingEdits(new Uint8Array(168), { bandlock: 9 })[29], 9);
+  settingsRecord = null;
+  for (const id in RADIOS) assert.equal(RADIOS[id].settings.some(f => f.key === "bandlock"), ["ar5rm", "uv21r"].includes(id), id);
+  radioChoice = "uv5rm"; assert.ok(!on("156.800"));
+`));
+
+test("a radio starts with the transmit block it was left with", () => {
+  const app = fs.readFileSync(path.join(firmware, "src/app/mod.rs"), "utf8");
+  assert.ok(!/tx_forbid: true/.test(app));
+});
 
 test("settings ranges match the radio's own SETTINGS app", () => run(`
   const src = ${JSON.stringify(settingsApp.slice(settingsApp.indexOf("fn adjust"), settingsApp.indexOf("fn scalar_floor")))};
@@ -953,6 +985,62 @@ test("a custom theme can be loaded in a slot and written", () => run(`
   await writeAppearance();
   assert.match($("appearanceStatus").textContent, /verified/);
   assert.equal(themeName(unpackThemeSet(port.themes)[1]), "HARBOR");
+`));
+
+test("themes can be picked and written without reading the appearance first", () => run(`
+  port = new AppearanceRadio(true);
+  const settings = port.settings.slice();
+  renderAppearance();
+  assert.ok([0, 1, 2, 3].every(i => !$("themeSlot" + i).disabled), "the four places are open before a read");
+  assert.equal($("appearanceWrite").disabled, true, "nothing to write yet");
+  chooseTheme(1, themeKey(themeRecord(THEME_LIBRARY[3])));
+  renderAppearance();
+  assert.equal($("appearanceWrite").disabled, false);
+  assert.deepEqual(pendingAppearance(), ["Themes"]);
+  await writeAppearance();
+  assert.match($("appearanceStatus").textContent, /verified/);
+  assert.deepEqual(Array.from(unpackThemeSet(port.themes), themeName), ["NIGHT OPS", "NIGHT RED", "NAVAL", "LIGHT"]);
+  assert.equal(port.artWrites.length, 0); assert.equal(port.settingsWrites, 0);
+  assert.ok(sameBytes(port.settings, settings));
+  assert.deepEqual(Array.from(loadAppearanceBackup(JSON.parse(downloads[0].data)).themes, themeName), ["NIGHT OPS", "RECON", "NAVAL", "LIGHT"]);
+  assert.deepEqual(pendingAppearance(), []);
+  $("radioTheme").value = "2";
+  await writeAppearance();
+  assert.match($("appearanceStatus").textContent, /verified/);
+  assert.equal(port.themeWrites, 1);
+  settings[BOOT_THEME_BYTE] = settings[BOOT_THEME_BYTE] & 0xC3 | 2 << 2 | 2 << 4;
+  assert.ok(sameBytes(port.settings, settings));
+`));
+
+test("themes picked before a read are kept by it", () => run(`
+  port = new AppearanceRadio(true);
+  chooseTheme(0, themeKey(themeRecord(THEME_LIBRARY[6])));   // Naval, which the radio has in place 3
+  await readAppearance();
+  assert.deepEqual(Array.from(pendingThemes, themeName), ["NAVAL", "RECON", "NIGHT OPS", "LIGHT"]);
+  assert.ok(!havePicks());
+`));
+
+test("a radio that can't load themes says so and keeps its settings", () => run(`
+  port = new AppearanceRadio(true);
+  port.themes = null;
+  chooseTheme(0, themeKey(themeRecord(THEME_LIBRARY[1])));
+  await writeAppearance();
+  assert.match($("appearanceStatus").textContent, /can't load themes, so nothing was written/);
+  assert.equal(downloads.length + port.settingsWrites, 0);
+`));
+
+test("a theme on the radio can be edited from its place", () => run(`
+  port = new AppearanceRadio(true);
+  await readAppearance();
+  editTheme(2);
+  assert.equal(themeDraft.name, "NAVAL 2", "a library theme becomes a copy");
+  assert.equal($("themeTarget").value, "2");
+  assert.deepEqual(themeDraft.colors, THEME_LIBRARY[6].colors);
+  const mine = { name: "HARBOR", colors: { ...THEME_LIBRARY[6].colors, accent: [0, 200, 200] } };
+  addThemes([mine]); chooseTheme(1, themeKey(themeRecord(mine)));
+  editTheme(1);
+  assert.equal(themeDraft.name, "HARBOR", "your own theme keeps its name");
+  assert.deepEqual(themeDraft.colors.accent, [0, 200, 200]);
 `));
 
 test("downloaded apps update in place, then fill empty slots, and never displace another app", () => run(`
@@ -1097,7 +1185,7 @@ test("every ready-made picture and animation has a startup tone the radio can pl
   const art = [...page.matchAll(/data-(?:ready|picture|animation)="([^"]+)"/g)].map(m => m[1]).sort();
   const listed = page.match(/<select id="tunePreset">([\s\S]*?)<\/select>/)[1];
   const offered = [...listed.matchAll(/<optgroup[^>]*>([\s\S]*?)<\/optgroup>/g)].flatMap(g => [...g[1].matchAll(/value="([^"]+)"/g)].map(m => m[1]));
-  assert.equal(art.length, 14);
+  assert.equal(art.length, 36);
   assert.deepEqual(offered.sort(), art);
   return run(`
     assert.equal(Object.keys(ART_TUNES).sort().join(), "${art.join()}");

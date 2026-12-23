@@ -172,9 +172,201 @@ def operator():
     return t.line("-/6 E5/3 G5/3 C6/4 -/1 A5/3 G5/3 A5/3 B5/3 C6/12")
 
 
-ANIMATIONS = {"liftoff": liftoff, "campfire": campfire, "visitors": visitors, "lighthouse": lighthouse}
+# ---------------------------------------------------------------- the 3D animations and pictures (3d/)
+def blocks():
+    t, rnd = Tune(), random.Random(3)
+    for _ in range(12):                                        # cubes everywhere
+        t.play(rnd.choice([n(k) for k in ("E4", "G4", "A4", "C5", "D5", "E5", "G5")]), 4)
+    t.until(26 * FRAME)
+    for note in ("C5", "E5", "G5", "A5", "C6", "E6"):          # a letter clicks together about every five steps
+        t.play(note, 5)
+    t.until(82)
+    for i in range(10):                                        # it turns right round
+        t.play(round(26 + 15 * math.sin(math.pi * i / 9)), 3)
+    return t.until(56 * FRAME).line("G5/2 C6/2 E6/12")
+
+
+def night_drive():
+    t = Tune()
+    for bar in ("A4 E5 A5 E5 C6 E5 A5 E5", "F4 C5 F5 C5 A5 C5 F5 C5", "G4 D5 G5 D5 B5 D5 G5 D5", "A4 E5 A5 C6 E6 C6"):
+        for name in bar.split():
+            t.play(name, 4)
+    return t.play("A5", 8)
+
+
+def orbit():
+    t = Tune().line("D5/12 A5/12 D6/16 C6/8 A5/12 -/8")
+    for note in ("D6", "E6", "D6", "F6", "E6", "D6"):          # frame 34: a letter comes down the link every three frames
+        t.play(note, 2).rest(4)
+    return t.line("A5/6 D6/18")
+
+
+def power_on():
+    t = Tune()
+    for i in range(9):                                         # down it comes
+        t.play(round(45 - 2.9 * i), 3)
+    t.until(14 * FRAME).play(8, 3).until(21 * FRAME).play(10, 2).until(25 * FRAME).play(12, 1)
+    t.until(32 * FRAME).line("G5/3 -/1 C6/3 -/1 E6/5")         # the screen comes on
+    t.until(45 * FRAME)
+    for note in ("C5", "E5", "G5", "C6", "G5"):                # one note as each letter lands
+        t.play(note, 2 * FRAME)
+    return t.play("E6", 16)
+
+
+def strike():
+    t = Tune()
+    for i in range(6):                                         # ten very worried pins
+        t.play("F5" if i % 2 else "E5", 2)
+    t.play("F#5", 2).play("G5", 2).until(20)
+    for i in range(11):                                        # the ball rolls in
+        t.play(round(4 + 1.5 * i), 3)
+    t.until(27 * FRAME)
+    for note in (45, 12, 40, 8, 34, 5):                        # crash
+        t.play(note, 1)
+    t.until(31 * FRAME).line("G5/3 -/1 G5/3 -/1 G5/3 -/1 C6/10 -/2")
+    for note in ("E5", "G5", "C6", "D6", "E6", "D6"):          # the name lands a letter at a time
+        t.play(note, 4)
+    return t.line("C6/4 E6/11")
+
+
+def aero():
+    t = Tune().line("G4/6 D5/6 G5/6 B5/6 A5/6 D5/6 G5/6 B5/6 D6/12 -/6").play(33, 1).play(39, 1).play(45, 1)   # frame 33: pop
+    t.until(41 * FRAME)
+    for note in ("G5", "A5", "B5", "D6", "E6", "D6"):          # letters float up
+        t.play(note, 2 * FRAME)
+    return t.line("B5/6 D6/16")
+
+
+def handheld():
+    return Tune().line("A4/6 E5/6 A5/6 B5/12 -/2 C6/4 B5/4 E5/8 -/2 A5/3 -/1 A5/3 -/1 E6/16")
+
+
+def sky_island():
+    return Tune().line("C5/6 E5/6 G5/6 B5/6 A5/6 G5/6 E5/6 G5/12 F5/6 A5/6 C6/6 E6/6 D6/6 B5/6 C6/16")
+
+
+def vacuum_tubes():
+    t = Tune()
+    for i in range(12):                                        # they warm up
+        t.play(20 + i, 2)
+    return t.line("-/2 E5/8 G5/4 A5/8 A#5/4 B5/8 G5/4 E5/8 D5/4 E5/20")
+
+
+def dish_array():
+    t = Tune()
+    for bar in ("E5 B5 E6", "D5 A5 D6", "C5 G5 C6", "D5 F#5 B5"):   # each dish passes it on
+        for name in bar.split():
+            t.play(name, 6)
+        t.rest(4)
+    return t.play("E6", 14)
+
+
+def rover():
+    return Tune().line("G5/2 -/2 G5/2 -/2 D6/6 -/4 E5/4 F#5/4 G5/4 A5/4 B5/8 -/4 A5/2 -/2 A5/2 -/2 E6/6 -/4 D6/4 B5/4 G5/18")
+
+
+def table_radio():
+    t = Tune()
+    for note in (24, 38, 29, 43, 33, 40, 36, 38):              # across the dial, until a station comes in
+        t.play(note, 2)
+    return t.line("-/2 G4/5 B4/3 D5/5 E5/3 G5/5 E5/3 D5/8 C5/5 E5/3 G5/5 A5/3 C6/5 A5/3 B5/5 A5/3 G5/20")
+
+
+def meadow():
+    return Tune().line("D5/4 F#5/4 A5/4 D6/12 C#6/4 A5/8 B5/4 F#5/4 G5/4 B5/4 D6/12 E6/8 D6/20")
+
+
+def aquarium():
+    t = Tune()
+    for low, high in (("C5", "G5"), ("E5", "B5"), ("G5", "D6"), ("A5", "E6")):   # bubbles
+        t.play(low, 1).play(high, 2).rest(3)
+    return t.line("E5/8 G5/4 C6/12 B5/4 G5/8 A5/8 E5/4 G5/20")
+
+
+def turkey():
+    t = Tune()
+    gobble = lambda count: [t.play(35 if i % 2 else 28, 1) for i in range(count)]
+    gobble(7)
+    t.until(4 * FRAME).line("C5/3 -/1 E5/4").until(10 * FRAME).line("D5/3 -/1 F#5/4").until(16 * FRAME).line("E5/3 -/1 G#5/6")   # X, X, X
+    t.until(24 * FRAME)
+    gobble(5)                                                  # it spins
+    t.until(29 * FRAME).line("A4/4 A5/4 C5/4 C6/3 -/1 D5/3 D6/2 -/1")
+    t.until(40 * FRAME).line("E5/2 -/1 E5/2 -/1 A5/6")         # TURKEY!
+    for note in ("C6", "A5", "C6", "D6", "E6", "D6"):          # the name lands a letter at a time
+        t.play(note, 4)
+    return t.line("C6/3 E6/9")
+
+
+def pipes():
+    t, rnd, scale = Tune(), random.Random(12), ["E4", "G4", "A4", "B4", "D5", "E5", "G5", "A5", "B5", "D6"]
+    at = 4
+    for i in range(28):                                        # a bend, a note
+        at = max(0, min(9, at + rnd.choice((-3, -2, -1, 1, 2, 3))))
+        t.play(scale[at], 2 if i % 3 else 4)
+    t.until(44 * FRAME)
+    for note in ("G5", "E5", "B5", "G5", "D6"):
+        t.play(note, 4)
+    return t.play("E6", 16)
+
+
+def dolphin():
+    t, scale = Tune(), ["A4", "D5", "F#5", "A5", "B5", "D6", "E6"]
+    leap = lambda top, count, long: [t.play(scale[round(top * math.sin(math.pi * (i + 1) / (count + 1)))], long) for i in range(count)]
+    leap(6, 11, 4)                                             # up, over and down again
+    t.until(24 * FRAME)
+    for note in (30, 14, 24, 9, 17):                           # splash
+        t.play(note, 1)
+    t.until(28 * FRAME)
+    for note in (37, 41, 45, 40, 44):                          # and it says hello
+        t.play(note, 1)
+    t.until(33 * FRAME)
+    leap(6, 9, 4)                                              # once more
+    t.until(56 * FRAME)
+    for note in (28, 12, 20):
+        t.play(note, 1)
+    return t.rest(1).line("A5/3 D6/9")
+
+
+def warp():
+    t = Tune()
+    for i in range(20):                                        # faster and faster
+        t.play("A4" if i % 2 == 0 else round(24 + 20 * (i / 19) ** 1.5), 5 if i < 10 else 3)
+    t.until(43 * FRAME)
+    for note in (38, 41, 43, 45):
+        t.play(note, 1)
+    return t.line("A5/6 -/1 A5/2 -/1 E6/8 D6/4 C6/4 E6/12")
+
+
+def eco_city():
+    return Tune().line("G5/4 B5/4 D6/8 B5/4 E6/8 D6/4 A5/8 C6/4 B5/4 G5/8 A5/4 B5/4 D6/8 -/4 E5/4 G5/4 A5/4 D6/20")
+
+
+def arcade_cabinet():
+    t = Tune().line("B5/2 E6/8 -/6")                           # a coin
+    for bar in ("C5 E5 G5 C6 G5 E5", "A4 C5 E5 A5 E5 C5", "F4 A4 C5 F5 A5 C6", "G4 B4 D5 G5 B5 D6"):
+        for name in bar.split():
+            t.play(name, 3)
+    return t.line("C6/4 -/2 C6/2 -/2 E6/14")
+
+
+def submarine():
+    return Tune().line("E6/3 -/9 E6/3 -/9 D5/6 G5/6 A5/3 B5/9 G5/6 A5/3 F#5/9 -/3 E5/6 A5/6 B5/3 C6/9 A5/6 B5/3 G5/14")
+
+
+def lava_lamps():
+    t = Tune()
+    for name in ("E5", "G5", "D5", "A5", "F#5"):               # blobs: up slowly, and over
+        t.play(n(name) - 2, 2).play(n(name) - 1, 2).play(name, 10).rest(2)
+    return t.line("B5/8 A5/4 F#5/4 E5/18")
+
+
+ANIMATIONS = {"liftoff": liftoff, "campfire": campfire, "visitors": visitors, "lighthouse": lighthouse,
+              "blocks": blocks, "night-drive": night_drive, "orbit": orbit, "power-on": power_on, "strike": strike, "aero": aero,
+              "turkey": turkey, "pipes": pipes, "dolphin": dolphin, "warp": warp}
 PICTURES = {"sunset-tower": sunset, "carrier": carrier, "radar": radar, "night-pass": night_pass, "beacon": beacon,
-            "city-lights": city, "aurora": aurora, "ground-station": ground, "terminal": terminal, "operator": operator}
+            "city-lights": city, "aurora": aurora, "ground-station": ground, "terminal": terminal, "operator": operator,
+            "handheld": handheld, "sky-island": sky_island, "vacuum-tubes": vacuum_tubes, "dish-array": dish_array, "rover": rover, "table-radio": table_radio, "meadow": meadow, "aquarium": aquarium,
+            "eco-city": eco_city, "arcade-cabinet": arcade_cabinet, "submarine": submarine, "lava-lamps": lava_lamps}
 
 
 def tones():

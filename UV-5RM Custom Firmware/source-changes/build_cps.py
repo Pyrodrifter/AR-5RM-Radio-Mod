@@ -61,8 +61,13 @@ page = page.replace('/* __ORBIT_LIBRARY__ */', orbit)
 # Startup pictures and animations made for this radio, drawn by the scripts in startup_art/.
 READY = {
     "PICTURES": ("pictures", "png", {"sunset-tower": "Sunset tower", "carrier": "Carrier", "radar": "Radar", "night-pass": "Night pass", "beacon": "Beacon",
-                                     "city-lights": "City lights", "aurora": "Aurora", "ground-station": "Ground station", "terminal": "Terminal", "operator": "Operator"}),
-    "ANIMATIONS": ("animations", "gif", {"liftoff": "Liftoff", "campfire": "Campfire", "visitors": "Visitors", "lighthouse": "Lighthouse"}),
+                                     "city-lights": "City lights", "aurora": "Aurora", "ground-station": "Ground station", "terminal": "Terminal", "operator": "Operator",
+                                     "handheld": "Handheld", "sky-island": "Sky island", "vacuum-tubes": "Vacuum tubes", "dish-array": "Dish array",
+                                     "rover": "Rover", "table-radio": "Table radio", "meadow": "Meadow", "aquarium": "Aquarium", "eco-city": "Eco city", "arcade-cabinet": "Arcade cabinet",
+                                     "submarine": "Submarine", "lava-lamps": "Lava lamps"}),
+    "ANIMATIONS": ("animations", "gif", {"liftoff": "Liftoff", "campfire": "Campfire", "visitors": "Visitors", "lighthouse": "Lighthouse", "blocks": "Blocks",
+                                           "night-drive": "Night drive", "orbit": "Orbit", "power-on": "Power on", "strike": "Strike", "aero": "Aero",
+                                           "turkey": "Turkey", "pipes": "Pipes", "dolphin": "Dolphin", "warp": "Warp"}),
 }
 for marker, (folder, kind, titles) in READY.items():
     buttons = ""
