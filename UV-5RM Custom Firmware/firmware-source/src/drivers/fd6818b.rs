@@ -35,7 +35,12 @@ const BANDWIDTH_NARROW: u16 = 0x2048;
 /// The BK4829's stock AM preset: RF filter 3.5 kHz (3.0 kHz on weak
 /// signals), +6 dB after the demodulator. The FM wide filter (7 kHz) let in
 /// noise around AM's 3 kHz audio. From UV-5RM-Kestrel (GitHub #15).
+#[cfg(not(feature = "ar5rm-nrf"))]
 const BANDWIDTH_AM: u16 = 0x345C;
+/// The UV-25 mod's AM setup for this chip (FD6818, ID 4819), with its own
+/// filter and AGC steps: 3.75 kHz, 3.0 kHz on weak signals.
+#[cfg(feature = "ar5rm-nrf")]
+const BANDWIDTH_AM: u16 = 0x4648;
 
 const REG_SOFT_RESET: u8 = 0x00;
 const REG_POWER: u8 = 0x37;
@@ -56,17 +61,9 @@ const RXAGC_6_FM: u16 = 0x2AB2;
 const RXAGC_5_FM: u16 = 0x0019;
 #[cfg(feature = "ar5rm-nrf")]
 const RXAGC_6_FM: u16 = 0x2A38;
-// AR-5RM (FD6818, ID 4819): AM keeps the FM AGC, as before. The BK4829 AM
-// path below isn't verified on this chip.
-#[cfg(feature = "ar5rm-nrf")]
-const RXAGC_5_AM: u16 = RXAGC_5_FM;
-#[cfg(feature = "ar5rm-nrf")]
-const RXAGC_6_AM: u16 = RXAGC_6_FM;
 // AM: the AGC acts earlier and may take the gain one step lower, so strong
 // AM (airband) doesn't overload and distort. From UV-5RM-Kestrel.
-#[cfg(not(feature = "ar5rm-nrf"))]
 const RXAGC_5_AM: u16 = 0x0000;
-#[cfg(not(feature = "ar5rm-nrf"))]
 const RXAGC_6_AM: u16 = (50 << 7) | 32;
 const REG_RSSI_TABLE_LO: u8 = 0x7B;
 /// PA bias output voltage: [3:0] pabias_out, 0000=1.3V .. 1111=2.8V.
@@ -556,11 +553,13 @@ pub struct Fd6818<'a> {
     cts_mod_depth: u8,
     dcs_mod_depth: u8,
     pa_target: u8,
+    pa_word: u16,
     rx_match_bit: SubaudioMatchBit,
     tone_active: bool,
     current_wide: bool,
     band_uhf: bool,
     squelch_cal: SquelchCal,
+    squelch_close: u8,
     /// The chip's AM demodulator is on (`set_am_demod`).
     am: bool,
     /// REG_42 and REG_2A as they were before AM was switched on.
@@ -581,8 +580,10 @@ impl<'a> Fd6818<'a> {
             cts_mod_depth: 0,
             dcs_mod_depth: 0,
             pa_target: 100,
+            pa_word: 0,
             rx_match_bit: SubaudioMatchBit::Ctcss,
             squelch_cal: SquelchCal::DEFAULT,
+            squelch_close: 0,
             tone_active: false,
             current_wide: true,
             band_uhf: true,
@@ -660,7 +661,8 @@ impl<'a> Fd6818<'a> {
             PA_GAIN_VHF
         };
         let value = ((self.pa_target as u16) << 8) | gain;
-        self.write_reg(syst, REG_PA, value);
+        self.pa_word = value;
+        self.pa_ramp(syst, true);
     }
 
     /// PA drive from the stock 5RH NRF v0.14 routine at 0x08009DDC.
@@ -673,7 +675,23 @@ impl<'a> Fd6818<'a> {
         } else {
             0xD7
         };
-        self.write_reg(syst, REG_PA, (u16::from(self.pa_target) << 8) | gain);
+        self.pa_word = (u16::from(self.pa_target) << 8) | gain;
+        self.pa_ramp(syst, true);
+    }
+
+    /// Eight steps to or from the level in `pa_word`, about 2 ms. Switching the
+    /// final stage hard on or off is heard as a click, also on nearby channels.
+    pub fn pa_ramp(&mut self, syst: &mut SYST, up: bool) {
+        for i in 1..=8u16 {
+            let bias = (self.pa_word >> 8) * (if up { i } else { 8 - i }) / 8;
+            self.write_reg(syst, REG_PA, bias << 8 | self.pa_word & 0xFF);
+            delay::us(syst, 200);
+        }
+    }
+
+    /// Voice off, carrier still on.
+    pub fn mic_off(&mut self, syst: &mut SYST) {
+        self.write_reg(syst, REG_STATE, STATE_TX_ON & !0x0004);
     }
 
     pub fn pa_off(&mut self, syst: &mut SYST) {
@@ -1153,6 +1171,12 @@ impl<'a> Fd6818<'a> {
                 self.set_am_demod(syst, am);
             }
         }
+        // REG_47 alone selects AM on this chip; only the audio filter changes.
+        #[cfg(feature = "ar5rm-nrf")]
+        {
+            self.am = modulation == Modulation::Am;
+            self.write_af_filter(syst);
+        }
         self.set_wide_bandwidth(syst, self.current_wide);
     }
 
@@ -1430,6 +1454,7 @@ impl<'a> Fd6818<'a> {
                 (th, th.saturating_sub(3))
             }
         };
+        self.squelch_close = th_out;
         self.write_reg(
             syst,
             REG_SQUELCH,
@@ -1450,6 +1475,10 @@ impl<'a> Fd6818<'a> {
         } else {
             None
         }
+    }
+
+    pub fn squelch_close_level(&self) -> u16 {
+        self.squelch_close as u16
     }
 
     /// REG 0x0C bit1 (`sq_out`, read-only): true while squelch is open.
@@ -1701,7 +1730,37 @@ impl<'a> Fd6818<'a> {
 
     /// REG 0x67[8:1]ï¼šRSSI
     pub fn get_rssi(&mut self, syst: &mut SYST) -> u16 {
-        (self.read_reg(syst, REG_RSSI) & 0x01FF) >> 1
+        self.get_rssi_half_db(syst) >> 1
+    }
+
+    pub fn get_rssi_half_db(&mut self, syst: &mut SYST) -> u16 {
+        self.read_reg(syst, REG_RSSI) & 0x01FF
+    }
+
+    /// The front-end gain word AGC index 3 uses, and only that one while
+    /// `set_agc_fix` holds rank 0.
+    pub fn set_front_end(&mut self, syst: &mut SYST, gain: u16) {
+        self.write_reg(syst, REG_RXAGC_1, gain);
+    }
+
+    /// Exchange a signal profile's values with the chip's, so that doing it
+    /// again puts the chip back. Only the audio registers may be named: mic
+    /// AGC, compander, filters and the bass and treble trims.
+    pub fn swap_profile(&mut self, syst: &mut SYST, entries: &mut [u8], when: u8) {
+        for e in entries.chunks_exact_mut(4) {
+            if e[0] & when != 0
+                && matches!(e[1], 0x19 | 0x28 | 0x29 | 0x2B | 0x31 | 0x43..=0x45 | 0x54 | 0x55 | 0x74 | 0x75)
+            {
+                let old = self.read_reg(syst, e[1]);
+                let mut new = u16::from_be_bytes([e[2], e[3]]);
+                if e[1] == 0x31 {
+                    // Only the compander's bit: the scrambler and VOX share it.
+                    new = old & !8 | new & 8;
+                }
+                self.write_reg(syst, e[1], new);
+                e[2..].copy_from_slice(&old.to_be_bytes());
+            }
+        }
     }
 
     pub fn set_agc_fix(&mut self, syst: &mut SYST, rank: Option<u8>) {
@@ -1752,6 +1811,7 @@ impl<'a> Fd6818<'a> {
         let prefix = self.state_on_prefix();
         self.write_reg(syst, REG_STATE, prefix);
         self.write_reg(syst, REG_STATE, STATE_RX_ON);
+        #[cfg(not(feature = "ar5rm-nrf"))]
         self.write_af_filter(syst);
         self.select_band(syst);
     }

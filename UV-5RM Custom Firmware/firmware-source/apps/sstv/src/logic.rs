@@ -69,7 +69,7 @@ const R_FILTER: u8 = 0x2B;
 const TONE_ON: u16 = 0x8000 | (60 << 8);
 const STATE_TX_TONE: u16 = 0xC3FA;
 
-const LOW_POWER: u8 = 2;
+const LOW_POWER: u8 = 1;
 const TRIM_MAX: i16 = 300;
 
 #[derive(Clone, Copy, PartialEq, Eq)]

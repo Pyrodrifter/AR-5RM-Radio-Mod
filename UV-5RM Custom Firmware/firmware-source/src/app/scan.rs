@@ -3,11 +3,13 @@ use crate::device::keypad::{KeyEvent, KeyEventKind, KeyId};
 use crate::device::radio::FreqRanges;
 use cortex_m::peripheral::SYST;
 
-const SCAN_LOST_TIME_TICKS: u16 = 100; // 5.0s: (50 @ 100ms)
-const SCAN_FIND_TIME_TICKS: u16 = 20; // 1.0s: (10 @ 100ms)
-const SCAN_STEP_DWELL_TICKS: u16 = 4; // 200ms
-const SCAN_START_DWELL_TICKS: u16 = 8; // 400ms
-const SQUELCH_DEBOUNCE_TICKS: u8 = 3;
+const SCAN_LOST_TIME_TICKS: u16 = 500; // 5 s, in ticks of 10 ms
+const SCAN_FIND_TIME_TICKS: u16 = 100;
+/// The longest on a frequency with some signal but a closed squelch. One with
+/// no signal at all is left after `SETTLE_TICKS`.
+const SCAN_STEP_DWELL_TICKS: u16 = 17;
+const SCAN_START_DWELL_TICKS: u16 = 40;
+const SQUELCH_DEBOUNCE_TICKS: u8 = 9;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ScanPhase {
@@ -147,7 +149,9 @@ pub(super) fn poll(app: &mut App, syst: &mut SYST) {
         ScanPhase::Scanning => {
             if app.scan.dwell_ticks > 0 {
                 app.scan.dwell_ticks -= 1;
-                return;
+                if app.scan.dwell_ticks > SCAN_STEP_DWELL_TICKS - super::SETTLE_TICKS || !app.radio.quiet(syst) {
+                    return;
+                }
             }
             if squelch_open {
                 if app.scan.sq_debounce < SQUELCH_DEBOUNCE_TICKS {

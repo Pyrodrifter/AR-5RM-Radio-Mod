@@ -6,10 +6,12 @@ What has run on a real radio, and what hasn't.
 
 | Status | What |
 |---|---|
-| **On a real AR-5RM (v0.22), with the baseline firmware** | Flashing with the command-line tool, and transmitting on Low, Mid and High. Channels, settings and calibration stayed the same |
+| **On a real AR-5RM (v0.22), with v0.3.1** | The baseline, which is Reticle: flashing with the command-line tool, a steady airband station without the pops, and transmitting. Channels, settings and apps stayed the same |
+| **On the same radio, with the v0.2.2 baseline** | Flashing with the command-line tool, and transmitting on Low, Mid and High. Channels, settings and calibration stayed the same |
 | **On the same radio, with v0.2.0** | SETTINGS, TEXT, CHAN MGR, SEARCH/QT SCAN, SATELLITE RX, SCRAMBLE LAB, ARCADE, TX LAB and FM opening and closing. v0.2.0 is the same firmware limited to Low power |
 | **On real AR-5RMs, with earlier builds** | A TEXT ping and acknowledgment, FM and airband receive, broadcast FM and the day/night key |
 | **With PTT, into a dummy load** | The airband block, in v0.2.2: the radio refuses to transmit on 136-137 and 225-260 MHz, and an SDR saw nothing there. The check in the finished firmware was also run on 480,000 frequencies from 0 to 1,200 MHz |
 | **Reported by a user, December 2026** | Receive and transmit on an AR-5RM v0.17. We don't know which build or UI |
+| **Simulated only, in v0.3.1** | The other 29 UIs, the faster scanning and dual watch, and the longer battery save. The figures for them come from the simulator |
 | **Simulated radios only** | The apps marked 🧪, the CPS's **Flash firmware** and **Back up factory radio** buttons, and its writes other than installing apps |
 | **Not measured** | **Transmit power.** Check it into a dummy load before using it on the air |

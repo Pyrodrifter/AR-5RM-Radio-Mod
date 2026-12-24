@@ -154,13 +154,26 @@ impl<const N: usize> TextBuf<N> {
     }
 }
 
+/// One copy for every `TextBuf` size.
+#[inline(never)]
+fn append(buf: &mut [u8], len: &mut usize, text: &[u8]) {
+    for &b in text {
+        if let Some(slot) = buf.get_mut(*len) {
+            *slot = b;
+            *len += 1;
+        }
+    }
+}
+
 impl<const N: usize> core::fmt::Write for TextBuf<N> {
     fn write_str(&mut self, s: &str) -> core::fmt::Result {
-        let bytes = s.as_bytes();
-        let space = N - self.len;
-        let n = bytes.len().min(space);
-        self.buf[self.len..self.len + n].copy_from_slice(&bytes[..n]);
-        self.len += n;
+        append(&mut self.buf, &mut self.len, s.as_bytes());
+        Ok(())
+    }
+
+    /// Nothing formats into this: `num` does the numbers. The default pulls in
+    /// `core::fmt`'s machinery through the vtable.
+    fn write_fmt(&mut self, _: core::fmt::Arguments<'_>) -> core::fmt::Result {
         Ok(())
     }
 }

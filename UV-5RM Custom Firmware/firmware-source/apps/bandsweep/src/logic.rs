@@ -48,7 +48,7 @@ const STEPS_HZ: [u32; 2] = [25_000, 12_500];
 const RX_MIN_HZ: u32 = 16_000_000;
 const RX_MAX_HZ: u32 = 560_000_000;
 const AM_LOW_HZ: u32 = 108_000_000;
-const AM_HIGH_HZ: u32 = 136_000_000;
+const AM_HIGH_HZ: u32 = 136_999_999;
 
 const RSSI_DBM_BASE: i32 = 170;
 /// dB of the graph kept below the noise floor, so noise reads as low grass.

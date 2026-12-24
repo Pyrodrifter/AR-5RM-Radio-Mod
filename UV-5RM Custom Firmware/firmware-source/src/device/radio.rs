@@ -301,7 +301,35 @@ impl AniConfig {
     }
 }
 
+/// The signal profile the SIGNAL app saves in its own storage sector: `S`,
+/// flags (bit 0: AM gain rider), PA trim (signed), a checksum, then 15 entries
+/// of when (1 = FM receive, 2 = AM receive, 4 = transmit), register and value.
+pub const SIGNAL_PROFILE_ADDR: u32 = 0x1E_F000;
+pub const SIGNAL_PROFILE_LEN: usize = 64;
+
+/// Front-end gain steps for AM: REG 0x13 in bits 9:0, and how many dB below the
+/// stock setting that is in bits 15:10 (the published LNA/mixer/PGA figures).
+/// The chip's own gain control follows FM, so on a strong AM station it leaves
+/// the demodulator overloaded; `ride_am_gain` steps down this list instead, the
+/// idea behind the UV-K5's "AM fix".
+const AM_GAIN: [u16; 13] = [
+    0x03BE, 5 << 10 | 0x037E, 10 << 10 | 0x035E, 14 << 10 | 0x02DF, 17 << 10 | 0x01FF,
+    21 << 10 | 0x00FF, 25 << 10 | 0x00BF, 30 << 10 | 0x007F, 35 << 10 | 0x005F,
+    40 << 10 | 0x003F, 45 << 10 | 0x001F, 51 << 10 | 0x001D, 57 << 10 | 0x000D,
+];
+/// The level to hold at the demodulator, in the chip's half-dB steps: -89 dBm.
+const AM_TARGET: i16 = 142;
+
 pub struct Radio<'a> {
+    profile: [u8; SIGNAL_PROFILE_LEN],
+    /// Which entries are in the chip now, and whether voice may use them.
+    profile_when: u8,
+    profile_on: bool,
+    am_riding: bool,
+    am_step: u8,
+    am_hold: u8,
+    am_peak: u16,
+    am_turn: u8,
     pub(crate) fd6818: Fd6818<'a>,
     gpioa: &'a pac::Gpioa,
     gpiob: &'a pac::Gpiob,
@@ -346,6 +374,14 @@ impl<'a> Radio<'a> {
         ani: AniConfig,
     ) -> Self {
         Radio {
+            profile: [0; SIGNAL_PROFILE_LEN],
+            profile_when: 0,
+            profile_on: false,
+            am_riding: false,
+            am_step: 0,
+            am_hold: 0,
+            am_peak: 0,
+            am_turn: 0,
             fd6818,
             gpioa,
             gpiob,
@@ -409,7 +445,10 @@ impl<'a> Radio<'a> {
             if target == 0 || target == 0xFF {
                 return false;
             }
-            self.fd6818.set_pa_calibration(target);
+            // The profile may move the factory level by up to 35 steps (about
+            // 0.44 V of PA bias). Apps always get the factory level.
+            let trim = if self.profile_on { (self.profile[2] as i8).clamp(-35, 35) } else { 0 };
+            self.fd6818.set_pa_calibration(target.saturating_add_signed(trim));
             true
         } else {
             false
@@ -453,6 +492,25 @@ impl<'a> Radio<'a> {
     /// `Some(false)` on release, `None` when steady.
     pub fn poll_ptt(&mut self) -> Option<bool> {
         self.ptt_debouncer.sample(board::read_ptt(self.gpioa))
+    }
+
+    /// PTT shares PA10 with the cable's data line and the headset jack, so it
+    /// has to stay down for 40 ms before it keys anything.
+    #[cfg(feature = "ar5rm-nrf")]
+    pub fn ptt_held(&self) -> bool {
+        let start = crate::hal::uptime::now();
+        while crate::hal::uptime::now().wrapping_sub(start) < 400 {
+            if !board::read_ptt(self.gpioa) {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// Look for the press again: it wasn't held long enough to count.
+    #[cfg(feature = "ar5rm-nrf")]
+    pub fn rearm_ptt(&mut self) {
+        self.ptt_debouncer = debounce::Debouncer::new(false);
     }
 
     /// Raw PTT state, for power-on latch timing.
@@ -771,6 +829,9 @@ impl<'a> Radio<'a> {
     ) -> bool {
         let am = cfg!(feature = "ar5rm-nrf")
             && self.cfg.modulation == Modulation::Am;
+        if self.am_riding {
+            self.ride_am_gain(syst);
+        }
         if !am
             && self.audio_open
             && self.fd6818.tail_detected(syst)
@@ -797,9 +858,12 @@ impl<'a> Radio<'a> {
         #[cfg(not(feature = "ar5rm-nrf"))]
         let rssi_open = self.fd6818.squelch_open(syst);
 
+        // Deep AM modulation can look like noise for a moment, and a cut there is
+        // heard as a crackle: an open AM signal has to be gone for 150 ms.
+        let hold = |open: bool| if am && open { debounce_ticks.max(15) } else { debounce_ticks };
         if rssi_open != self.rssi_open {
             self.rssi_debounce += 1;
-            if self.rssi_debounce >= debounce_ticks {
+            if self.rssi_debounce >= hold(self.rssi_open) {
                 self.rssi_open = rssi_open;
                 self.rssi_debounce = 0;
                 board::set_rx_led(self.gpioa, rssi_open);
@@ -818,7 +882,7 @@ impl<'a> Radio<'a> {
             || ((rssi_open || (am && self.sql_level == 0)) && tone_ok);
         if open != self.audio_open {
             self.sq_debounce += 1;
-            if self.sq_debounce >= debounce_ticks {
+            if self.sq_debounce >= hold(self.audio_open) {
                 self.audio_open = open;
                 self.sq_debounce = 0;
                 let state = if open {
@@ -842,6 +906,8 @@ impl<'a> Radio<'a> {
     }
 
     pub fn stop_for_app(&mut self, syst: &mut SYST) {
+        self.release_signal_profile(syst);
+        self.profile_on = false;
         // An app gets a clean audio path; leaving it re-enters RX, which
         // restores the channel's scramble.
         self.fd6818.set_scramble(syst, 0);
@@ -861,7 +927,19 @@ impl<'a> Radio<'a> {
     }
 
     pub fn rssi(&mut self, syst: &mut SYST) -> u16 {
-        self.fd6818.get_rssi(syst)
+        // With the front end turned down, the signal is that much stronger.
+        self.fd6818.get_rssi(syst) + (AM_GAIN[self.am_step as usize] >> 10)
+    }
+
+    /// The level for the meter. On AM it would follow every syllable, and the
+    /// constant redrawing can be heard: there it is the peak, and only
+    /// changes of 4 dB count.
+    pub fn rssi_shown(&mut self, syst: &mut SYST, shown: u16) -> u16 {
+        if !(self.am_riding && self.audio_open) {
+            return self.rssi(syst);
+        }
+        let now = (self.am_peak >> 1) + (AM_GAIN[self.am_step as usize] >> 10);
+        if self.am_peak == 0 || now.abs_diff(shown) < 4 { shown } else { now }
     }
 
     pub fn set_agc_fix(&mut self, syst: &mut SYST, rank: Option<u8>) {
@@ -884,6 +962,25 @@ impl<'a> Radio<'a> {
         self.set_speaker(on);
     }
 
+    pub fn am_playing(&self) -> bool {
+        self.audio_open && self.cfg.modulation == Modulation::Am
+    }
+
+    pub fn speaker_is_on(&self) -> bool {
+        self.speaker_on
+    }
+
+    /// True if there is surely nothing to hear on this FM frequency: the chip's
+    /// squelch can't open this far (3 dB) below its own closing level. A reading
+    /// below the chip's noise floor means it isn't receiving yet, so not that.
+    #[inline(never)]
+    pub fn quiet(&mut self, syst: &mut SYST) -> bool {
+        self.cfg.modulation == Modulation::Fm
+            && !self.monitor
+            && !self.rssi_open
+            && (30..self.fd6818.squelch_close_level().saturating_sub(6)).contains(&self.fd6818.get_rssi_half_db(syst))
+    }
+
     pub fn audio_is_open(&self) -> bool {
         self.audio_open
     }
@@ -896,9 +993,86 @@ impl<'a> Radio<'a> {
         self.fd6818.adjust_rf_gain(syst, menu, up);
     }
 
+    /// Loads the saved profile; the next `enter_rx` or `enter_tx` applies it.
+    pub fn load_signal_profile(&mut self, syst: &mut SYST, storage: &mut crate::device::storage::Storage<'_>) {
+        self.release_signal_profile(syst);
+        let p = &mut self.profile;
+        storage.read_raw(SIGNAL_PROFILE_ADDR, p);
+        self.profile_on = p[0] == b'S' && p.iter().fold(0, |sum, b| sum ^ b) == 0;
+    }
+
+    fn apply_signal_profile(&mut self, syst: &mut SYST, when: u8) {
+        if self.profile_on {
+            self.profile_when = when;
+            self.fd6818.swap_profile(syst, &mut self.profile[4..], when);
+        }
+        // On, unless a saved profile says otherwise.
+        if when == 2 && (!self.profile_on || self.profile[1] & 1 != 0) {
+            self.am_riding = true;
+            self.fd6818.set_agc_fix(syst, Some(0));
+            self.set_am_step(syst, 0);
+        }
+    }
+
+    /// Back to the firmware's own values, for whatever comes next.
+    fn release_signal_profile(&mut self, syst: &mut SYST) {
+        self.fd6818.swap_profile(syst, &mut self.profile[4..], self.profile_when);
+        self.profile_when = 0;
+        if self.am_riding {
+            self.set_am_step(syst, 0);
+            self.am_riding = false;
+            self.fd6818.set_agc_fix(syst, None);
+        }
+    }
+
+    fn set_am_step(&mut self, syst: &mut SYST, step: u8) {
+        self.am_step = step;
+        self.am_peak = 0;
+        self.fd6818.set_front_end(syst, AM_GAIN[step as usize] & 0x03FF);
+    }
+
+    /// Every 10 ms or so on AM. Down at once when the level is over the target;
+    /// up a step at a time, after a pause, when there are 12 dB to spare. The
+    /// level is a slowly falling peak, so the gain doesn't follow the voice.
+    fn ride_am_gain(&mut self, syst: &mut SYST) {
+        // Shift the reading a little each turn, or a steady tone that fits into
+        // 10 ms would be read at the same point of its wave every time.
+        self.am_turn = (self.am_turn + 1) % 3;
+        delay::us(syst, 1 + self.am_turn as u32 * 800);
+        let level = self.fd6818.get_rssi_half_db(syst);
+        // Down fast, up slowly: the release counts only every third turn.
+        let fall = (self.am_turn == 0) as u8;
+        self.am_peak = level.max(self.am_peak.saturating_sub(fall as u16));
+        // Every step is heard as a small pop. So while something plays, the gain
+        // only comes back after 3 s with 18 dB to spare; in silence, at once.
+        self.am_hold = if self.audio_open { self.am_hold.saturating_sub(fall) } else { 0 };
+        let over = self.am_peak as i16 - AM_TARGET;
+        let mut step = self.am_step as usize;
+        if over > 0 {
+            let want = (AM_GAIN[step] >> 9 & 0x7E) as i16 + over;
+            while step < AM_GAIN.len() - 1 && ((AM_GAIN[step] >> 9 & 0x7E) as i16) < want {
+                step += 1;
+            }
+            self.am_hold = 100;
+        } else if over < (if self.audio_open { -36 } else { -24 }) && self.am_hold == 0 && step > 0 {
+            step -= 1;
+            self.am_hold = 8;
+        }
+        if step != self.am_step as usize {
+            self.set_am_step(syst, step as u8);
+        }
+    }
+
     // TX / RX state machine
     pub fn enter_rx(&mut self, syst: &mut SYST) {
-        self.fd6818.idle(syst);
+        // Power off first, then the carrier.
+        if self.tx_state {
+            self.fd6818.pa_ramp(syst, false);
+            self.fd6818.pa_off(syst);
+        }
+        // Also ends any tone: one left on would go out with the next voice.
+        self.fd6818.tx_single_tone_off_idle(syst);
+        self.release_signal_profile(syst);
         self.fd6818.pa_off(syst);
         self.fd6818.set_tx_band_off(syst);
         self.fd6818.power_rx(syst);
@@ -935,6 +1109,8 @@ impl<'a> Radio<'a> {
         board::set_tx_led(self.gpioa, false);
         self.set_speaker(false);
         self.fd6818.enter_dtmf_mode(syst, false);
+        let when = if self.cfg.modulation == Modulation::Am { 2 } else { 1 };
+        self.apply_signal_profile(syst, when);
         self.tx_state = false;
     }
 
@@ -945,6 +1121,9 @@ impl<'a> Radio<'a> {
         self.cfg.freq_hz = freq_hz;
         self.cfg.wide_band = wide;
         self.assert_band(syst, Self::band_of(freq_hz));
+        if self.am_step != 0 {
+            self.set_am_step(syst, 0);
+        }
         self.fd6818.set_frequency_hz(syst, freq_hz);
         self.fd6818.set_wide_bandwidth(syst, wide);
         self.fd6818.rx_on(syst);
@@ -969,15 +1148,18 @@ impl<'a> Radio<'a> {
         self.fd6818.set_subaudio_tx(syst, self.cfg.subaudio_tx);
         self.fd6818.set_scramble(syst, self.scramble_level);
         self.fd6818.apply_tx_mic_gain(syst);
+        self.release_signal_profile(syst);
+        self.apply_signal_profile(syst, 4);
         self.fd6818.tx_on(syst);
+        self.fd6818
+            .set_band_quiet(Self::band_of(self.cfg.tx_freq_hz) == Band::Uhf);
+        self.fd6818.set_tx_band(syst);
+        // The synthesizer settles before there is any power.
+        delay::ms(syst, 2);
         #[cfg(not(feature = "ar5rm-nrf"))]
         self.fd6818.pa_enable(syst, self.cfg.power);
         #[cfg(feature = "ar5rm-nrf")]
         self.fd6818.pa_enable(syst, self.cfg.tx_freq_hz, self.cfg.power);
-
-        self.fd6818
-            .set_band_quiet(Self::band_of(self.cfg.tx_freq_hz) == Band::Uhf);
-        self.fd6818.set_tx_band(syst);
         self.tx_state = true;
         true
     }
@@ -993,6 +1175,8 @@ impl<'a> Radio<'a> {
             RogerTone::MorseK => self.play_roger_tone(syst, &MORSE_K_TONES),
             RogerTone::Chirp => self.play_roger_tone(syst, &CHIRP_TONES),
         }
+        // Nobody needs to hear the PTT button spring back.
+        self.fd6818.mic_off(syst);
         if self.tail_elimination {
             self.fd6818.send_tail(syst, true);
             delay::ms(syst, SEND_TAIL_HOLD_MS);

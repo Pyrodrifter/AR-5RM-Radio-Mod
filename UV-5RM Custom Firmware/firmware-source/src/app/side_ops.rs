@@ -1,7 +1,7 @@
 use super::modes;
 use cortex_m::peripheral::SYST;
 
-use crate::device::radio::{Modulation, Power};
+use crate::device::radio::{FreqRanges, Modulation, Power};
 
 use super::side;
 use super::{App, ChVfoMode, MAX_CHANNEL_NUM, NO_CHANNELS_HOLD_TICKS};
@@ -92,12 +92,17 @@ pub(super) fn commit_input(app: &mut App, syst: &mut SYST) {
             }
         }
         ChVfoMode::Vfo => {
-            let s = &mut app.sides[app.master];
-            s.rx_freq_hz = value * 1000;
-            s.auto_modulation();
-            s.refresh_cfg_freqs();
-            app.save_vfo();
-            sync_watching_to_master(app, syst);
+            let typed = app.input.value() * 1000;
+            let channel = (typed + 3125) / 6250 * 6250;
+            let hz = if channel.abs_diff(typed) <= 750 { channel } else { typed };
+            if FreqRanges::hardware().allows(hz) {
+                let s = &mut app.sides[app.master];
+                s.rx_freq_hz = hz;
+                s.auto_modulation();
+                s.refresh_cfg_freqs();
+                app.save_vfo();
+                sync_watching_to_master(app, syst);
+            }
         }
     }
     app.input.clear();

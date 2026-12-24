@@ -354,7 +354,22 @@ where
         BG_PRESENT = backdrop::background_present(&mut |a, b| app.storage_mut().read_raw(a, b));
     }
     let t = theme::t();
-    paint_backdrop(lcd, app, 0, SCREEN_H, false);
+    // Only around the strip and the cards: painting a spot twice costs time.
+    let (h, next, next_h) = if snap.dual_standby {
+        (DUAL_H, CARD_Y + DUAL_H + 2, DUAL_H)
+    } else {
+        (SINGLE_H, STBY_Y, 15)
+    };
+    let end = next + next_h;
+    for (x, y, w, h) in [
+        (0, STATUS_H, SCREEN_W, CARD_Y - STATUS_H),
+        (0, CARD_Y, PANEL_X, SCREEN_H - CARD_Y),
+        (SCREEN_W - PANEL_X, CARD_Y, PANEL_X, SCREEN_H - CARD_Y),
+        (PANEL_X, CARD_Y + h, PANEL_W, next - CARD_Y - h),
+        (PANEL_X, end, PANEL_W, SCREEN_H - end),
+    ] {
+        backdrop::paint_background(lcd, &mut |a, b| app.storage_mut().read_raw(a, b), unsafe { BG_PRESENT }, x, y, w, h, false, t.bg);
+    }
     // The status strip: a rule under it with its ends in the theme's colour.
     fill(lcd, 0, 0, SCREEN_W, STATUS_H, t.card);
     fill(lcd, 0, STATUS_H - 1, SCREEN_W, 1, t.accent);

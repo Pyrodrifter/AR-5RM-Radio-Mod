@@ -28,8 +28,8 @@ HERE = Path(__file__).resolve().parent
 SOURCE = HERE.parent / "firmware-source"
 OUT = HERE.parent.parent / "AR-5RM Firmware"
 DOCS = HERE.parent.parent / "docs/screenshots/ui"
-# The current UI as it runs on a real radio: v0.2.2 with the hold 7 and hold 9 keys.
-CURRENT = "671946ad2a65dd564bd1ee35c6bdf31ed52f79033e19503353bee36b77268c9f"
+# The current UI as it runs on a real radio: v0.3.1, the same file as the baseline.
+CURRENT = "11cd0425dfe0f5b278ffe9c0c1b2d935a4785439329f4aefc97e21efe615f940"
 FLAGS = "-C link-arg=-Tlink.x -C link-arg=--icf=all -C llvm-args=-enable-machine-outliner=always"
 KEYS = ["bg", "card", "card_hi", "line", "text", "dim", "accent", "ok", "warn", "alert"]
 # Colours some UIs make from two of the theme's, halfway between them. The CPS has the same list (uiPixels).

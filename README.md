@@ -65,7 +65,7 @@ You need a Baofeng programming cable and a PC with Chrome or Edge. You can start
 
 1. **Get the CPS:** open [AR-5RM_CPS.html](AR-5RM_CPS.html), select **Download raw file** at the top right, then open the file. Choose **AR-5RM** at the top.
 2. **Back up:** on factory firmware, turn the radio on normally, open **Apps & firmware** and select **Back up factory radio**. It saves the channels and calibration, not the firmware.
-3. **Choose the firmware:** the baseline is already chosen, or select **Use this UI** under another look.
+3. **Choose the firmware:** the Reticle look is already chosen, or select **Use this UI** under another one.
 4. **Flash mode:** plug in the cable, hold both small side buttons, not PTT, and turn the radio on. The screen stays black.
 5. **Flash:** tick the box, select **Flash firmware** and choose the cable's port. Don't touch the radio until it's done.
 6. **Add the apps:** on the normal screen, select **Read slots**, then **Standard nine** or your own choice, then **Write apps**.
@@ -107,11 +107,11 @@ There are also apps for FM radio, channel editing, fox hunting, repeater finding
 |---|---|
 | **Menu** and **Band** | Open the apps, or choose a channel group |
 | **V/M** and **A/B** | Channels or frequency, and switch sides |
-| Hold **7**, **8** or **9** | Dual watch\*, power, screen brightness\* |
+| Hold **7**, **8** or **9** | Dual watch, power, screen brightness |
 | Hold **#** or **\*** | Scan, or lock the keys |
 | **Side keys** | Whatever you choose in the CPS |
 
-\* In the UI files, not the baseline. More in [Using the radio](docs/USING.md).
+More in [Using the radio](docs/USING.md).
 
 ## Transmit limits
 

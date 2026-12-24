@@ -17,8 +17,8 @@ this project's. The others were redrawn for the AR-5RM from other projects:
 - **Yetifeng**, by [bryceroyal](https://github.com/bryceroyal/Yetifeng5RM) (GPL-3.0)
 - **Kestrel**, by [polystirenman](https://github.com/polystirenman/UV-5RM-Kestrel) (GPL-3.0)
 
-They are the same firmware apart from the screens, and every theme works on all of them. All 30 have
-two keys the baseline doesn't: hold **7** for dual watch and hold **9** for screen brightness. Features
+They are the same firmware apart from the screens, and every theme works on all of them. In all of
+them, hold **7** is dual watch and hold **9** is screen brightness. Features
 that only exist in the other projects' own firmware are not included. Only Reticle has been tried on a
 real AR-5RM. The others have been checked in the emulator.
 

@@ -17,6 +17,7 @@ fn resolve_ani_target(app: &mut App) -> Option<[u8; 3]> {
 }
 
 pub(super) fn set_ptt(app: &mut App, syst: &mut SYST, pressed: bool) {
+    app.draw_ticks = 60;
     app.note_power_save_activity(syst);
     app.note_backlight_activity();
     if pressed && !app.transmitting {
@@ -98,6 +99,7 @@ pub(super) fn set_ptt(app: &mut App, syst: &mut SYST, pressed: bool) {
             app.transmitting = false;
             if app.rtone_sounding {
                 app.rtone_sounding = false;
+                app.radio.rtone_off(syst);
             }
             let external = matches!(app.mode, Mode::External(_));
             app.radio.end_tx(syst, !external);

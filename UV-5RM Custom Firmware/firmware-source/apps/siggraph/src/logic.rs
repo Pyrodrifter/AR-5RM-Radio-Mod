@@ -88,7 +88,7 @@ pub fn entry(api: &Api, event: AppEvent) -> AppResult {
             clear(s);
             let hz = (api.get_master_freq)();
             (api.set_monitor)(false);
-            (api.set_modulation)(u8::from((108_000_000..=136_000_000).contains(&hz)));
+            (api.set_modulation)(u8::from((108_000_000..137_000_000).contains(&hz)));
             (api.set_bandwidth)((api.get_master_wide)());
             (api.set_subaudio_rx)(0);
             (api.set_sql_level)((api.settings_get)(0).clamp(1, 9) as u8);

@@ -35,18 +35,21 @@ const MAX_CHANNEL_NUM: u16 = 999;
 const VFO_INPUT_DIGITS: usize = 6;
 const CHANNEL_INPUT_DIGITS: usize = 3;
 
-const DUAL_STANDBY_HOLD_TICKS: u16 = 10;
+const DUAL_STANDBY_HOLD_TICKS: u16 = 20;
+/// Ticks of 10 ms after tuning until the signal level is true (12 ms in narrow).
+const SETTLE_TICKS: u16 = 3;
 const TICKS_PER_SECOND: u16 = 100;
 
 const NO_CHANNELS_HOLD_TICKS: u16 = 200;
 
-const RX_BLINK_HALF_PERIOD: u16 = 5;
+const RX_BLINK_HALF_PERIOD: u16 = 15;
 
 const DTMF_DIAL_MAX_DIGITS: usize = 16;
 
 const POWER_SAVE_IDLE_TICKS: u16 = 1000;
-const POWER_SAVE_AWAKE_TICKS: u16 = 10;
-const POWER_SAVE_SLEEP_TICKS_PER_LEVEL: u16 = 10;
+/// The longest it listens; without any signal it stops after `SETTLE_TICKS`.
+const POWER_SAVE_AWAKE_TICKS: u16 = 30;
+const POWER_SAVE_SLEEP_TICKS_PER_LEVEL: u16 = 30;
 
 const BACKLIGHT_STEP_TICKS: u16 = 500;
 
@@ -79,10 +82,10 @@ pub const BATTERY_CAL_REFERENCE_CV: u16 = 760;
 const VOX_THRESHOLD_TABLE: [u8; 11] =
     [127, 52, 62, 72, 84, 95, 106, 117, 125, 132, 140];
 const VOX_TX_HYSTERESIS: u8 = 8;
-const VOX_HOLD_AFTER_RX_TICKS: u8 = 150;
-const VOX_HOLD_AFTER_KEY_TICKS: u8 = 40;
-const VOX_HOLD_AFTER_TX_FAIL_TICKS: u8 = 120;
-const VOX_HOLD_AFTER_PTT_TICKS: u8 = 100;
+const VOX_HOLD_AFTER_RX_TICKS: u16 = 450;
+const VOX_HOLD_AFTER_KEY_TICKS: u16 = 120;
+const VOX_HOLD_AFTER_TX_FAIL_TICKS: u16 = 360;
+const VOX_HOLD_AFTER_PTT_TICKS: u16 = 300;
 
 const RTONE_HZ_DIV_10: [u16; 4] = [100, 145, 175, 210];
 
@@ -113,6 +116,8 @@ pub enum ChannelDisplayMode {
 
 pub struct App<'a> {
     pub radio: Radio<'a>,
+    /// The open app reads the cable's data line, not the CPS.
+    pub(crate) serial_for_app: bool,
     chip_id: u16,
     keypad: Keypad<'a>,
     storage: Storage<'a>,
@@ -144,8 +149,8 @@ pub struct App<'a> {
     tot_ticks: u16,
 
     key_idle_ticks: u16,
-    vox_det_dly: u8,
-    vox_work_dly: u8,
+    vox_det_dly: u16,
+    vox_work_dly: u16,
     vox_active: bool,
     rtone_sounding: bool,
     rtone_self_keyed: bool,
@@ -179,6 +184,7 @@ pub struct App<'a> {
     ps_cycle_ticks: u16,
 
     bl_idle_ticks: u16,
+    draw_ticks: u8,
 
     scan: scan::ScanState,
 
@@ -327,6 +333,7 @@ impl<'a> App<'a> {
 
         let mut app = App {
             radio,
+            serial_for_app: false,
             chip_id,
             keypad,
             storage,
@@ -376,6 +383,7 @@ impl<'a> App<'a> {
             ps_asleep: false,
             ps_idle_ticks: POWER_SAVE_IDLE_TICKS,
             ps_cycle_ticks: 0,
+            draw_ticks: 0,
             bl_idle_ticks: settings.backlight_time as u16
                 * BACKLIGHT_STEP_TICKS,
             scan: scan::ScanState::new(),
@@ -394,6 +402,7 @@ impl<'a> App<'a> {
         self.radio.set_rptrl(s.rptrl);
         self.radio.set_beeps_enabled(s.beeps_switch);
         self.radio.set_mic_gain_setting(s.boot_text_line2[10]);
+        self.radio.load_signal_profile(syst, &mut self.storage);
         self.radio.set_roger_tone(RogerTone::from_u8(s.roger_tone));
         self.radio.set_rit_offset(s.rit_offset as i32 * 10);
         self.radio
@@ -402,6 +411,10 @@ impl<'a> App<'a> {
         self.set_channel_display_mode(channel_display_mode_from_u8(
             s.channel_display_mode,
         ));
+    }
+
+    pub(crate) fn load_signal_profile(&mut self, syst: &mut SYST) {
+        self.radio.load_signal_profile(syst, &mut self.storage);
     }
 
     // UTC wall clock
@@ -475,7 +488,9 @@ impl<'a> App<'a> {
             self.dual_hold_ticks = DUAL_STANDBY_HOLD_TICKS;
             return;
         }
-        if self.dual_hold_ticks > 0 {
+        if self.dual_hold_ticks > 0
+            && !(self.dual_hold_ticks <= DUAL_STANDBY_HOLD_TICKS - SETTLE_TICKS && self.radio.quiet(syst))
+        {
             self.dual_hold_ticks -= 1;
             return;
         }
@@ -528,7 +543,11 @@ impl<'a> App<'a> {
         }
 
         self.power_save = true;
-        if self.ps_cycle_ticks > 0 {
+        if self.ps_cycle_ticks > 0
+            && (self.ps_asleep
+                || self.ps_cycle_ticks > POWER_SAVE_AWAKE_TICKS - SETTLE_TICKS
+                || !self.radio.quiet(syst))
+        {
             self.ps_cycle_ticks -= 1;
             return;
         }
@@ -743,7 +762,7 @@ impl<'a> App<'a> {
         }
 
         if mic_level > threshold {
-            self.vox_work_dly = 50 + self.settings.vox_delay.min(15) * 10;
+            self.vox_work_dly = 150 + self.settings.vox_delay.min(15) as u16 * 30;
             if !self.transmitting {
                 self.set_ptt(syst, true);
                 if self.transmitting {
@@ -818,6 +837,10 @@ impl<'a> App<'a> {
             / self.settings.battery_cal_raw.max(1) as u32) as u16
     }
 
+    pub fn rssi_raw(&self) -> u16 {
+        self.rssi_raw as u16
+    }
+
     pub fn set_rssi_raw(&mut self, val: u8) {
         self.rssi_raw = val;
     }
@@ -863,8 +886,22 @@ impl<'a> App<'a> {
         self.blink_phase = self.blink_phase.wrapping_add(1);
     }
 
+    /// Drawing the screen is heard as pops in an AM station. So while one plays
+    /// the screen stands still, but for the first 0.3 s and 3 s after a key.
+    /// Asked every 50 ms.
+    pub fn screen_still(&mut self) -> bool {
+        if !self.radio.am_playing()
+            || matches!(self.mode, Mode::External(_))
+            || self.no_channels_ticks > 0
+        {
+            self.draw_ticks = 6;
+        }
+        self.draw_ticks = self.draw_ticks.saturating_sub(1);
+        self.draw_ticks == 0
+    }
+
     pub fn rx_blink_on(&self) -> bool {
-        (self.blink_phase / RX_BLINK_HALF_PERIOD).is_multiple_of(2)
+        self.radio.am_playing() || (self.blink_phase / RX_BLINK_HALF_PERIOD).is_multiple_of(2)
     }
 
     // key dispatch

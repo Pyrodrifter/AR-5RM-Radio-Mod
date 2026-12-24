@@ -191,7 +191,7 @@ fn tune(api: &Api, s: &mut State, channel: u16) -> bool {
     s.channel = channel;
     s.hz = hz;
     s.channel_name.copy_from_slice(&record[20..32]);
-    let am = (108_000_000..=136_000_000).contains(&hz);
+    let am = (108_000_000..137_000_000).contains(&hz);
     (api.set_monitor)(false);
     (api.set_modulation)(u8::from(am));
     (api.set_bandwidth)(record[15] & 0x40 == 0);

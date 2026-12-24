@@ -36,7 +36,7 @@ const TONE_ON: u16 = 0x8000 | (60 << 8);
 const STATE_TX_TONE: u16 = 0xC3FA;
 /// 700 Hz, as the RF chip counts it.
 const PITCH: u16 = (700 * 1_032_444 / 100_000) as u16;
-const LOW_POWER: u8 = 2;
+const LOW_POWER: u8 = 1;
 
 const PKG: &[u8] = b"MORSE";
 const CALL: usize = 8;

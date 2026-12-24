@@ -17,9 +17,9 @@ Keys, channel groups, FM and TEXT.
 | **Menu** | Open the apps |
 | **Band** | Choose a channel group. In the list, **Menu** selects one, and holding **Menu** selects it and starts scanning. |
 | Hold **#** | Start scanning. **Up** and **Down** set the direction, and **#** (held) or **Exit** stops. |
-| Hold **7** | Turn dual watch on or off (the UI files, not the baseline) |
+| Hold **7** | Turn dual watch on or off |
 | Hold **8** | Change the power level: Low, Mid or High |
-| Hold **9** | Change the screen brightness: full, half, quarter, then an eighth. The radio remembers it (the UI files, not the baseline). |
+| Hold **9** | Change the screen brightness: full, half, quarter, then an eighth. The radio remembers it. |
 | Hold **\*** | Lock or unlock the keys |
 | **\*** | Dial DTMF. Hold **Exit** to leave. |
 | Side keys | Whatever you set on the CPS's **Side keys** page or in `SETTINGS` → `KEYS` |
@@ -32,6 +32,12 @@ PMR446 300-399 and Local from 400. **Custom range** asks for a start and stop fr
 **FM RADIO:** **Up** and **Down** tune, and holding them seeks the next station. **V/M** switches
 between manual tuning and your presets. **Menu** saves a preset. Hold **#** to scan the whole
 band and fill the empty presets.
+
+## Listening to the airband
+
+Drawing the screen can be heard as small pops in an AM station. So while one plays, the screen stands still: the signal
+meter keeps its last reading, and the RX sign stays lit. Press any key, and it updates for about 3 seconds. Apps still draw while they
+are open, so listen from the home screen for the cleanest sound.
 
 ## Using TEXT
 

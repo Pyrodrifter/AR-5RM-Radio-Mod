@@ -3117,7 +3117,7 @@ fn test_sstv() {
     let aired = std::mem::take(&mut chip().timed);
     check(aired.iter().all(|t| t.2 || t.1 == 0) && aired.len() > 48_000, "every tone goes out while keyed");
     check(!sim().transmitting && !sim().tx_enabled, "unkeys and locks PTT again when done");
-    check(sim().power == 2 && sim().tx_freq == 146_520_000, "Low power, on the home screen's frequency");
+    check(sim().power == 1 && sim().tx_freq == 146_520_000, "Low power, on the home screen's frequency");
     check(chip().state_writes.ends_with(&[0, 0xC3FA]), "keys the tone the way the firmware does");
     check(chip().regs[0x2B] == 0x0300 && chip().regs[0x70] == 0 && chip().regs[0x71] == 0, "puts the chip's audio settings back");
     let took = aired.last().unwrap().0.wrapping_sub(aired[1].0) as f64 / 10_000.0;

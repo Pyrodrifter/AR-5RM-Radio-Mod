@@ -790,7 +790,7 @@ fn test_beacon() {
     let sent = heard(&gains());
     check(sent == "_ FOX DE W1AW", &format!("sends a tone and the call sign: {sent}"));
     check(!sim().transmitting && !sim().tx_enabled, "unkeys and locks PTT again when done");
-    check(sim().power == 2 && sim().tx_freq == 146_565_000, "Low power, on the home screen's frequency");
+    check(sim().power == 1 && sim().tx_freq == 146_565_000, "Low power, on the home screen's frequency");
     check(chip().tones.iter().all(|&t| t == 7227), "at 700 Hz");
     let calls = sim().ptt_calls;
     let took = sim().now.wrapping_sub(start);

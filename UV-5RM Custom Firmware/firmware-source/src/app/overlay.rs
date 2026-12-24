@@ -385,6 +385,7 @@ fn leave_app(app: &mut App, syst: &mut SYST) {
         APP_HOLDS_RX = false;
         APP_BACKLIGHT_HOLD = false;
     }
+    app.serial_for_app = false;
     if app.is_transmitting() {
         app.set_ptt(syst, false);
     }
@@ -392,6 +393,7 @@ fn leave_app(app: &mut App, syst: &mut SYST) {
     // left their fixed AGC gain in place on the main screen until a restart,
     // where strong signals 12.5 kHz away came through (GitHub #14).
     app.radio_mut().set_agc_fix(syst, None);
+    app.load_signal_profile(syst);
     app.sync_watching_to_master(syst);
     app.reset_key_idle();
 }
@@ -899,6 +901,13 @@ extern "C" fn api_settings_get(id: u16) -> u32 {
                 0
             }
         }
+        // The cable's data line. Asking for a byte takes it from the CPS until the
+        // app closes. 11 tells an app that this firmware can do that.
+        10 => {
+            app.serial_for_app = true;
+            crate::hal::uart::take_byte().map_or(0, |b| b as u32 | 0x100)
+        }
+        11 => 1,
         // The current theme's colours, for `app-theme`.
         16.. => crate::ui::theme::color(id - 16) as u32,
         _ => 0,
@@ -1400,7 +1409,7 @@ extern "C" fn api_side_cfg_write(buf: *const u8, len: u16) -> bool {
     let offset_hz = u32::from_le_bytes([raw[7], raw[8], raw[9], raw[10]]);
     let ani_raw = i16::from_le_bytes([raw[11], raw[12]]);
     let ani_target = (ani_raw >= 0).then_some(ani_raw as u8);
-    let freq_step = raw[13];
+    let freq_step = raw[13].min(8);
     let scramble = raw[14].min(8);
     let busy_lock = raw[15] != 0;
 

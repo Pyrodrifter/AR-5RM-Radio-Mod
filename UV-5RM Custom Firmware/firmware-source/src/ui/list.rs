@@ -209,7 +209,11 @@ fn draw_full<D>(
 ) where
     D: DrawTarget<Color = Rgb565>,
 {
-    fill(lcd, 0, 0, SCREEN_W, SCREEN_H, theme::t().bg);
+    // Only what the title and the rows leave: painting a spot twice costs time.
+    let below = LIST_TOP + VISIBLE_ROWS as i32 * ROW_HEIGHT;
+    for (x, y, w) in [(0, 0, PANEL_X), (SCREEN_W - PANEL_X, 0, PANEL_X), (PANEL_X, below, PANEL_W)] {
+        fill(lcd, x, y, w, SCREEN_H - y, theme::t().bg);
+    }
     draw_title(lcd, title, selected, total);
 
     for slot in 0..VISIBLE_ROWS {
@@ -281,18 +285,18 @@ fn draw_row<D>(
     let row_top = LIST_TOP + slot as i32 * ROW_HEIGHT;
     let t = theme::t();
     if index >= total {
-        fill(lcd, PANEL_X, row_top + 1, PANEL_W, ROW_HEIGHT - 1, t.bg);
+        fill(lcd, PANEL_X, row_top, PANEL_W, ROW_HEIGHT, t.bg);
         return;
     }
 
     let is_selected = index == selected;
     // The selected row is a bracketed card; the rest have a hairline under them.
-    fill(lcd, PANEL_X, row_top + 1, PANEL_W, ROW_HEIGHT - 1, t.card);
+    let bg_h = if is_selected { 1 } else { ROW_HEIGHT - 1 };
+    fill(lcd, PANEL_X, row_top, PANEL_W, bg_h, t.bg);
+    fill(lcd, PANEL_X, row_top + bg_h, PANEL_W, ROW_HEIGHT - bg_h, t.card);
     let baseline = row_top + FONT_6X10.baseline as i32 + 2;
     if is_selected {
         draw_brackets(lcd, PANEL_X, row_top + 1, PANEL_W, ROW_HEIGHT - 1, 4, t.accent);
-    } else {
-        fill(lcd, PANEL_X, row_top + 1, PANEL_W, ROW_HEIGHT - 2, t.bg);
     }
 
     let mut label: TextBuf<20> = TextBuf::new();
@@ -349,7 +353,7 @@ where
     D: DrawTarget<Color = Rgb565>,
 {
     let width =
-        text.chars().count() as i32 * CHAR_WIDTH;
+        text.len() as i32 * CHAR_WIDTH;
     let x = SCREEN_W - RIGHT_MARGIN - width;
     txt(lcd, text, x, baseline_y, fg);
 }
@@ -374,7 +378,7 @@ fn draw_value_with_cursor<D>(
     draw_value(lcd, text, baseline_y, fg);
 
     let char_w = CHAR_WIDTH;
-    let width = text.chars().count() as i32 * char_w;
+    let width = text.len() as i32 * char_w;
     let x0 = SCREEN_W - RIGHT_MARGIN - width;
 
     draw_cursor_box(lcd, text, cursor_index, x0, row_top, baseline_y, fg);
@@ -429,7 +433,7 @@ where
     D: DrawTarget<Color = Rgb565>,
 {
     let char_w = CHAR_WIDTH;
-    let value_width = text.chars().count() as i32 * char_w;
+    let value_width = text.len() as i32 * char_w;
     let total_width = char_w + ARROW_GAP + value_width + ARROW_GAP + char_w;
     let start_x = SCREEN_W - RIGHT_MARGIN - total_width;
     let baseline = row_top + FONT_6X10.baseline as i32 + 2;

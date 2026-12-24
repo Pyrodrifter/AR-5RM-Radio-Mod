@@ -423,7 +423,10 @@ fn main() -> ! {
 
     let mut cps_handshake = cps::HandshakeDetector::new();
 
+    #[cfg(feature = "ar5rm-nrf")]
+    let mut ptt_down = false;
     let mut fast_tick: u32 = 0;
+    let mut round = hal::uptime::now();
     let mut real_tick10_last = hal::uptime::now();
     let mut overlay_tick_last = real_tick10_last;
     loop {
@@ -436,11 +439,23 @@ fn main() -> ! {
         );
         app.poll_keys(&mut cp.SYST);
 
-        if cps_handshake.poll() {
+        if !app.serial_for_app && cps_handshake.poll() {
             cps::run_session(&mut app, &mut cp.SYST, &mut display);
         }
 
         if let Some(level) = app.radio_mut().poll_ptt() {
+            #[cfg(feature = "ar5rm-nrf")]
+            {
+                // Cable data looks like a very fast PTT. It must neither key the
+                // radio nor, by its "release", end what an app is sending.
+                if level && !app.radio_mut().ptt_held() {
+                    app.radio_mut().rearm_ptt();
+                } else if level || ptt_down {
+                    ptt_down = level;
+                    app.set_ptt(&mut cp.SYST, level);
+                }
+            }
+            #[cfg(not(feature = "ar5rm-nrf"))]
             app.set_ptt(&mut cp.SYST, level);
         }
 
@@ -458,12 +473,12 @@ fn main() -> ! {
 
         let running_app = matches!(app.mode(), app::Mode::External(_));
 
-        if fast_tick % 5 == 0 {
+        if fast_tick % 2 == 0 {
             let rx_active = app.rssi_open() || app.audio_open();
             if !app.is_transmitting()
                 && (!running_app || app::overlay::app_holds_rx())
             {
-                app.poll_squelch(&mut cp.SYST, 2);
+                app.poll_squelch(&mut cp.SYST, 6);
             }
             app.poll_dual_standby(&mut cp.SYST, rx_active);
             app.poll_power_save(&mut cp.SYST);
@@ -481,8 +496,10 @@ fn main() -> ! {
 
             let now10 = hal::uptime::now();
             let dt10 = now10.wrapping_sub(overlay_tick_last);
-            overlay_tick_last = now10;
-            if matches!(app.mode(), app::Mode::External(_)) {
+            if fast_tick % 6 == 0 {
+                overlay_tick_last = now10;
+            }
+            if fast_tick % 6 == 0 && matches!(app.mode(), app::Mode::External(_)) {
                 app::overlay::tick(&mut app, &mut cp.SYST, dt10 as u32);
             }
 
@@ -496,19 +513,24 @@ fn main() -> ! {
             );
         }
 
-        if fast_tick % 15 == 0 {
+        if fast_tick % 10 == 0 {
             if !app.is_transmitting()
                 && !app.power_save_is_asleep()
                 && !running_app
             {
-                let rssi = app.radio_mut().rssi(&mut cp.SYST);
+                let shown = app.rssi_raw();
+                let rssi = app.radio_mut().rssi_shown(&mut cp.SYST, shown);
                 app.set_rssi_raw(rssi as u8);
             }
-            ui::draw(&mut display, &mut app, &mut ui_state, &mut cp.SYST);
+            if !app.screen_still() {
+                ui::draw(&mut display, &mut app, &mut ui_state, &mut cp.SYST);
+            }
         }
 
         fast_tick = fast_tick.wrapping_add(1);
-        delay_ms(2);
+        // Not while audio plays: the supply ripple might be heard.
+        let sleep = !app.radio_mut().speaker_is_on();
+        hal::delay::pace(&mut cp.SYST, &mut round, sleep);
     }
 }
 

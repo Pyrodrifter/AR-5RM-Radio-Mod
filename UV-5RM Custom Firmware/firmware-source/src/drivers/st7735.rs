@@ -163,20 +163,28 @@ impl<'a> DrawTarget for St7735<'a> {
     where
         I: IntoIterator<Item = Pixel<Self::Color>>,
     {
+        // Neighbours to the right go out in one run: a window per pixel costs six
+        // times the pixel itself.
+        let mut next = None;
         for Pixel(coord, color) in pixels {
             if !(0..WIDTH as i32).contains(&coord.x) || !(0..HEIGHT as i32).contains(&coord.y) {
                 continue;
             }
             let x = coord.x as u16;
             let y = coord.y as u16;
-            self.set_window(x, y, x, y);
-            self.write_command(0x2C); // RAMWR
-            board::set_lcd_dc(self.gpiob, true);
-            board::set_lcd_cs(self.gpiob, false);
+            if next != Some((x, y)) {
+                self.spi_wait_idle();
+                board::set_lcd_cs(self.gpiob, true);
+                self.set_window(x, y, WIDTH - 1, y);
+                self.write_command(0x2C); // RAMWR
+                board::set_lcd_dc(self.gpiob, true);
+                board::set_lcd_cs(self.gpiob, false);
+            }
             self.stream_pixel(color);
-            self.spi_wait_idle();
-            board::set_lcd_cs(self.gpiob, true);
+            next = Some((x + 1, y));
         }
+        self.spi_wait_idle();
+        board::set_lcd_cs(self.gpiob, true);
         Ok(())
     }
 }
