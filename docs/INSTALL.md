@@ -14,6 +14,7 @@ Radios that look identical can have different chips. Check the hardware identifi
 | Screen says | What to do |
 |---|---|
 | `5RHNRF` v0.21 or v0.22, on an AR-5RM | [Install on AR-5RM NRF](#install-on-ar-5rm-nrf) |
+| `5RHNRF` v0.17, on an AR-5RM | A user reports that receive and transmit work. We haven't tested it ourselves. [Install on AR-5RM NRF](#install-on-ar-5rm-nrf) |
 | `5RHNRF` on a UV-5RM PLUS | Use the [PLUS firmware](https://github.com/jakegarrett13-afk/UV-5RM-PLUS-Radio-Mod), not this one |
 | `5RHNRFB-YP07` | [Legacy UV-5RM installation](#legacy-uv-5rm-installation) |
 | `UV25NRF` | Use the [UV-25 firmware](https://github.com/jakegarrett13-afk/UV-25-Radio-Mod) |
@@ -28,8 +29,8 @@ The `ar5rm-nrf` source feature targets the AR-5RM that identifies itself as
 On AR-5RM v0.21 and v0.22, the custom firmware booted and all nine base apps
 passed installation read-back. The radios exchanged a TEXT ping and
 acknowledgment. FM receive, broadcast FM, and the day/night shortcut were
-tested. With the AM squelch update and MONITOR off, the radio played ATIS on
-132.300 MHz at SQL 3 and stayed quiet on 132.400 MHz.
+tested. With the AM squelch update and MONITOR off, the radio played a local
+airport's ATIS at SQL 3 and stayed quiet on an empty channel.
 
 The persistence build skips the factory format. On first boot it checks that
 the private SPI flash region at `0x1A0000..0x1BA000` is erased, then copies

@@ -37,7 +37,7 @@
 ## Check your radio before flashing
 
 Radios that look the same can have different chips. Turn the radio off, then hold **8** while turning it on, and read
-the screen. **`5RHNRF` v0.21 or v0.22 on an AR-5RM is the right one.** Turn it off again without pressing anything else.
+the screen. **`5RHNRF` v0.21 or v0.22 on an AR-5RM is the right one.** A user reports that v0.17 works too. Turn it off again without pressing anything else.
 
 <details>
 <summary><b>Mine says something else</b></summary>
@@ -46,6 +46,7 @@ the screen. **`5RHNRF` v0.21 or v0.22 on an AR-5RM is the right one.** Turn it o
 | Screen says | What to do |
 |---|---|
 | `5RHNRF` v0.21 or v0.22, on an AR-5RM | This is the right project |
+| `5RHNRF` v0.17, on an AR-5RM | A user reports that receive and transmit work. We haven't tested it ourselves |
 | `5RHNRF` on a UV-5RM PLUS | Use the [PLUS firmware](https://github.com/jakegarrett13-afk/UV-5RM-PLUS-Radio-Mod), not this one |
 | `5RHNRFB-YP07` | Use the [UV-5RM firmware](https://github.com/jakegarrett13-afk/UV-5RM-Radio-Mod) |
 | `UV21NRF` | Use the [UV-21R firmware](https://github.com/Pyrodrifter/UV-21R-Radio-Mod) |
