@@ -71,7 +71,7 @@ The UV-21R has been flashed and programmed with it for real, except for its mess
 | Choose in the CPS | Firmware | Hardware ID | What the CPS can do |
 |---|---|---|---|
 | **AR-5RM** | This project | `5RHNRF` | Everything above |
-| **UV-21R NRF** | [UV-21R Radio Mod](https://github.com/Pyrodrifter/UV-21R-Radio-Mod), the sister project | `UV21NRF` | Everything above, with its own 18 apps |
+| **UV-21R NRF** | [UV-21R Radio Mod](https://github.com/Pyrodrifter/UV-21R-Radio-Mod), the sister project | `UV21NRF` | Everything above, with its own 21 apps |
 | **UV-5RM** | [UV-5RM Radio Mod](https://github.com/jakegarrett13-afk/UV-5RM-Radio-Mod) | `5RHNRFB-YP07` | Channels and bands, settings, side keys, startup picture and tone, quick messages, apps and firmware |
 | **UV-5RM PLUS** | [UV-5RM PLUS Radio Mod](https://github.com/jakegarrett13-afk/UV-5RM-PLUS-Radio-Mod) | `5RHNRF` | Same as UV-5RM |
 | **UV-25** | [UV-25 Radio Mod](https://github.com/jakegarrett13-afk/UV-25-Radio-Mod) | `UV25NRF` | Same as UV-5RM |

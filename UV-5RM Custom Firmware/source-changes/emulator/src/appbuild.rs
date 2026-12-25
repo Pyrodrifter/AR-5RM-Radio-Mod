@@ -179,6 +179,11 @@ impl Copier {
                     continue;
                 }
             }
+            // Data files stay where they are.
+            if let Some((before, rest)) = line.split_once("include_bytes!(\"") {
+                out.push_str(&format!("{before}include_bytes!(\"{}/{rest}\n", slash(dir)));
+                continue;
+            }
             out.push_str(line);
             out.push('\n');
         }

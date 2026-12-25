@@ -19,7 +19,8 @@ APPS = [("SETTINGS", ["menu", "radio", "system"]), ("CHAN MGR", ["chanmgr"]), ("
         ("BOARD GAMES", ["brdmenu", "fourrow", "reversi", "checkers"]),
         ("BRAIN GAMES", ["brnmenu", "solitaire", "sudoku", "codebreak"]),
         ("TOOLBOX", ["toolmenu", "timers", "rfcalc", "bandguide"]), ("ACTIVITY LOG", ["actlog"]),
-        ("MORSE", ["morsemenu", "mkey", "mbeacon"])]
+        ("MORSE", ["morsemenu", "mkey", "mbeacon"]), ("SIGNAL", ["signal"]),
+        ("DIGITAL", ["digmenu", "weak", "textmodes", "aprspage"]), ("SERIAL", ["sermenu", "cat", "gps"])]
 # Game packs keep high scores in the last 4 KB of their slot (game-kit/src/scores.rs).
 GAME_PACKS = ('ARCADE', 'PUZZLES', 'ARCADE 2', 'BOARD GAMES', 'BRAIN GAMES')
 

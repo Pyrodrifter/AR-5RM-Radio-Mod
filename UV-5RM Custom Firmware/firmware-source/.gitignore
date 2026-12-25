@@ -10,3 +10,4 @@
 /tools/mkrecord/target
 /tools/__pycache__
 
+!apps/digital/weak/src/ft8.bin

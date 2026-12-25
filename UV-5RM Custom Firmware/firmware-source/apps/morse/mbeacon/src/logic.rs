@@ -276,6 +276,18 @@ fn ptt_down() -> bool {
     bus::read(0x7F) == 1
 }
 
+/// The radio's switch is off. It stays powered until the main loop sees that, which it
+/// can't while an app sends. Read many times over, so that a spike doesn't count.
+#[cfg(target_os = "none")]
+fn switched_off() -> bool {
+    let (port, pin) = if cfg!(uv21r) { (0x4800_0010, 15) } else { (0x4800_0410, 0) };
+    (0..200).all(|_| unsafe { (port as *const u32).read_volatile() } >> pin & 1 != 0)
+}
+#[cfg(not(target_os = "none"))]
+fn switched_off() -> bool {
+    false
+}
+
 struct Sender<'a> {
     api: &'a Api,
     at: u32,
@@ -287,7 +299,7 @@ impl Sender<'_> {
         bus::write(R_GAIN, if tone { TONE_ON } else { 0 });
         self.at = self.at.wrapping_add(time);
         while (self.at.wrapping_sub((self.api.uptime_100us)()) as i32) > 0 {
-            if ptt_down() {
+            if ptt_down() || switched_off() {
                 return false;
             }
         }

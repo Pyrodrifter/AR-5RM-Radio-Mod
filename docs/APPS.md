@@ -36,7 +36,30 @@ slot, because it holds the radio's own menus.
 <td align="center" valign="top" width="25%"><img src="screenshots/apps/activity-log.png" width="190" alt="The ACTIVITY LOG app"><br><b>ACTIVITY LOG</b> 🧪<br><sub>When a channel was busy, for how long and how strong</sub></td>
 <td align="center" valign="top" width="25%"><img src="screenshots/apps/morse.png" width="190" alt="The MORSE app"><br><b>MORSE</b> 🧪<br><sub>Silent keying practice, and a fox-hunt beacon. The beacon needs a ham license</sub></td>
 </tr>
+<tr>
+<td align="center" valign="top" width="25%"><img src="screenshots/apps/signal.png" width="190" alt="The SIGNAL app"><br><b>SIGNAL</b> 🧪<br><sub>Bass, treble and hiss filters, airband gain, microphone level and power trim</sub></td>
+<td align="center" valign="top" width="25%"><img src="screenshots/apps/digital.png" width="190" alt="The DIGITAL app"><br><b>DIGITAL</b> 🧪<br><sub>Send FT8, WSPR, RTTY, text on a waterfall and APRS, as sound over FM. Needs a ham license</sub></td>
+<td align="center" valign="top" width="25%"><img src="screenshots/apps/serial.png" width="190" alt="The SERIAL app"><br><b>SERIAL</b> 🧪<br><sub>Control the radio from a computer, or connect a GPS. Needs a ham license to send by APRS</sub></td>
+</tr>
 </table>
+
+### SIGNAL, DIGITAL and SERIAL
+
+New, and **not yet tried on a radio**. They passed on simulated radios, with WSJT-X decoding DIGITAL's FT8 and WSPR and
+Hamlib talking to PC CONTROL. SIGNAL and SERIAL need firmware v0.3.1 or newer.
+
+- **SIGNAL:** you hear a change at once, and **Menu** saves it for the whole radio. PTT transmits at Low power, so someone
+  else can judge your sound. Power trim above 0 goes past the factory calibration: check it into a dummy load first.
+- **DIGITAL:** type your call sign, grid and message first. It sends at Low power, on the US 2 m, 1.25 m and 70 cm ham
+  bands only, and only after you press **Menu** twice. FT8 and WSPR here are sound over FM, not the usual SSB. Set the
+  radio's clock with **0** at an even minute. FT8 TEXT has no room for a call sign, so identify another way.
+- **SERIAL, PC CONTROL:** the radio answers as a Kenwood TS-480 at 115200 baud. To test it: `rigctl -m 2028 -r COM7 -s
+  115200 f`, with your own port. The computer can only transmit after you press **Menu** on the radio.
+- **SERIAL, GPS:** shows position, speed, height and grid from an NMEA receiver, keeps the position for the other apps, and
+  can send it by APRS. Everyone can see an APRS position on public maps.
+
+A GPS or microcontroller without power can hold the radio's transmit line down, because it shares a pin with the cable's
+data. Power it before you plug it in, and take it out before you switch it off.
 
 ### App folders: 69 apps in seven slots
 

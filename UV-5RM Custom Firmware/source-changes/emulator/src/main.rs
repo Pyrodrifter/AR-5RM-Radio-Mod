@@ -576,6 +576,8 @@ extern "C" fn api_settings_get(id: u16) -> u32 {
         6 => s.obs_lon as u32,
         7 => emu().chip_id as u32,
         8 => s.theme as u32,
+        // The cable's data line: this firmware has it, and nothing arrives (10 stays 0).
+        11 => 1,
         16.. => ui::theme::color(id - 16) as u32,
         _ => 0,
     }

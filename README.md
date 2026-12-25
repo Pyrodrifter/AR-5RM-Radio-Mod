@@ -96,8 +96,8 @@ If flashing stops partway, repeat steps 4 and 5. For anything else, see the [ful
 <img src="docs/screenshots/games.png" width="860" alt="The 15 games">
 </div>
 
-There are also apps for FM radio, channel editing, fox hunting, repeater finding, SSTV and Morse, and seven folders with
-69 apps. Most of the newer ones have only been tested on a PC, and are marked 🧪 in the list.
+There are also apps for FM radio, channel editing, fox hunting, repeater finding, SSTV, Morse, FT8, APRS, GPS and control
+from a computer, and seven folders with 69 apps. Most of the newer ones have only been tested on a PC, and are marked 🧪 in the list.
 
 **[See every app and game](docs/APPS.md)**
 
