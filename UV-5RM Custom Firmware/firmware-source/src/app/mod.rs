@@ -429,15 +429,13 @@ impl<'a> App<'a> {
 
     /// `ticks` is 10ms units, same cadence as `poll_tot`. An unset clock stays
     /// unset rather than counting up from the epoch.
-    pub fn poll_clock(&mut self, ticks: u16) {
+    pub fn poll_clock(&mut self, ticks: u32) {
         if self.utc_secs == bf5rh_abi::UTC_NOT_SET {
             return;
         }
-        self.utc_frac += ticks;
-        while self.utc_frac >= 100 {
-            self.utc_frac -= 100;
-            self.utc_secs = self.utc_secs.wrapping_add(1);
-        }
+        let ticks = self.utc_frac as u32 + ticks;
+        self.utc_frac = (ticks % 100) as u16;
+        self.utc_secs = self.utc_secs.wrapping_add(ticks / 100);
     }
 
     // dual standby
@@ -624,7 +622,7 @@ impl<'a> App<'a> {
     // persistence
     fn save_vfo(&mut self) {
         let mut buf = [0u8; 64];
-        for (half, s) in self.sides.iter().enumerate() {
+        for (half, s) in self.sides.iter_mut().enumerate() {
             buf[half * 32..(half + 1) * 32].copy_from_slice(&s.to_vfo_bytes());
         }
         self.storage.save_vfo_raw(&buf);

@@ -427,8 +427,8 @@ fn main() -> ! {
     let mut ptt_down = false;
     let mut fast_tick: u32 = 0;
     let mut round = hal::uptime::now();
-    let mut real_tick10_last = hal::uptime::now();
-    let mut overlay_tick_last = real_tick10_last;
+    let mut real_tick10_last = hal::uptime::now32();
+    let mut overlay_tick_last = hal::uptime::now();
     loop {
         check_power_off(
             &dp.gpiob,
@@ -459,15 +459,14 @@ fn main() -> ! {
             app.set_ptt(&mut cp.SYST, level);
         }
 
-        let _ = hal::uptime::now32();
-
-        let elapsed10 = hal::uptime::now().wrapping_sub(real_tick10_last);
+        // In 32 bits: an app can keep this loop waiting for minutes.
+        let elapsed10 = hal::uptime::now32().wrapping_sub(real_tick10_last);
         if elapsed10 >= 100 {
             let n10 = elapsed10 / 100;
-            real_tick10_last =
-                real_tick10_last.wrapping_add(n10.wrapping_mul(100));
-            app.poll_tot(&mut cp.SYST, n10);
+            real_tick10_last = real_tick10_last.wrapping_add(n10 * 100);
             app.poll_clock(n10);
+            let n10 = n10.min(u16::MAX as u32) as u16;
+            app.poll_tot(&mut cp.SYST, n10);
             app.poll_no_channels_notice(n10);
         }
 

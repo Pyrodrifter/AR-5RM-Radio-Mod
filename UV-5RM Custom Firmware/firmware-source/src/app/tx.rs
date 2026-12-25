@@ -32,13 +32,19 @@ pub(super) fn set_ptt(app: &mut App, syst: &mut SYST, pressed: bool) {
         if external && !super::overlay::tx_enabled() {
             return;
         }
+        // An app may use another frequency, but not send on a receive-only channel's.
+        let s = &app.sides[app.master];
         if app.settings.tx_forbid
-            || (!external && app.sides[app.master].rx_only)
+            || s.rx_only && (!external || app.radio.tx_freq_hz() == s.cfg.freq_hz)
         {
             app.tx_prohibited = true;
             return;
         }
-        if app.sides[app.master].busy_lock && app.radio.rssi_open() {
+        // With dual watch, somebody on the other side doesn't make this one busy.
+        if app.sides[app.master].busy_lock
+            && app.radio.rssi_open()
+            && (external || app.watching == app.master)
+        {
             return;
         }
 

@@ -13,5 +13,7 @@ What has run on a real radio, and what hasn't.
 | **With PTT, into a dummy load** | The airband block, in v0.2.2: the radio refuses to transmit on 136-137 and 225-260 MHz, and an SDR saw nothing there. The check in the finished firmware was also run on 480,000 frequencies from 0 to 1,200 MHz |
 | **Reported by a user, December 2026** | Receive and transmit on an AR-5RM v0.17. We don't know which build or UI |
 | **Simulated only, in v0.3.1** | The other 29 UIs, the faster scanning and dual watch, and the longer battery save. The figures for them come from the simulator |
+| **Simulated only, not released yet** | Fixes in the source since v0.3.1: PTT after a visit to an airband channel, the other side's frequency overwritten when saving, busy lock with dual watch, apps sending on a receive-only channel, scanning through 560-740 MHz, the clock during long tasks, and leftovers on the Boarding screen |
+| **Not tried on a radio at all** | SIGNAL, DIGITAL and SERIAL |
 | **Simulated radios only** | The apps marked 🧪, the CPS's **Flash firmware** and **Back up factory radio** buttons, and its writes other than installing apps |
 | **Not measured** | **Transmit power.** Check it into a dummy load before using it on the air |

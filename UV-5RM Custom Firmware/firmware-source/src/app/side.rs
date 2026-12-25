@@ -96,6 +96,12 @@ impl Side {
         self.cfg.power = power_from_raw(vfo.tx_power);
         self.cfg.subaudio_tx = subaudio_from_code(vfo.tx_dcs_cts_num);
         self.cfg.subaudio_rx = subaudio_from_code(vfo.rx_dcs_cts_num);
+        self.back_up_vfo();
+        self.refresh_cfg_freqs();
+    }
+
+    /// Remembers the VFO before a channel takes its place.
+    pub fn back_up_vfo(&mut self) {
         self.vfo_backup = VfoBackup {
             rx_freq_hz: self.rx_freq_hz,
             freq_dir: self.freq_dir,
@@ -108,21 +114,25 @@ impl Side {
             scramble: self.scramble,
             busy_lock: self.busy_lock,
         };
-        self.refresh_cfg_freqs();
     }
 
-    pub fn to_vfo_bytes(&self) -> [u8; addr::VFO_SIZE as usize] {
+    /// While a channel is shown, this is the VFO behind it, not the channel.
+    pub fn to_vfo_bytes(&mut self) -> [u8; addr::VFO_SIZE as usize] {
+        if self.vfo_chan == ChVfoMode::Vfo {
+            self.back_up_vfo();
+        }
+        let b = &self.vfo_backup;
         let mut vfo =
             flash_map::VfoMode::from_bytes(&[0u8; addr::VFO_SIZE as usize]);
-        vfo.set_freq_deci_hz(self.rx_freq_hz / 10);
-        vfo.set_offset_deci_hz(self.offset_hz / 10);
-        vfo.set_wide_narrow(!self.cfg.wide_band);
-        vfo.tx_power = power_to_raw(self.cfg.power);
-        vfo.rx_dcs_cts_num = subaudio_to_code(self.cfg.subaudio_rx);
-        vfo.tx_dcs_cts_num = subaudio_to_code(self.cfg.subaudio_tx);
-        vfo.set_freq_dir(self.freq_dir);
-        vfo.set_ani_target(self.ani_target);
-        vfo.set_scramble_busy(self.scramble, self.busy_lock);
+        vfo.set_freq_deci_hz(b.rx_freq_hz / 10);
+        vfo.set_offset_deci_hz(b.offset_hz / 10);
+        vfo.set_wide_narrow(!b.wide_band);
+        vfo.tx_power = power_to_raw(b.power);
+        vfo.rx_dcs_cts_num = subaudio_to_code(b.subaudio_rx);
+        vfo.tx_dcs_cts_num = subaudio_to_code(b.subaudio_tx);
+        vfo.set_freq_dir(b.freq_dir);
+        vfo.set_ani_target(b.ani_target);
+        vfo.set_scramble_busy(b.scramble, b.busy_lock);
         vfo.to_bytes()
     }
 
@@ -141,6 +151,8 @@ impl Side {
         self.ani_target = backup.ani_target;
         self.scramble = backup.scramble;
         self.busy_lock = backup.busy_lock;
+        // The channel's, AM on the airband, would stop PTT from working here.
+        self.cfg.modulation = modulation_for(self.rx_freq_hz);
         self.refresh_cfg_freqs();
     }
 

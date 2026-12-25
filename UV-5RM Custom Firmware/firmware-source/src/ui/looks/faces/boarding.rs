@@ -85,7 +85,9 @@ fn stub(lcd: &mut impl Lcd, app: &app::App, v: &View, x: i32, y: i32, w: i32) {
         if v.snap.dual_standby {
             big(lcd, s.as_str(), x + 11, y, w - 11, 11, 14, 2, Left, (t.bg, bg));
         } else {
-            cell(lcd, s.as_str(), x + 12, y + 2, w - 12, Left, (blend(t.text, t.bg, 10), bg));
+            // The large letters it had with dual watch on are taller.
+            fill(lcd, x + 11, y, w - 11, 14, bg);
+            text(lcd, &s.as_str()[..s.as_str().len().min((w as usize - 12) / 6)], x + 12, y + 2, blend(t.text, t.bg, 10));
         }
     }
 }

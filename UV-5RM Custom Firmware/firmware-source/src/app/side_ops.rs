@@ -3,7 +3,6 @@ use cortex_m::peripheral::SYST;
 
 use crate::device::radio::{FreqRanges, Modulation, Power};
 
-use super::side;
 use super::{App, ChVfoMode, MAX_CHANNEL_NUM, NO_CHANNELS_HOLD_TICKS};
 
 pub(super) fn push_watching_config(app: &mut App) {
@@ -112,18 +111,7 @@ pub(super) fn toggle_vfo_channel(app: &mut App, syst: &mut SYST) {
     let s = &mut app.sides[app.master];
     match s.vfo_chan {
         ChVfoMode::Vfo => {
-            s.vfo_backup = side::VfoBackup {
-                rx_freq_hz: s.rx_freq_hz,
-                freq_dir: s.freq_dir,
-                offset_hz: s.offset_hz,
-                wide_band: s.cfg.wide_band,
-                power: s.cfg.power,
-                subaudio_tx: s.cfg.subaudio_tx,
-                subaudio_rx: s.cfg.subaudio_rx,
-                ani_target: s.ani_target,
-                scramble: s.scramble,
-                busy_lock: s.busy_lock,
-            };
+            s.back_up_vfo();
             let num = s.channel_num;
             let num = if app.storage.is_channel_empty(num) || !modes::contains(app.chan_mode, num) {
                 find_programmed_channel(app, num, true)

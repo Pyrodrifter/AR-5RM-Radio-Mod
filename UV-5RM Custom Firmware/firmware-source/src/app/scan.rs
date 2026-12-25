@@ -123,6 +123,10 @@ fn hop(app: &mut App, syst: &mut SYST) {
                 s.rx_freq_hz = lo;
             }
             s.rx_freq_hz = wrap_freq(s.rx_freq_hz, step_hz, up, lo, hi);
+            // The chip can't tune between its two ranges: on to the next one.
+            if (560_000_001..740_000_000).contains(&s.rx_freq_hz) {
+                s.rx_freq_hz = if up { 740_000_000 } else { 560_000_000 };
+            }
             s.auto_modulation();
             s.refresh_cfg_freqs();
         }
