@@ -1,13 +1,13 @@
 {
   "format": "ar-5rm-updates-v1",
-  "version": "0.3.0",
-  "date": "2026-12-23",
-  "notes": "24 more UIs with menus of their own, and four color schemes for each of the 30 UIs. The baseline firmware and the apps are the same as in v0.2.3.",
+  "version": "0.3.1",
+  "date": "2026-12-24",
+  "notes": "Cleaner airband audio and faster scanning, in the baseline and all 30 UIs. SSTV and MORSE now transmit on Low power, as they say.",
   "firmware": {
     "name": "AR-5RM NRF baseline",
     "path": "AR-5RM Firmware/AR-5RM_NRF_BASELINE.BF",
-    "size": 60652,
-    "sha256": "2b06c88361992a009f52ab4298a642ea01e09e3625df5350fd5e6fdc8796daf5"
+    "size": 61068,
+    "sha256": "11cd0425dfe0f5b278ffe9c0c1b2d935a4785439329f4aefc97e21efe615f940"
   },
   "apps": [
     {
@@ -38,7 +38,7 @@
       "name": "BAND SWEEP",
       "path": "UV-5RM Custom Firmware/apps/bandsweep.app",
       "size": 6864,
-      "sha256": "6d4ff63fae730ffc8cec4c2fc7437a462cdc76a0eecebaa92ca0c66aff458ee0"
+      "sha256": "06ab02855c55612816e9f7e86b99cda55120d33e550ce11e7d70d2002f2b0a59"
     },
     {
       "name": "BOARD GAMES",
@@ -73,8 +73,8 @@
     {
       "name": "FOX HUNT",
       "path": "UV-5RM Custom Firmware/apps/foxhunt.app",
-      "size": 5240,
-      "sha256": "86684cef74421ec62eba98329a0bd72493d0fd434d94e47380544bf50367cfe7"
+      "size": 5244,
+      "sha256": "6a72023e6600a4d3f53c320dc2c0e958ce0b81a04bd6e6a88d3606c6ede08d50"
     },
     {
       "name": "FUN BOX",
@@ -110,7 +110,7 @@
       "name": "MORSE",
       "path": "UV-5RM Custom Firmware/apps/morse.app",
       "size": 10940,
-      "sha256": "cfeca895f74446a215609102154cc71b2566cf8bb368389c8306db3737a5a325"
+      "sha256": "370dda7ac22ad27a94355e9105990516ec30c4d31d737cd087842be8498d5231"
     },
     {
       "name": "PUZZLES",
@@ -128,7 +128,7 @@
       "name": "RADIO WATCH",
       "path": "UV-5RM Custom Firmware/apps/radio watch.app",
       "size": 4772,
-      "sha256": "0c9b43593e520aee0fd4e017bbac8abc02b3be6ca2de53c6cbdef6b6bdbe2e91"
+      "sha256": "b394d4d1d977761ebd36f5a65d4052c938fa74718442c7af5b6caeb3dc93d0e2"
     },
     {
       "name": "RPT FINDER",
@@ -140,7 +140,7 @@
       "name": "RX TOOLS",
       "path": "UV-5RM Custom Firmware/apps/rx tools.app",
       "size": 29987,
-      "sha256": "2c6d7668bcafe9173f599d4d05a5d72a092c2591153951289901a2c83ca7cdb4"
+      "sha256": "a4661f28f542f39547e61d6ae27044e6eb7c0278322be91353dab83391230181"
     },
     {
       "name": "SATELLITE RX",
@@ -181,8 +181,8 @@
     {
       "name": "SIGNAL GRAPH",
       "path": "UV-5RM Custom Firmware/apps/signal graph.app",
-      "size": 2464,
-      "sha256": "f742337fe668232e0e013d9c02e5bf20f571dcaedbe03e4c5125361a50300bbc"
+      "size": 2468,
+      "sha256": "340b3e13e95ed581594ed20f200c604d71f2ccc0f6bc4f7f4571c54564f13c07"
     },
     {
       "name": "SPECTRUM",
@@ -193,8 +193,8 @@
     {
       "name": "SSTV",
       "path": "UV-5RM Custom Firmware/apps/sstv.app",
-      "size": 6144,
-      "sha256": "f66b63f74082ae3789ce9a04df57bae6590c3161796023c0003947cc6867ed0b"
+      "size": 6148,
+      "sha256": "ca49922ba36f0c516cdb0dabca9f690293b69f87f3a38094159dc4123af16ca4"
     },
     {
       "name": "TEXT",
