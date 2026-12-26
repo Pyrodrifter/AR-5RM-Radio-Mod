@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-All of these are in the [CPS](CPS.md).
+All of these are in the [CPS](https://github.com/Pyrodrifter/Radio-Mod-CPS).
 
 ## UIs
 
