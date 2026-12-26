@@ -16,10 +16,10 @@ Radios that look identical can have different chips. Check the hardware identifi
 | `5RHNRF` v0.21 or v0.22, on an AR-5RM | [Install on AR-5RM NRF](#install-on-ar-5rm-nrf) |
 | `5RHNRF` v0.17, on an AR-5RM | A user reports that receive and transmit work. We haven't tested it ourselves. [Install on AR-5RM NRF](#install-on-ar-5rm-nrf) |
 | `5RHNRF` on a UV-5RM PLUS | Use the [PLUS firmware](https://github.com/jakegarrett13-afk/UV-5RM-PLUS-Radio-Mod), not this one |
-| `5RHNRFB-YP07` | [Legacy UV-5RM installation](#legacy-uv-5rm-installation) |
+| `5RHNRFB-YP07` | [Legacy UV-5RM installation](#legacy-uv-5rm-installation), or the [YP07 test version](https://github.com/Pyrodrifter/AR-5RM-Radio-Mod/tree/yp07/YP07%20Firmware) of this firmware, which nobody has run on a real radio yet |
 | `UV25NRF` | Use the [UV-25 firmware](https://github.com/jakegarrett13-afk/UV-25-Radio-Mod) |
 | `UV21NRF` | Use the [UV-21R firmware](https://github.com/Pyrodrifter/UV-21R-Radio-Mod) |
-| Other identifiers | See [Supported radios](CPS.md#supported-radios-and-firmware). Anything not listed is unverified. |
+| Other identifiers | See [Supported radios](https://github.com/Pyrodrifter/Radio-Mod-CPS/blob/main/docs/GUIDE.md#supported-radios-and-firmware). Anything not listed is unverified. |
 
 ### About the AR-5RM NRF build
 
@@ -68,54 +68,16 @@ Run them from the `UV-5RM Custom Firmware` folder.
 
 ### With the CPS
 
-**1. Back up a radio that still has factory firmware.** Turn it on normally, choose
-**AR-5RM**, open **Apps & firmware** and select **Back up factory radio**. It saves the channels,
-settings and calibration, and changes nothing on the radio. The button is new and has only been tested against simulated radios. If it fails, use the two
-`radio_read.py` commands [below](#with-the-command-line). If the radio already runs this project's firmware, connect
-with the CPS and use **Save CSV** on the Channels page.
-
-**2. Check the hardware ID.** Hold **8** while turning the radio on. It must read `5RHNRF`,
-and the radio must be an AR-5RM. Then turn it off.
-
-**3. Choose the firmware.** Open the [CPS](../AR-5RM_CPS.html), choose **AR-5RM** at the top and
-open **Apps & firmware**. The baseline is already chosen. Select **Use** for an older one.
-
-![The Firmware section with the AR-5RM baseline chosen and the flashing steps](screenshots/cps-install.png)
-
-**4. Put the radio in flash mode.** With the cable connected, hold both small side buttons
-next to PTT, not PTT itself, and turn the radio on. The screen stays black.
-
-**5. Flash it.** Tick the box, select **Flash firmware** and choose the cable's port. It takes
-under a minute. Don't touch the radio or the cable until it's done. If it stops partway, go
-back to step 4 and flash again.
-
-**6. Add apps.** When the radio shows its normal screen, select **Read slots**. Choose an app
-for each slot, or select **Standard nine**, then select **Write apps**. SETTINGS is always
-installed: its slot can be updated but not emptied or given to another app. The CPS saves a
-backup of every slot it changes.
-
-![Choosing an app for each of the nine slots](screenshots/cps-apps.png)
-
-**7. Make it yours.** Load channels on **Channels**, pick four themes on **Appearance**, and
-choose a tune on **Startup tone**. Each page has its own read and write buttons.
-
-![The Startup tone page with a tune loaded](screenshots/cps-tone.png)
+The [setup steps](https://github.com/Pyrodrifter/Radio-Mod-CPS#set-up-your-radio) in BaoForge cover all of it: backup, flash mode, flashing, apps and
+[what to do if something goes wrong](https://github.com/Pyrodrifter/Radio-Mod-CPS#if-something-goes-wrong). Choose **AR-5RM** at the top.
 
 > [!NOTE]
 > The **Flash firmware** button doesn't depend on the firmware in the radio, because it talks to the bootloader. It has
-> flashed a real UV-21R, but not a real AR-5RM yet. The command-line steps below have.
+> flashed a real UV-21R, but not a real AR-5RM yet. The command-line steps below have. **Back up factory radio** has only been
+> tested against simulated radios. If it fails, use the two `radio_read.py` commands below.
 
 The apps in this repository match the baseline firmware. On the two older files they
 always use the Night Ops colors.
-
-#### If something goes wrong
-
-| Problem | Try this |
-|---|---|
-| The CPS finds no radio | Turn the radio on to its normal screen, push the plug in fully, and close other programs that use the port. |
-| No serial port is listed | Check that the cable's driver is installed, and use Chrome or Edge. |
-| Flashing doesn't start | The screen must be black. Turn the radio off and repeat step 4, holding both side buttons before you turn it on. |
-| `TX PROHIBITED` when you press PTT | In the SETTINGS app, set `TXINH` to `OFF`. Firmware up to and including v0.2.1 sets it back to `ON` at every start. From v0.2.2 it stays as you left it. If it still says so, the frequency is outside the [transmit limits](../README.md#transmit-limits), or the radio has no factory power calibration for it. |
 
 ### With the command line
 

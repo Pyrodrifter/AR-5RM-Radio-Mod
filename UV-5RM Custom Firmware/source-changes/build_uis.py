@@ -2,10 +2,11 @@
 
   py source-changes/build_uis.py [--work C:/t/uis]
 
-Writes "AR-5RM Firmware/AR-5RM_UI_<NAME>.BF", ui_shots.json for build_cps.py, and
+Writes "AR-5RM Firmware/AR-5RM_UI_<NAME>.BF", ui_shots.json for BaoForge, and
 docs/screenshots/ui/<name>.png. The current UI has to come out as CURRENT, the build that
 runs on a radio; the others are the same firmware with other files from src/ui/looks.
-Needs Rust 1.99.1, Python's Pillow, and a short --work path on Windows.
+Needs Rust 1.99.1, Python's Pillow, a short --work path on Windows, and BaoForge.html from
+https://github.com/Pyrodrifter/Radio-Mod-CPS. Set BAOFORGE to it if that project isn't next to this one.
 """
 import argparse
 import base64
@@ -27,6 +28,8 @@ import wrap_bf
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE.parent / "firmware-source"
 OUT = HERE.parent.parent / "AR-5RM Firmware"
+# The CPS, for its themes. By default from a checkout next to this one.
+BAOFORGE = Path(os.environ.get("BAOFORGE") or HERE.parents[2] / "Radio-Mod-CPS/BaoForge.html")
 DOCS = HERE.parent.parent / "docs/screenshots/ui"
 # The current UI as it runs on a real radio: v0.3.1, the same file as the baseline.
 CURRENT = "11cd0425dfe0f5b278ffe9c0c1b2d935a4785439329f4aefc97e21efe615f940"
@@ -75,7 +78,7 @@ def blend(a, b, k):
 
 def theme_library():
     """The CPS's own themes, as RGB565."""
-    page = (HERE.parent.parent / "AR-5RM_CPS.html").read_text(encoding="utf-8")
+    page = BAOFORGE.read_text(encoding="utf-8")
     page = page.split("const THEME_LIBRARY = [")[1].split("\n];")[0]
     signals = {"ok": (92, 200, 96), "warn": (240, 180, 48), "alert": (232, 72, 56)}
     themes = {}

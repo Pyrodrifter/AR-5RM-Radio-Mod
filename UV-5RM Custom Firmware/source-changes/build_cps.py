@@ -1,7 +1,7 @@
 """Build the offline Custom CPS page from the shared uploader template.
 
 This is the old builder. The CPS is now made in https://github.com/Pyrodrifter/Radio-Mod-CPS,
-and running this replaces AR-5RM_CPS.html with an older version of it.
+and running this makes an AR-5RM_CPS.html from before that. It is kept for reference only.
 """
 
 import base64

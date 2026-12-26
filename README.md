@@ -48,7 +48,7 @@ the screen. **`5RHNRF` v0.21 or v0.22 on an AR-5RM is the right one.** A user re
 | `5RHNRF` v0.21 or v0.22, on an AR-5RM | This is the right project |
 | `5RHNRF` v0.17, on an AR-5RM | A user reports that receive and transmit work. We haven't tested it ourselves |
 | `5RHNRF` on a UV-5RM PLUS | Use the [PLUS firmware](https://github.com/jakegarrett13-afk/UV-5RM-PLUS-Radio-Mod), not this one |
-| `5RHNRFB-YP07` | Use the [UV-5RM firmware](https://github.com/jakegarrett13-afk/UV-5RM-Radio-Mod) |
+| `5RHNRFB-YP07` | Use the [UV-5RM firmware](https://github.com/jakegarrett13-afk/UV-5RM-Radio-Mod), or try the [YP07 test version](https://github.com/Pyrodrifter/AR-5RM-Radio-Mod/tree/yp07/YP07%20Firmware) of this one. **Nobody has run the test version on a real radio yet** |
 | `UV21NRF` | Use the [UV-21R firmware](https://github.com/Pyrodrifter/UV-21R-Radio-Mod) |
 | `UV25NRF` | Use the [UV-25 firmware](https://github.com/jakegarrett13-afk/UV-25-Radio-Mod) |
 | Anything else | Don't flash it |
@@ -61,22 +61,20 @@ the screen. **`5RHNRF` v0.21 or v0.22 on an AR-5RM is the right one.** A user re
 
 ## Install
 
-You need a Baofeng programming cable and a PC with Chrome or Edge. You can start from the factory firmware.
+You need a Baofeng programming cable and a PC. Everything is done with **BaoForge**, one program for all these radios. It
+includes this firmware, all 30 UIs and the apps, and you can start from the factory firmware.
 
-1. **Get the CPS:** open [AR-5RM_CPS.html](AR-5RM_CPS.html), select **Download raw file** at the top right, then open the file. Choose **AR-5RM** at the top.
-2. **Back up:** on factory firmware, turn the radio on normally, open **Apps & firmware** and select **Back up factory radio**. It saves the channels and calibration, not the firmware.
-3. **Choose the firmware:** the Reticle look is already chosen, or select **Use this UI** under another one.
-4. **Flash mode:** plug in the cable, hold both small side buttons, not PTT, and turn the radio on. The screen stays black.
-5. **Flash:** tick the box, select **Flash firmware** and choose the cable's port. Don't touch the radio until it's done.
-6. **Add the apps:** on the normal screen, select **Read slots**, then **Standard nine** or your own choice, then **Write apps**.
+1. **Get it:** [download BaoForge](https://github.com/Pyrodrifter/Radio-Mod-CPS/releases/latest/download/BaoForge.html) and open it in Chrome or Edge, or get the [Windows app](https://github.com/Pyrodrifter/Radio-Mod-CPS/releases/latest).
+2. **Choose AR-5RM** at the top.
+3. **Follow the [setup steps](https://github.com/Pyrodrifter/Radio-Mod-CPS#set-up-your-radio):** back up, choose a look, flash and add the apps.
 
-If flashing stops partway, repeat steps 4 and 5. For anything else, see the [full install guide](docs/INSTALL.md).
+**Flash mode on this radio:** plug in the cable, hold both small side buttons, not PTT, and turn it on. The screen stays black.
 
 <details>
 <summary><b>What has been tried on a real radio</b></summary>
 <br>
 
-- **Flashing from the CPS:** on a UV-21R, but not on an AR-5RM yet. The [command-line tool](docs/INSTALL.md#with-the-command-line) has flashed one, and both send the same data.
+- **Flashing from BaoForge:** on a UV-21R, but not on an AR-5RM yet. The [command-line tool](docs/INSTALL.md#with-the-command-line) has flashed one, and both send the same data.
 - **Back up factory radio:** only on simulated radios. If it fails, use [two Python commands](docs/INSTALL.md#with-the-command-line).
 
 </details>
@@ -136,15 +134,15 @@ any message it receives. Read [Before you transmit](docs/USING.md#before-you-tra
 <div align="center">
 <a href="docs/INSTALL.md"><img src="docs/screenshots/card-install.png" width="32%" alt="Installing: full steps, command line and troubleshooting"></a>
 <a href="docs/USING.md"><img src="docs/screenshots/card-using.png" width="32%" alt="Using the radio: keys, channel groups, FM and TEXT"></a>
-<a href="docs/CPS.md"><img src="docs/screenshots/card-cps.png" width="32%" alt="The CPS: every page, and the other radios it works with"></a>
+<a href="https://github.com/Pyrodrifter/Radio-Mod-CPS/blob/main/docs/GUIDE.md"><img src="docs/screenshots/card-cps.png" width="32%" alt="The CPS: every page, and the other radios it works with"></a>
 <a href="docs/APPS.md"><img src="docs/screenshots/card-apps.png" width="32%" alt="Every app and game, with pictures"></a>
 <a href="docs/LOOKS.md"><img src="docs/screenshots/card-looks.png" width="32%" alt="UIs, themes and startup art"></a>
 <a href="docs/TESTED.md"><img src="docs/screenshots/card-tested.png" width="32%" alt="What has been tested"></a>
 </div>
 
-[Install](docs/INSTALL.md) · [Using it](docs/USING.md) · [The CPS](docs/CPS.md) · [Apps and games](docs/APPS.md) · [Looks](docs/LOOKS.md) · [What has been tested](docs/TESTED.md) · [Building from source](docs/BUILDING.md)
+[Install](docs/INSTALL.md) · [Using it](docs/USING.md) · [The CPS](https://github.com/Pyrodrifter/Radio-Mod-CPS/blob/main/docs/GUIDE.md) · [Apps and games](docs/APPS.md) · [Looks](docs/LOOKS.md) · [What has been tested](docs/TESTED.md) · [Building from source](docs/BUILDING.md)
 
-The CPS is called [BaoForge](https://github.com/Pyrodrifter/Radio-Mod-CPS). It [works with other radios too](docs/CPS.md#supported-radios-and-firmware), and there's a Windows app.
+The CPS is called [BaoForge](https://github.com/Pyrodrifter/Radio-Mod-CPS). It [works with other radios too](https://github.com/Pyrodrifter/Radio-Mod-CPS#radios), and there's a Windows app.
 
 ## Credits and license
 
