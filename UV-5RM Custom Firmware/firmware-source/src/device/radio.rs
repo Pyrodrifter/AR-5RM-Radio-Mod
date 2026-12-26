@@ -827,7 +827,7 @@ impl<'a> Radio<'a> {
         syst: &mut SYST,
         debounce_ticks: u8,
     ) -> bool {
-        let am = cfg!(feature = "ar5rm-nrf")
+        let am = cfg!(rf4819)
             && self.cfg.modulation == Modulation::Am;
         if self.am_riding {
             self.ride_am_gain(syst);
@@ -849,13 +849,13 @@ impl<'a> Radio<'a> {
             return false;
         }
 
-        #[cfg(feature = "ar5rm-nrf")]
+        #[cfg(rf4819)]
         let rssi_open = if am {
             self.fd6818.am_squelch_open(syst, self.sql_level, self.rssi_open)
         } else {
             self.fd6818.squelch_open(syst)
         };
-        #[cfg(not(feature = "ar5rm-nrf"))]
+        #[cfg(not(rf4819))]
         let rssi_open = self.fd6818.squelch_open(syst);
 
         // Deep AM modulation can look like noise for a moment, and a cut there is
@@ -1006,8 +1006,9 @@ impl<'a> Radio<'a> {
             self.profile_when = when;
             self.fd6818.swap_profile(syst, &mut self.profile[4..], when);
         }
-        // On, unless a saved profile says otherwise.
-        if when == 2 && (!self.profile_on || self.profile[1] & 1 != 0) {
+        // On, unless a saved profile says otherwise. The gain steps are the FD6818's;
+        // the FD6818B has its own gain control for AM (`RXAGC_5_AM`).
+        if cfg!(rf4819) && when == 2 && (!self.profile_on || self.profile[1] & 1 != 0) {
             self.am_riding = true;
             self.fd6818.set_agc_fix(syst, Some(0));
             self.set_am_step(syst, 0);
@@ -1156,9 +1157,9 @@ impl<'a> Radio<'a> {
         self.fd6818.set_tx_band(syst);
         // The synthesizer settles before there is any power.
         delay::ms(syst, 2);
-        #[cfg(not(feature = "ar5rm-nrf"))]
+        #[cfg(not(rf4819))]
         self.fd6818.pa_enable(syst, self.cfg.power);
-        #[cfg(feature = "ar5rm-nrf")]
+        #[cfg(rf4819)]
         self.fd6818.pa_enable(syst, self.cfg.tx_freq_hz, self.cfg.power);
         self.tx_state = true;
         true

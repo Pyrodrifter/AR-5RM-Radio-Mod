@@ -264,8 +264,9 @@ fn main() -> ! {
 
     let mut rfic = Fd6818::new(&dp.gpioa, &dp.gpioc);
     let chip_id = rfic.chip_id(&mut cp.SYST);
+    // Another chip needs another build: stop before it is set up wrong.
     #[cfg(feature = "ar5rm-nrf")]
-    if chip_id != 0x4819 {
+    if chip_id != (if cfg!(rf4819) { 0x4819 } else { 0x4829 }) {
         hal::uart::write_bytes(b"RFIC ID\r\n");
         loop {
             cortex_m::asm::wfi();
