@@ -16,7 +16,7 @@ Radios that look identical can have different chips. Check the hardware identifi
 | `5RHNRF` v0.21 or v0.22, on an AR-5RM | [Install on AR-5RM NRF](#install-on-ar-5rm-nrf) |
 | `5RHNRF` v0.17, on an AR-5RM | A user reports that receive and transmit work. We haven't tested it ourselves. [Install on AR-5RM NRF](#install-on-ar-5rm-nrf) |
 | `5RHNRF` on a UV-5RM PLUS | Use the [PLUS firmware](https://github.com/jakegarrett13-afk/UV-5RM-PLUS-Radio-Mod), not this one |
-| `5RHNRFB-YP07` | [Legacy UV-5RM installation](#legacy-uv-5rm-installation) |
+| `5RHNRFB-YP07` | [Legacy UV-5RM installation](#legacy-uv-5rm-installation), or the [YP07 test version](https://github.com/Pyrodrifter/AR-5RM-Radio-Mod/tree/yp07/YP07%20Firmware) of this firmware, which nobody has run on a real radio yet |
 | `UV25NRF` | Use the [UV-25 firmware](https://github.com/jakegarrett13-afk/UV-25-Radio-Mod) |
 | `UV21NRF` | Use the [UV-21R firmware](https://github.com/Pyrodrifter/UV-21R-Radio-Mod) |
 | Other identifiers | See [Supported radios](CPS.md#supported-radios-and-firmware). Anything not listed is unverified. |
