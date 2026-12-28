@@ -54,4 +54,4 @@ Check that the picture is the right way up, and that the knob turns the radio of
 on **Low into a dummy load**. Change a setting, turn the radio off and on, and see if it was kept. Then tell me how it went,
 good or bad, where you found this link.
 
-`SHA256.txt` lists the checksums. The source is on this branch; build it with the `uv25` feature.
+`SHA256.txt` lists the checksums. The source is in this repository; build it with the `uv25` feature.
