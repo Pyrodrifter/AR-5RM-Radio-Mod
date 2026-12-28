@@ -44,4 +44,4 @@ Coming from Kestrel? Empty its app slots 10 to 16 first. This firmware keeps its
 First receive on VHF and UHF and listen to an airband channel. Then press PTT on **Low into a dummy load**, and check Mid and
 High with a power meter. Then tell me how it went, good or bad, where you found this link.
 
-`SHA256.txt` lists the checksums. The source is on this branch; build it with the `yp07` feature.
+`SHA256.txt` lists the checksums. The source is in this repository; build it with the `yp07` feature.
