@@ -79,6 +79,12 @@ pub fn s_meter_over_s9_of(dbm: i32) -> i32 {
 
 pub const BATTERY_CAL_REFERENCE_CV: u16 = 760;
 
+/// Bars for a two-cell lithium battery: 8.4 V full, about 75, 50, 20 and 5 %
+/// left at these steps. The radio's own table asks 8.9 V for the last bar.
+fn bars_at(cv: u16) -> u8 {
+    [690, 730, 760, 780].iter().filter(|&&step| cv >= step).count() as u8
+}
+
 const VOX_THRESHOLD_TABLE: [u8; 11] =
     [127, 52, 62, 72, 84, 95, 106, 117, 125, 132, 140];
 const VOX_TX_HYSTERESIS: u8 = 8;
@@ -168,10 +174,13 @@ pub struct App<'a> {
     /// `None` the rest of the time (normal standby display).
     dtmf_dial: Option<DigitInput<DTMF_DIAL_MAX_DIGITS>>,
 
-    battery_cal: [u8; addr::DEV_BATT_LEN],
     battery_bars: u8,
     battery_samples: [u16; 4],
     battery_sample_idx: usize,
+    battery_sum: u32,
+    battery_count: u8,
+    /// The reading on the screen, held still until the battery really changes.
+    battery_shown: u16,
 
     rssi_raw: u8,
     mic_level: u8,
@@ -216,7 +225,6 @@ impl<'a> App<'a> {
         let settings = storage
             .load_settings()
             .unwrap_or(flash_map::Settings::DEFAULT);
-        let battery_cal = storage.read_battery_calibration();
 
         let mut sides = [
             side::Side {
@@ -370,10 +378,12 @@ impl<'a> App<'a> {
             blink_phase: 0,
             ani_target_override: None,
             dtmf_dial: None,
-            battery_cal,
             battery_bars: 4,
             battery_samples: [0; 4],
             battery_sample_idx: 0,
+            battery_sum: 0,
+            battery_count: 0,
+            battery_shown: 0,
             rssi_raw: 0,
             mic_level: 0,
             channel_display_mode: channel_display_mode_from_u8(
@@ -781,27 +791,34 @@ impl<'a> App<'a> {
     }
 
     // battery
+    /// Every 10 ms. A single reading is noisy, and sending pulls the battery
+    /// down for a moment, so the screen gets the average of 1.3 s of not sending.
     pub fn poll_battery(&mut self) {
         let raw12 = self.radio.read_battery_raw();
-
-        // Ring buffer write
         self.battery_samples[self.battery_sample_idx] = raw12;
         self.battery_sample_idx = (self.battery_sample_idx + 1) & 3; // wrap at 4
 
-        // Bars still use the instantaneous 8-bit sample for responsiveness
-        let raw = (raw12 >> 4) as u8;
-        let t = &self.battery_cal;
-        self.battery_bars = if raw > t[5] {
-            4
-        } else if raw > t[4] {
-            3
-        } else if raw > t[3] {
-            2
-        } else if raw > t[2] {
-            1
-        } else {
-            0
-        };
+        if self.is_transmitting() {
+            self.battery_sum = 0;
+            self.battery_count = 0;
+            return;
+        }
+        self.battery_sum += raw12 as u32;
+        self.battery_count += 1;
+        if self.battery_count < 128 {
+            return;
+        }
+        let raw = (self.battery_sum / 128) as u16;
+        self.battery_sum = 0;
+        self.battery_count = 0;
+
+        // Only a change of 0.05 V that also changes the tenths on the screen.
+        if raw.abs_diff(self.battery_shown) >= 17 && self.battery_cv(raw) / 10 != self.battery_voltage_cv() / 10 {
+            self.battery_shown = raw;
+        }
+        // A bar comes back only 0.1 V above where it went out.
+        let cv = self.battery_voltage_cv();
+        self.battery_bars = self.battery_bars.clamp(bars_at(cv.saturating_sub(10)), bars_at(cv));
     }
 
     pub fn init_battery_samples(&mut self) {
@@ -809,19 +826,8 @@ impl<'a> App<'a> {
             self.battery_samples[i] = self.radio.read_battery_raw();
         }
         self.battery_sample_idx = 0;
-        let raw = (self.battery_samples[3] >> 4) as u8;
-        let t = &self.battery_cal;
-        self.battery_bars = if raw > t[5] {
-            4
-        } else if raw > t[4] {
-            3
-        } else if raw > t[3] {
-            2
-        } else if raw > t[2] {
-            1
-        } else {
-            0
-        };
+        self.battery_shown = self.battery_raw12_avg();
+        self.battery_bars = bars_at(self.battery_voltage_cv());
     }
 
     pub fn battery_raw12_avg(&self) -> u16 {
@@ -834,7 +840,11 @@ impl<'a> App<'a> {
     }
 
     pub fn battery_voltage_cv(&self) -> u16 {
-        (self.battery_raw12_avg() as u32 * BATTERY_CAL_REFERENCE_CV as u32
+        self.battery_cv(self.battery_shown)
+    }
+
+    fn battery_cv(&self, raw12: u16) -> u16 {
+        (raw12 as u32 * BATTERY_CAL_REFERENCE_CV as u32
             / self.settings.battery_cal_raw.max(1) as u32) as u16
     }
 
