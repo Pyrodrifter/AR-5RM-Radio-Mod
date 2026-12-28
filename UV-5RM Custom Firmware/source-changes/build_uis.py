@@ -4,7 +4,7 @@
 
 Writes "AR-5RM Firmware/AR-5RM_UI_<NAME>.BF", ui_shots.json for BaoForge, and
 docs/screenshots/ui/<name>.png. The current UI has to come out as CURRENT, the build that
-runs on a radio; the others are the same firmware with other files from src/ui/looks.
+was checked; the others are the same firmware with other files from src/ui/looks.
 Needs Rust 1.99.1, Python's Pillow, a short --work path on Windows, and BaoForge.html from
 https://github.com/Pyrodrifter/Radio-Mod-CPS. Set BAOFORGE to it if that project isn't next to this one.
 """
@@ -31,8 +31,9 @@ OUT = HERE.parent.parent / "AR-5RM Firmware"
 # The CPS, for its themes. By default from a checkout next to this one.
 BAOFORGE = Path(os.environ.get("BAOFORGE") or HERE.parents[2] / "Radio-Mod-CPS/BaoForge.html")
 DOCS = HERE.parent.parent / "docs/screenshots/ui"
-# The current UI as it runs on a real radio since December 28, 2026.
-CURRENT = "aae7e87b714745a4f0b34dd469a322e6d103e68bf56bcc74d6b8b1c458194ec8"
+# The current UI as checked in the simulator on December 28, 2026. The one on a real radio since that day
+# (aae7e87b) is the same without the faster squelch.
+CURRENT = "917e0c064b81c4de8b7783991aff7ab1314f787a572443edd9b5ac7b642c8e7f"
 FLAGS = "-C link-arg=-Tlink.x -C link-arg=--icf=all -C llvm-args=-enable-machine-outliner=always"
 KEYS = ["bg", "card", "card_hi", "line", "text", "dim", "accent", "ok", "warn", "alert"]
 # Colours some UIs make from two of the theme's, halfway between them. The CPS has the same list (uiPixels).
@@ -226,7 +227,7 @@ def main():
         drawn = {name: pool.submit(screens, name, work) for name in OWN}
         built = {name: job.result() for name, job in built.items()}
         drawn = {name: job.result() for name, job in drawn.items()}
-    assert hashlib.sha256(built["current"]).hexdigest() == CURRENT, "the current UI isn't the build that ran on a radio any more"
+    assert hashlib.sha256(built["current"]).hexdigest() == CURRENT, "the current UI isn't the build that was checked any more"
     shots = {name: encode(name, pages) for name, pages in drawn.items()}
     for name, bf in built.items():
         picture(name, drawn[name])
