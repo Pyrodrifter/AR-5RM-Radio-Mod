@@ -393,6 +393,8 @@ fn leave_app(app: &mut App, syst: &mut SYST) {
     // left their fixed AGC gain in place on the main screen until a restart,
     // where strong signals 12.5 kHz away came through (GitHub #14).
     app.radio_mut().set_agc_fix(syst, None);
+    let level = app.settings.sql_level;
+    app.radio_mut().set_sql_level(syst, level);
     app.load_signal_profile(syst);
     app.sync_watching_to_master(syst);
     app.reset_key_idle();
@@ -1326,12 +1328,7 @@ extern "C" fn api_save_master_vfo(freq_hz: u32, subaudio_code: u16) {
     let app = app_ref();
     let sub = subaudio_from_code(subaudio_code);
     let m = app.master_index();
-    let s = &mut app.sides[m];
-    s.vfo_chan = ChVfoMode::Vfo;
-    s.rx_freq_hz = freq_hz;
-    s.cfg.subaudio_rx = sub;
-    s.cfg.subaudio_tx = sub;
-    s.refresh_cfg_freqs();
+    app.sides[m].tune_vfo(freq_hz, sub);
     app.save_vfo();
 }
 

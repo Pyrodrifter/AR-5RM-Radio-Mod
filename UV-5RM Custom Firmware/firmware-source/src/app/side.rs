@@ -82,6 +82,22 @@ impl Side {
         }
     }
 
+    /// Makes this a plain simplex VFO on `hz`, with nothing left of the channel
+    /// or repeater shift that was here.
+    pub fn tune_vfo(&mut self, hz: u32, tone: SubAudio) {
+        self.vfo_chan = ChVfoMode::Vfo;
+        self.rx_only = false;
+        self.reversed = false;
+        self.name = [0; 12];
+        self.rx_freq_hz = hz;
+        self.freq_dir = 0;
+        self.offset_hz = 0;
+        self.cfg.subaudio_rx = tone;
+        self.cfg.subaudio_tx = tone;
+        self.auto_modulation();
+        self.refresh_cfg_freqs();
+    }
+
     pub fn load_vfo(&mut self, vfo: &flash_map::VfoMode) {
         self.vfo_chan = ChVfoMode::Vfo;
         self.rx_only = false;

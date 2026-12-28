@@ -18,6 +18,7 @@ fn resolve_ani_target(app: &mut App) -> Option<[u8; 3]> {
 
 pub(super) fn set_ptt(app: &mut App, syst: &mut SYST, pressed: bool) {
     app.draw_ticks = 60;
+    let part_time = app.power_save || app.dual_standby;
     app.note_power_save_activity(syst);
     app.note_backlight_activity();
     if pressed && !app.transmitting {
@@ -40,12 +41,20 @@ pub(super) fn set_ptt(app: &mut App, syst: &mut SYST, pressed: bool) {
             app.tx_prohibited = true;
             return;
         }
-        // With dual watch, somebody on the other side doesn't make this one busy.
-        if app.sides[app.master].busy_lock
-            && app.radio.rssi_open()
-            && (external || app.watching == app.master)
-        {
-            return;
+        if app.sides[app.master].busy_lock {
+            // Battery save and dual watch only listen here now and then, so the
+            // squelch may not have seen this channel yet: give it a moment to.
+            let known = app.watching == app.master && app.radio.rssi_open();
+            if part_time && !external && !known {
+                app.sync_watching_to_master(syst);
+                for _ in 0..8 {
+                    crate::hal::delay::ms(syst, 10);
+                    app.radio.poll_squelch(syst, 4);
+                }
+            }
+            if app.radio.rssi_open() {
+                return;
+            }
         }
 
         let (tx_freq_hz, power) = if external {
@@ -61,6 +70,7 @@ pub(super) fn set_ptt(app: &mut App, syst: &mut SYST, pressed: bool) {
             app.radio.set_subaudio_tx(s.cfg.subaudio_tx);
             app.radio.set_subaudio_rx(s.cfg.subaudio_rx);
             app.radio.set_modulation(s.cfg.modulation);
+            app.radio.set_wide_bandwidth(s.cfg.wide_band);
             app.radio.set_scramble_value(s.scramble);
             (tx_freq_hz, power)
         };

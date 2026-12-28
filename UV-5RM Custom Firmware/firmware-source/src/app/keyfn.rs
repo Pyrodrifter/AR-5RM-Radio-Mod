@@ -68,6 +68,17 @@ pub(super) fn from_u8(v: u8) -> KeyFunction {
 
 #[cfg_attr(feature = "ar5rm-nrf", inline(never))]
 pub(super) fn invoke(app: &mut App, syst: &mut SYST, func: KeyFunction) {
+    // Side keys still work under key lock, but no key could end a scan or
+    // close an app then, so those don't start.
+    let opens = match func {
+        #[cfg(feature = "ar5rm-nrf")]
+        KeyFunction::FmRadio => true,
+        KeyFunction::Scan | KeyFunction::OpenText => true,
+        _ => false,
+    };
+    if opens && app.key_lock {
+        return;
+    }
     match func {
         KeyFunction::None | KeyFunction::TxTone => {}
         KeyFunction::WideNarrow => app.toggle_wide_narrow(syst),
@@ -87,16 +98,12 @@ pub(super) fn invoke(app: &mut App, syst: &mut SYST, func: KeyFunction) {
             }
             app.save_settings();
         }
-        // Side keys still work under key lock, but an app's keys wouldn't, so
-        // opening one on a locked radio would leave no way to close it.
         KeyFunction::OpenText => {
-            if !app.key_lock {
-                #[cfg(feature = "ar5rm-nrf")]
-                overlay::enter_named(app, syst, "TEXT");
-                // UV-5RM has no flash for the lookup: TEXT is in menu slot 7.
-                #[cfg(not(feature = "ar5rm-nrf"))]
-                overlay::enter(app, syst, 7);
-            }
+            #[cfg(feature = "ar5rm-nrf")]
+            overlay::enter_named(app, syst, "TEXT");
+            // UV-5RM has no flash for the lookup: TEXT is in menu slot 7.
+            #[cfg(not(feature = "ar5rm-nrf"))]
+            overlay::enter(app, syst, 7);
         }
         KeyFunction::Scan => scan::enter(app, syst),
         KeyFunction::Power => app.toggle_power(syst),

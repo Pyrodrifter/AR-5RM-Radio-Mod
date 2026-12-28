@@ -516,7 +516,9 @@ impl<'a> App<'a> {
     }
 
     pub fn poll_power_save(&mut self, syst: &mut SYST) {
+        // The microphone is off while the chip sleeps, so VOX keeps it awake.
         if self.settings.save_level == 0
+            || self.settings.vox_switch
             || self.mode != Mode::Standby
             || self.transmitting
         {
@@ -708,7 +710,8 @@ impl<'a> App<'a> {
 
     // auto-lock
     fn reset_key_idle(&mut self) {
-        self.key_idle_ticks = self.settings.key_auto_lock as u16 * 50;
+        // In steps of 5 seconds.
+        self.key_idle_ticks = (self.settings.key_auto_lock as u16).saturating_mul(500);
     }
 
     pub fn poll_auto_lock(&mut self, syst: &mut SYST, rx_active: bool) {

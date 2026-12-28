@@ -24,6 +24,9 @@ const FM_REGION: WearLeveledRegion<FM_PAYLOAD_LEN> =
 const CHANNEL_STATE_REGION: WearLeveledRegion<8> =
     WearLeveledRegion::new(addr::SYSTEMRAN_ADDR, 16);
 
+/// In the rewrite log, with the number of the sector being rewritten.
+const REWRITING: u8 = 0x50;
+
 pub struct Storage<'a> {
     pub(crate) norflash: NorFlash<'a>,
     /// Bit `n` set = the channel-table sector `n` has already been erased
@@ -35,10 +38,12 @@ pub struct Storage<'a> {
 
 impl<'a> Storage<'a> {
     pub fn new(norflash: NorFlash<'a>) -> Self {
-        Storage {
+        let mut storage = Storage {
             norflash,
             channel_erased_mask: 0,
-        }
+        };
+        storage.finish_rmw();
+        storage
     }
 
     // settings
@@ -215,6 +220,42 @@ impl<'a> Storage<'a> {
         self.norflash.write_bytes(addr, channel);
     }
 
+    /// The first byte of the rewrite log that isn't 0: 0xFF if it is free, or
+    /// `REWRITING` plus the sector a power cut left half copied. The log is what
+    /// the first-boot marker leaves of its sector, a byte for each rewrite; that
+    /// sector is never erased, so after 4080 of them there is no more log.
+    fn rewrite_log(&mut self) -> (u32, u8) {
+        let mut addr = addr::FIRST_BOOT_MARKER_ADDR + 16;
+        while addr < addr::FIRST_BOOT_MARKER_ADDR + SECTOR_SIZE {
+            let mut part = [0u8; 16];
+            self.norflash.read_bytes(addr, &mut part);
+            if let Some(i) = part.iter().position(|&b| b != 0) {
+                return (addr + i as u32, part[i]);
+            }
+            addr += 16;
+        }
+        (addr, 0)
+    }
+
+    fn finish_rmw(&mut self) {
+        let (log, state) = self.rewrite_log();
+        if state != 0 && state != 0xFF {
+            if state & 0xF0 == REWRITING {
+                self.copy_back((state & 0x0F) as u32 * SECTOR_SIZE);
+            }
+            self.norflash.write_bytes(log, &[0]);
+        }
+    }
+
+    fn copy_back(&mut self, sector_addr: u32) {
+        self.norflash.erase_sector(sector_addr);
+        let mut page = [0u8; PAGE_SIZE];
+        for off in (0..SECTOR_SIZE).step_by(PAGE_SIZE) {
+            self.norflash.read_bytes(addr::RMW_SCRATCH_ADDR + off, &mut page);
+            self.norflash.write_bytes(sector_addr + off, &page);
+        }
+    }
+
     fn rmw_sector_record(&mut self, record_addr: u32, new_record: &[u8]) {
         let sector_addr = (record_addr / SECTOR_SIZE) * SECTOR_SIZE;
         let record_off = (record_addr - sector_addr) as usize;
@@ -240,13 +281,15 @@ impl<'a> Storage<'a> {
         }
 
         // Stage 2: erase the real sector, copy the staged (patched) content back.
-        self.norflash.erase_sector(sector_addr);
-        let mut off = 0usize;
-        while off < SECTOR_SIZE as usize {
-            self.norflash
-                .read_bytes(addr::RMW_SCRATCH_ADDR + off as u32, &mut page);
-            self.norflash.write_bytes(sector_addr + off as u32, &page);
-            off += PAGE_SIZE;
+        // It holds up to 128 channels, so the log says what to finish at the next
+        // start if the power goes off meanwhile.
+        let (log, state) = self.rewrite_log();
+        if state == 0xFF {
+            self.norflash.write_bytes(log, &[REWRITING | (sector_addr / SECTOR_SIZE) as u8]);
+        }
+        self.copy_back(sector_addr);
+        if state == 0xFF {
+            self.norflash.write_bytes(log, &[0]);
         }
     }
 
@@ -273,6 +316,8 @@ impl<'a> Storage<'a> {
 
     // factory reset
     pub fn factory_reset(&mut self) {
+        // First, or a copy left there would bring the settings back.
+        self.norflash.erase_sector(addr::RMW_SCRATCH_ADDR);
         self.norflash.erase_sector(addr::VFO_INFO_ADDR);
         self.norflash.erase_sector(addr::RADIO_IMFOS_ADDR);
         self.norflash.erase_sector(addr::SYSTEMRAN_ADDR);

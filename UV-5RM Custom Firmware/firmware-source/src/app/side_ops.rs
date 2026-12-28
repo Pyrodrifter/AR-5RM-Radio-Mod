@@ -13,6 +13,7 @@ pub(super) fn push_watching_config(app: &mut App) {
     app.radio.set_subaudio_tx(s.cfg.subaudio_tx);
     app.radio.set_subaudio_rx(s.cfg.subaudio_rx);
     app.radio.set_modulation(s.cfg.modulation);
+    app.radio.set_wide_bandwidth(s.cfg.wide_band);
     app.radio.set_scramble_value(s.scramble);
 }
 
@@ -33,14 +34,18 @@ pub(super) fn step(app: &mut App, syst: &mut SYST, up: bool) {
     match s.vfo_chan {
         ChVfoMode::Vfo => {
             let step_hz = s.step_deci_hz() * 10;
-            s.rx_freq_hz = if up {
+            let hz = if up {
                 s.rx_freq_hz.saturating_add(step_hz)
             } else {
                 s.rx_freq_hz.saturating_sub(step_hz)
             };
-            s.auto_modulation();
-            s.refresh_cfg_freqs();
-            app.save_vfo();
+            // Stop at the end of what the chip can tune to.
+            if FreqRanges::hardware().allows(hz) {
+                s.rx_freq_hz = hz;
+                s.auto_modulation();
+                s.refresh_cfg_freqs();
+                app.save_vfo();
+            }
         }
         ChVfoMode::Channel => {
             let current = s.channel_num;
