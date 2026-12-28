@@ -1,4 +1,5 @@
-// Carousel: a wheel of channels, with what is one and two clicks up and down in view.
+// Carousel: a wheel on the left edge with the channels around it, as the up and down keys
+// turn it. Its rim is the signal, its hub has the battery, and the other side is on a tab.
 
 const HIST: usize = 1;
 const TICKS: bool = false;
@@ -54,47 +55,94 @@ fn wheel(app: &mut app::App) -> Wheel {
     out
 }
 
+/// The wheel's middle and how large it is: most of it is off the screen.
+const WHEEL: (i32, i32, i32) = if TALL { (-54, 80, 86) } else { (-58, 64, 92) };
+
+/// Where its rim is in a row.
+fn rim(y: i32) -> i32 {
+    let (cx, cy, r) = WHEEL;
+    let d = r * r - (y - cy) * (y - cy);
+    (0..=r).rev().find(|k| k * k <= d).unwrap_or(0) + cx
+}
+
 fn face(lcd: &mut impl Lcd, app: &app::App, v: &View, _: &[u8; HIST]) {
     let t = theme::t();
-    let i = v.main();
+    let (i, o) = (v.main(), 1 - v.main());
     let side = &v.snap.sides[i];
-    // The card, the name on it, and the four around it.
-    let (y, h, high, rows) = if TALL { (54, 53, 22, [20, 36, 112, 130]) } else { (38, 47, 17, [13, 25, 88, 100]) };
-    let c = if typing(&v.snap) { t.warn } else if v.m.tx { t.alert } else if v.m.live { t.ok } else { t.accent };
-    if v.has(STATUS) {
-        let (s, sc) = state(app, &v.snap);
-        cell(lcd, SIDES[i], 5, 2, 8, Left, (t.accent, t.bg));
-        cell(lcd, s.as_str(), 17, 2, 42, Left, (sc, t.bg));
-        let (s, sc) = volts(app, t.dim);
-        cell(lcd, s.as_str(), W - 29, 2, 24, Right, (sc, t.bg));
+    // The selected one's card, and the four around it.
+    let (y, h, rows) = if TALL { (54, 54, [22, 38, 113, 130]) } else { (41, 46, [16, 28, 90, 105]) };
+    let c = if typing(&v.snap) { t.warn } else { v.glow(i, t.accent) };
+    if v.has(BASE) {
+        for y in 0..H {
+            let x = rim(y);
+            fill(lcd, 0, y, x - 8, 1, t.card);
+            fill(lcd, x - 8, y, 1, 1, t.line);
+        }
     }
-    if v.has(TITLE) {
-        for (k, s) in v.wheel.iter().enumerate() {
-            if k == 0 || k == 3 {
-                cell(lcd, s.as_str(), 13, rows[k], W - 26, Left, (t.dim, t.bg));
-            } else {
-                big(lcd, s.as_str(), 9, rows[k], W - 18, 8, 11, 2, Left, (t.text, t.bg));
+    if v.has(METER | LIVE) {
+        // The rim: a tooth for each step of the signal, from the bottom to the top.
+        let n = H / 4;
+        let lit = if v.m.live { v.glow(v.m.side as usize & 1, t.dim) } else { t.dim };
+        for k in 0..n {
+            let on = k * LEVELS < v.m.level as i32 * n;
+            for y in H - 4 * k - 3..H - 4 * k {
+                fill(lcd, rim(y) - 6, y, 6, 1, if on { lit } else { t.card_hi });
             }
         }
     }
-    if v.has(TITLE | LIVE) {
-        round(lcd, 3, y, W - 6, h, c);
-        let s = title(app, &v.snap, i);
-        big(lcd, s.as_str(), 9, y + 5, W - 18, 14, high, 3, Left, (t.bg, c));
-        let mut s = number(side);
-        s.write_str(" ").ok();
-        s.write_str(mhz(side.hz, 5).as_str()).ok();
-        cell(lcd, s.as_str(), 9, y + h - 23, 78, Left, (t.bg, c));
-        cell(lcd, details(side).as_str(), 9, y + h - 12, 78, Left, (t.bg, c));
+    if v.has(STATUS) {
+        let (s, sc) = volts(app, t.text);
+        let y = H / 2 - 11;
+        cell(lcd, &s.as_str()[..3], 2, y, 18, Mid, (sc, t.card));
+        let (s, sc) = state(app, &v.snap);
+        // While you talk, the time is enough.
+        cell(lcd, s.as_str(), 0, y + 12, 24, Mid, (sc, t.card));
     }
-    if v.has(METER | TITLE) {
-        cell(lcd, reading(&v.m).as_str(), W - 40, y + h - 12, 30, Right, (t.bg, c));
-        for k in 0..5 {
-            let on = v.m.level as i32 * 5 > k * LEVELS;
-            fill(lcd, W - 29 + k * 4, y + h - 17 - k * 2, 3, 3 + k * 2, if on { t.bg } else { blend(c, t.bg, 4) });
+    if v.has(TITLE) {
+        for (k, s) in v.wheel.iter().enumerate() {
+            let near = k == 1 || k == 2;
+            let x = rim(rows[k] + 5) + if near { 6 } else { 4 };
+            let x = x.max(5);
+            if near {
+                big(lcd, s.as_str(), x, rows[k], W - x - 2, 8, 11, 2, Left, (t.text, t.bg));
+            } else {
+                cell(lcd, s.as_str(), x, rows[k], W - x, Left, (t.dim, t.bg));
+            }
         }
     }
-    other(lcd, app, v, 9, H - 15, W - 18, t.bg);
+    let x = rim(H / 2) + 4;
+    if v.has(TITLE | LIVE) {
+        // It goes off the screen on the right, and points at the wheel.
+        fill(lcd, x + 5, y, W - x - 5, h, c);
+        for k in 0..h {
+            let in_ = ((k - h / 2).abs() / 4).min(5);
+            fill(lcd, x, y + k, in_, 1, t.bg);
+            fill(lcd, x + in_, y + k, 5 - in_, 1, c);
+        }
+        let s = title(app, &v.snap, i);
+        let (tx, w) = (x + 8, W - x - 10);
+        let high = if TALL { 27 } else { 19 };
+        name(lcd, lines(s.as_str(), if TALL { 7 } else { 12 }, 999), (tx, y + 3, w, high), 14, if TALL { 2 } else { 3 }, Left, (t.bg, c));
+        let mut n = number(side);
+        n.write_str(" ").ok();
+        n.write_str(under(v, i, &s).as_str()).ok();
+        cell(lcd, if s == mhz(side.hz, 3) { "VFO" } else { n.as_str() }, tx, y + h - 22, 66, Left, (t.bg, c));
+        cell(lcd, details(side).as_str(), tx, y + h - 12, w, Left, (t.bg, c));
+    }
+    if v.has(TITLE | LIVE) {
+        // The other side's tab hangs from the top edge.
+        let s = title(app, &v.snap, o);
+        let c = v.glow(o, if v.dual() { t.text } else { t.line });
+        let ink = if v.dual() || v.heard_on(o) { t.bg } else { t.text };
+        let w = s.as_str().len() as i32 * 6 + 20;
+        let x = W - w - 4;
+        fill(lcd, 28, 0, x - 28, 15, t.bg);
+        fill(lcd, x, 10, w, 4, t.bg);
+        round(lcd, x, -5, w, 19, c);
+        fill(lcd, x, 0, w, 1, c);
+        text(lcd, SIDES[o], x + 5, 2, ink);
+        text(lcd, s.as_str(), x + 15, 2, ink);
+    }
 }
 
 pub(super) const MENU: Menu = Menu { title: (0, 14), top: 15, row: 16, gap: 0, left: 9, right: 9, foot: 0, big: false, wheel: true, round: true, edge: (1, 1, 1, 1) };

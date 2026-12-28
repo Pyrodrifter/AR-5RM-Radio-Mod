@@ -1,5 +1,5 @@
 //! The home screens drawn from lines and boxes: each `ui-*` feature that turns
-//! on `ui-face` has its own file here, with one function, `face`. They share
+//! on `ui-face`, and Pebble, has its own file here, with one function, `face`. They share
 //! what is in this one: the large letters, which are lines on a 5x7 grid and
 //! can be any size, how long ago somebody was heard, and what has to be redrawn.
 //! Every part paints its own background, so nothing flickers, and all colours
@@ -73,6 +73,9 @@ include!("comic.rs");
 include!("cassette.rs");
 #[cfg(feature = "ui-dusk")]
 include!("dusk.rs");
+// Pebble has its own menus; only its home screen is here.
+#[cfg(feature = "ui-rounded")]
+include!("pebble.rs");
 
 pub(super) trait Lcd: DrawTarget<Color = Rgb565> {}
 impl<T: DrawTarget<Color = Rgb565>> Lcd for T {}
@@ -95,18 +98,23 @@ const LIVE: u8 = 8;
 const METER: u8 = 16;
 /// A second went by.
 const TICK: u8 = 32;
-/// Poster's circle has another size.
+/// What a face makes of the signal, its `shape`, is another.
 const DISC: u8 = 64;
 
 struct View {
     snap: Snapshot,
     m: MeterState,
     what: u8,
-    /// Seconds since the radio was turned on, and when somebody was last heard.
+    /// Seconds since the radio was turned on, and when somebody was last heard on each side.
     now: u32,
-    heard: Option<u32>,
+    heard: [Option<u32>; 2],
+    /// The level on the screen, where only that changed.
+    #[cfg(feature = "ui-halo")]
+    was: Option<u8>,
     #[cfg(feature = "ui-carousel")]
     wheel: Wheel,
+    #[cfg(feature = "ui-terminal")]
+    log: Log,
 }
 
 impl View {
@@ -116,6 +124,19 @@ impl View {
     /// The side in use.
     fn main(&self) -> usize {
         self.snap.master_index
+    }
+    /// Dual watch: both sides are listened to, so both get the same room.
+    fn dual(&self) -> bool {
+        self.snap.dual_standby
+    }
+    /// The signal on a side, or the last one's peak.
+    fn level(&self, i: usize) -> i32 {
+        if self.m.side as usize == i { self.m.level as i32 } else { 0 }
+    }
+    /// A side's colour: red while you talk on it, green while it is heard, or `idle`.
+    fn glow(&self, i: usize, idle: Rgb565) -> Rgb565 {
+        let t = theme::t();
+        if self.m.tx && self.main() == i { t.alert } else if self.heard_on(i) { t.ok } else { idle }
     }
     /// The side somebody is being heard on.
     fn heard_on(&self, i: usize) -> bool {
@@ -174,14 +195,27 @@ pub(super) struct Cache {
     drawn: u32,
     // These stay when the screen is left for a menu; see `forget`.
     now: u32,
-    heard: Option<u32>,
+    heard: [Option<u32>; 2],
+    #[cfg(feature = "ui-terminal")]
+    log: Log,
     /// The strongest signal of each of the last seconds, a second's place being `now % HIST`.
     hist: [u8; HIST],
 }
 
 impl Cache {
     pub fn new() -> Self {
-        Cache { snap: None, meter: None, battery: (0, 0), talked: 0, drawn: 0, now: 0, heard: None, hist: [0; HIST] }
+        Cache {
+            snap: None,
+            meter: None,
+            battery: (0, 0),
+            talked: 0,
+            drawn: 0,
+            now: 0,
+            heard: [None; 2],
+            #[cfg(feature = "ui-terminal")]
+            log: [(0, 0, 0); 4],
+            hist: [0; HIST],
+        }
     }
 
     /// Everything has to be drawn again.
@@ -193,8 +227,14 @@ impl Cache {
     pub fn listen(&mut self, app: &app::App) {
         let now = crate::hal::uptime::now32() / 10_000;
         let heard = app.audio_open() && !app.is_transmitting() && !app.is_monitor();
+        let side = app.watching_index() & 1;
+        #[cfg(feature = "ui-terminal")]
+        if heard || app.is_transmitting() {
+            let who = if heard { 1 + side as u8 } else { 3 };
+            note(&mut self.log, who, now);
+        }
         if heard {
-            self.heard = Some(now);
+            self.heard[side] = Some(now);
         }
         if HIST > 1 {
             for k in 0..now.wrapping_sub(self.now).min(HIST as u32) {
@@ -266,7 +306,8 @@ pub fn draw_standby(lcd: &mut impl Lcd, app: &mut app::App, cache: &mut Cache) {
 
     let mut what = 0;
     match (cache.snap, cache.meter) {
-        (Some(p), Some(q)) if notice(&p) == notice(&snap) => {
+        // Where things are depends on these two.
+        (Some(p), Some(q)) if (notice(&p), p.dual_standby, p.master_index) == (notice(&snap), snap.dual_standby, snap.master_index) => {
             if covered {
                 return;
             }
@@ -282,8 +323,8 @@ pub fn draw_standby(lcd: &mut impl Lcd, app: &mut app::App, cache: &mut Cache) {
             if q != m {
                 what |= METER;
             }
-            #[cfg(feature = "ui-poster")]
-            if radius(&q) != radius(&m) {
+            #[cfg(any(feature = "ui-poster", feature = "ui-comic"))]
+            if shape(&q) != shape(&m) {
                 what |= DISC;
             }
             if TICKS && cache.drawn != cache.now {
@@ -294,6 +335,9 @@ pub fn draw_standby(lcd: &mut impl Lcd, app: &mut app::App, cache: &mut Cache) {
         _ => {
             what = u8::MAX;
             if CLEARS {
+                #[cfg(feature = "ui-rounded")]
+                sand(lcd, app);
+                #[cfg(not(feature = "ui-rounded"))]
                 fill(lcd, 0, 0, W, H, theme::t().bg);
             }
         }
@@ -307,6 +351,10 @@ pub fn draw_standby(lcd: &mut impl Lcd, app: &mut app::App, cache: &mut Cache) {
         what,
         now: cache.now,
         heard: cache.heard,
+        #[cfg(feature = "ui-halo")]
+        was: cache.meter.filter(|_| what & LIVE == 0).map(|q| q.level),
+        #[cfg(feature = "ui-terminal")]
+        log: cache.log,
         #[cfg(feature = "ui-carousel")]
         wheel: if what & TITLE != 0 { wheel(app) } else { [Str::new(); 4] },
     };
@@ -344,10 +392,13 @@ enum Align {
 }
 use Align::*;
 
-/// Small text in a strip `w` wide and 10 high, cut off where that ends.
+/// Small text in a strip `w` wide and 10 high, cut off where that ends. The transmit time
+/// goes without its `TX` first.
 #[inline(never)]
 fn cell(lcd: &mut impl Lcd, s: &str, x: i32, y: i32, w: i32, align: Align, (ink, bg): (Rgb565, Rgb565)) {
-    let s = &s[..s.len().min((w / 6) as usize)];
+    let room = (w / 6) as usize;
+    let s = if s.len() > room { s.strip_prefix("TX ").unwrap_or(s) } else { s };
+    let s = &s[..s.len().min(room)];
     let free = w - s.len() as i32 * 6;
     let left = match align {
         Left => 0,
@@ -356,6 +407,54 @@ fn cell(lcd: &mut impl Lcd, s: &str, x: i32, y: i32, w: i32, align: Align, (ink,
     };
     back(lcd, x, y, w, 10, bg);
     text(lcd, s, x + left, y, ink);
+}
+
+/// Small letters turned on their side, reading up (or down), in a strip 10 wide and `h` high.
+#[inline(never)]
+fn turned(lcd: &mut impl Lcd, s: &str, x: i32, y: i32, h: i32, up: bool, align: Align, (ink, bg): (Rgb565, Rgb565)) {
+    let s = &s[..s.len().min((h / 6) as usize)];
+    let free = h - s.len() as i32 * 6;
+    let start = match align {
+        Left => 0,
+        Mid => free / 2,
+        Right => free,
+    };
+    let area = Rectangle::new(Point::new(x, y), Size::new(10, h as u32));
+    let pixels = area.points().map(|p| {
+        let (dx, dy) = (p.x - x, p.y - y);
+        let (along, down) = if up { (h - 1 - dy - start, dx) } else { (dy - start, 9 - dx) };
+        let b = if along >= 0 { s.as_bytes().get(along as usize / 6).copied().unwrap_or(b' ') } else { b' ' };
+        if FONT_6X10.lit(b, along.max(0) % 6, down) { ink } else { bg }
+    });
+    lcd.fill_contiguous(&area, pixels).ok();
+}
+
+/// The small letters with larger pixels, `kx` by `ky`, in a strip `w` wide and `10 ky` high.
+#[inline(never)]
+fn blocks(lcd: &mut impl Lcd, s: &str, x: i32, y: i32, w: i32, (kx, ky): (i32, i32), align: Align, (ink, bg): (Rgb565, Rgb565)) {
+    let s = &s[..s.len().min((w / (6 * kx)) as usize)];
+    let free = w - s.len() as i32 * 6 * kx;
+    let start = match align {
+        Left => 0,
+        Mid => free / 2,
+        Right => free,
+    };
+    let area = Rectangle::new(Point::new(x, y), Size::new(w as u32, 10 * ky as u32));
+    let pixels = area.points().map(|p| {
+        let at = p.x - x - start;
+        let b = if at >= 0 { s.as_bytes().get((at / (6 * kx)) as usize).copied().unwrap_or(b' ') } else { b' ' };
+        if FONT_6X10.lit(b, at.max(0) / kx % 6, (p.y - y) / ky) { ink } else { bg }
+    });
+    lcd.fill_contiguous(&area, pixels).ok();
+}
+
+/// A disc.
+#[inline(never)]
+fn disc(lcd: &mut impl Lcd, x: i32, y: i32, r: i32, color: Rgb565) {
+    for dy in -r..=r {
+        let half = (0..=r).rev().find(|k| k * k + dy * dy <= r * r + r).unwrap_or(0);
+        fill(lcd, x - half, y + dy, 2 * half + 1, 1, color);
+    }
 }
 
 /// The colours of a menu row or title: its label, its value, and what is behind them.
@@ -406,7 +505,13 @@ pub(super) fn scene(lcd: &mut impl Lcd, x: i32, y: i32, w: i32, h: i32) {
 /// The frequency across the scan screen.
 pub(super) fn draw_big_freq(lcd: &mut impl Lcd, hz: u32, y: i32) {
     let t = theme::t();
-    big(lcd, mhz(hz, 3).as_str(), 8, y, W - 16, 18, 26, 3, Left, (t.accent, if cfg!(feature = "ui-outrun") { t.bg } else { t.card }));
+    let bg = if cfg!(any(feature = "ui-outrun", feature = "ui-rounded")) { t.bg } else { t.card };
+    let s = mhz(hz, 3);
+    // A terminal has one font.
+    #[cfg(feature = "ui-terminal")]
+    blocks(lcd, s.as_str(), 8, y + 3, W - 16, (if TALL { 2 } else { 3 }, 2), Left, (t.accent, bg));
+    #[cfg(not(feature = "ui-terminal"))]
+    big(lcd, s.as_str(), 8, y, W - 16, 18, 26, 3, Left, (t.accent, bg));
 }
 
 // ---- large letters ----
@@ -436,11 +541,17 @@ fn letter(lcd: &mut impl Lcd, ch: u8, x: i32, y: i32, w: i32, h: i32, t: i32, (i
     let inner = (t + 1) * (t + 1) * 64;
     glyph(lcd, ch, x, y, w, h, all, |far, px, py| {
         if far < inner || all == t {
-            blend(rim, ink, edge(far.min(inner), t))
+            blend(rim, chrome(ink, py, h), edge(far.min(inner), t))
         } else {
             over(x + px, y + py, bg, rim, edge(far, all))
         }
     });
+}
+
+// Large letters can be of two colours, one above the other.
+#[cfg(not(feature = "ui-outrun"))]
+fn chrome(ink: Rgb565, _: i32, _: i32) -> Rgb565 {
+    ink
 }
 
 /// How much of a pixel a line covers, in sixteenths, from what `glyph` gives.
@@ -765,10 +876,10 @@ fn power(side: &Side) -> &'static str {
     }
 }
 
-/// `+` or `-` for a repeater's shift, `REV` while it is reversed.
+/// `+` or `-` for a repeater's shift, `R` while it is reversed.
 fn shift(side: &Side) -> &'static str {
     match side.dir {
-        _ if side.reversed => "REV",
+        _ if side.reversed => "R",
         1 => "+",
         2 => "-",
         _ => "",
@@ -837,23 +948,51 @@ fn details(side: &Side) -> Str {
     s
 }
 
-/// The other side, on a strip 14 high: large with dual watch on, and green while it is heard.
-#[inline(never)]
-fn other(lcd: &mut impl Lcd, app: &app::App, v: &View, x: i32, y: i32, w: i32, bg: Rgb565) {
-    if !v.has(TITLE | LIVE) {
-        return;
+fn tone_text(side: &Side) -> Str {
+    let mut s = Str::new();
+    tones(&mut s, side);
+    s
+}
+
+/// `FM`, `FM N`, `AM` and so on.
+fn mode(side: &Side) -> &'static str {
+    match side.modulation {
+        Modulation::Fm => if side.wide { "FM" } else { "FM N" },
+        Modulation::Am => "AM",
+        Modulation::Usb => "USB",
+        _ => "CW",
     }
-    let t = theme::t();
-    let i = 1 - v.main();
-    let color = if v.heard_on(i) { t.ok } else if v.snap.dual_standby { t.text } else { t.dim };
-    let s = title(app, &v.snap, i);
-    back(lcd, x, y, w, 14, bg);
-    text(lcd, SIDES[i], x, y + 2, t.accent);
-    if v.snap.dual_standby {
-        big(lcd, s.as_str(), x + 11, y, w - 11, 11, 14, 2, Left, (color, bg));
-    } else {
-        text(lcd, s.as_str(), x + 12, y + 2, color);
+}
+
+/// What goes with a title: the frequency, or under a frequency its channel.
+fn under(v: &View, i: usize, title: &Str) -> Str {
+    let side = &v.snap.sides[i];
+    let hz = mhz(side.hz, 3);
+    if *title == hz { number(side) } else { hz }
+}
+
+/// Whether `state` has something to say that isn't always so.
+fn urgent(snap: &Snapshot) -> bool {
+    snap.is_transmitting || snap.key_locked || snap.vox
+}
+
+/// The frequency, or while one is being typed, that.
+fn tuned(app: &app::App, v: &View, i: usize) -> Str {
+    if i == v.main() && v.snap.freq_input_len > 0 { title(app, &v.snap, i) } else { mhz(v.snap.sides[i].hz, 3) }
+}
+
+/// Time since a side was last heard: minutes and seconds, then hours and minutes.
+fn ago(v: &View, i: usize) -> Str {
+    let mut s = Str::new();
+    match v.heard[i].map(|at| v.now.wrapping_sub(at)) {
+        Some(n) if n < 3600 => clock(&mut s, n),
+        Some(n) if n < 360_000 => {
+            clock(&mut s, n / 60);
+            s.write_str("H").ok();
+        }
+        _ => { s.write_str("-:--").ok(); }
     }
+    s
 }
 
 /// A wave from -256 to 256, `a` in 4096ths of a turn.

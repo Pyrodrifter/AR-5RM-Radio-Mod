@@ -1,4 +1,5 @@
-// Blueprint: a technical drawing of your channel on squared paper, with the signal as a wave.
+// Blueprint: the drawing of an aerial cut for your channel, with its length written beside it,
+// arcs from its tip for the signal, and in the corner the title block, which has the other side.
 
 const HIST: usize = 1;
 const TICKS: bool = false;
@@ -17,80 +18,119 @@ fn back(lcd: &mut impl Lcd, x: i32, y: i32, w: i32, h: i32, bg: Rgb565) {
     }
 }
 
+/// The aerial's middle, its tip, and where its radials start.
+const MAST: (i32, i32, i32) = if TALL { (28, 26, 92) } else { (28, 26, 80) };
+
+/// A quarter of the wavelength in millimetres.
+fn quarter(hz: u32) -> Str {
+    let mut s = Str::new();
+    num(&mut s, 749_481 / (hz / 100_000).max(1), 1);
+    s
+}
+
 fn face(lcd: &mut impl Lcd, app: &app::App, v: &View, _: &[u8; HIST]) {
     let t = theme::t();
-    let i = v.main();
+    let (i, o) = (v.main(), 1 - v.main());
     let side = &v.snap.sides[i];
-    // The dimension line, the wave's middle, how high and long it is, and the table.
-    let (size, mid, high, long, table) = if TALL { (80, 100, 12, 110, 126) } else { (52, 77, 12, 100, 93) };
-    let columns = if TALL { [2, 34, 80] } else { [2, 44, 100] };
+    let (cx, tip, foot) = MAST;
+    // The column with the text, and the title block with the height of its rows.
+    let (x, (bx, by, bw), row) = if TALL { (62, (2, 118, W - 4), 27) } else { (62, (62, 85, W - 64), 27) };
     if v.has(BASE) {
         back(lcd, 0, 0, W, H, t.bg);
         icons::draw_outline(lcd, Point::new(2, 2), Size::new(W as u32 - 4, H as u32 - 4), t.line);
-        for y in [table, table + 14] {
-            fill(lcd, 2, y, W - 4, 1, t.line);
+        // The aerial: a rod, its radials, and the cable down to the ground.
+        icons::draw_outline(lcd, Point::new(cx - 1, tip), Size::new(3, (foot - tip) as u32), t.text);
+        icons::draw_outline(lcd, Point::new(cx - 3, foot), Size::new(7, 6), t.text);
+        for k in 0..15 {
+            for d in [-1, 1] {
+                fill(lcd, cx + d * (4 + k), foot + 3 + k * 2 / 3, 1, 2, t.text);
+            }
         }
-        for x in &columns[1..] {
-            fill(lcd, *x, table, 1, 14, t.line);
+        let ground = if TALL { 112 } else { 107 };
+        fill(lcd, cx, foot + 6, 1, ground - foot - 6, t.dim);
+        fill(lcd, 9, ground, 39, 1, t.line);
+        for k in 0..8 {
+            for q in 0..4 {
+                fill(lcd, 12 + k * 5 - q, ground + 1 + q, 1, 1, t.line);
+            }
         }
-    }
-    if v.has(STATUS) {
-        let mut s = Str::new();
-        if !TALL {
-            s.write_str("FIG. ").ok();
+        // Its length, between two arrows.
+        fill(lcd, cx + 3, tip, 19, 1, t.line);
+        fill(lcd, cx + 7, foot, 15, 1, t.line);
+        fill(lcd, cx + 18, tip, 1, foot - tip, t.line);
+        for k in 1..6 {
+            fill(lcd, cx + 18 - k / 2, tip + k, k / 2 * 2 + 1, 1, t.line);
+            fill(lcd, cx + 18 - k / 2, foot - k, k / 2 * 2 + 1, 1, t.line);
         }
-        s.write_str(SIDES[i]).ok();
-        s.write_str("-").ok();
-        s.write_str(number(side).as_str()).ok();
-        cell(lcd, s.as_str(), 7, 6, if TALL { 30 } else { 60 }, Left, (t.dim, t.bg));
-        let (s, c) = state(app, &v.snap);
-        cell(lcd, s.as_str(), if TALL { 43 } else { 76 }, 6, 42, Left, (c, t.bg));
-        let (s, c) = volts(app, t.dim);
-        cell(lcd, s.as_str(), W - 37, 6, 30, Right, (c, t.bg));
+        // The title block's lines.
+        icons::draw_outline(lcd, Point::new(bx, by), Size::new(bw as u32, (H - 2 - by) as u32), t.line);
+        fill(lcd, bx, by + row, bw, 1, t.line);
+        fill(lcd, bx + 13, by, 1, row, t.line);
+        fill(lcd, bx + bw / 2, by + row, 1, H - 2 - by - row, t.line);
     }
     if v.has(TITLE) {
         let s = title(app, &v.snap, i);
-        name(lcd, lines(s.as_str(), if TALL { 6 } else { 12 }, W - 18), (9, 19, W - 18, size - 26), 20, 2, Left, (ink(&v.snap), t.bg));
-        // As wide as the drawing, it says.
-        back(lcd, 9, size - 5, W - 18, 11, t.bg);
-        fill(lcd, 9, size, W - 18, 1, t.line);
-        for (x, d) in [(9, 1), (W - 10, -1)] {
-            fill(lcd, x, size - 5, 1, 11, t.line);
-            for k in 1..6 {
-                fill(lcd, x + d * k, size - k / 2, 1, k / 2 * 2 + 1, t.line);
-            }
-        }
-        cell(lcd, mhz(side.hz, 5).as_str(), W / 2 - 30, size - 4, 60, Mid, (t.accent, t.bg));
-        let (mut s, by) = (Str::new(), shift_by(side));
-        tones(&mut s, side);
-        for (x, s) in columns.into_iter().zip([power(side), s.as_str(), by.as_str()]) {
-            cell(lcd, if s.is_empty() { "--" } else { s }, x + 5, table + 3, if TALL && x == 2 { 24 } else { 36 }, Left, (t.text, t.bg));
-        }
-    }
-    if v.has(METER) {
-        let level = v.m.level as i32 * high;
-        let color = if v.m.tx { t.alert } else if v.m.live { t.text } else { t.line };
-        // Five turns, less high towards the ends.
-        let curve = |x: i32| level * wave(x * 5 * 4096 / long) / LEVELS * wave(x * 2048 / long) >> 16;
-        let area = Rectangle::new(Point::new(8, mid - high), Size::new(long as u32, 2 * high as u32 + 1));
-        let pixels = area.points().map(|p| {
-            let (x, y) = (p.x - 8, mid - p.y);
-            let (a, b) = (curve(x), curve(x + 1));
-            if y >= a.min(b) && y <= a.max(b) { color } else if y == 0 { t.line } else { ground(p.x, p.y, t.bg) }
-        });
-        lcd.fill_contiguous(&area, pixels).ok();
+        let w = W - 5 - x;
+        name(lcd, lines(s.as_str(), 6, 72), (x, 17, w, if TALL { 40 } else { 36 }), 14, 2, Left, (ink(&v.snap), t.bg));
         let mut s = Str::new();
-        if let Some(dbm) = v.m.dbm {
-            s.write_str("-").ok();
-            num(&mut s, dbm.unsigned_abs(), 1);
-            s.write_str("dBm").ok();
+        s.write_str("FIG.").ok();
+        s.write_str(tag(&v.snap, i).as_str()).ok();
+        cell(lcd, s.as_str(), x, 5, 54, Left, (t.dim, t.bg));
+        turned(lcd, quarter(side.hz).as_str(), cx + 14, (tip + foot) / 2 - if TALL { 13 } else { 7 }, 26, true, Mid, (t.accent, t.bg));
+        let (y, by, tone) = (if TALL { 62 } else { 57 }, shift_by(side), tone_text(side));
+        cell(lcd, mhz(side.hz, 5).as_str(), x, y, 60, Left, (t.accent, t.bg));
+        if TALL {
+            cell(lcd, power(side), x, y + 11, 24, Left, (t.text, t.bg));
+            cell(lcd, mode(side), x + 34, y + 11, 24, Left, (t.text, t.bg));
+            cell(lcd, by.as_str(), x, y + 21, 42, Left, (t.text, t.bg));
+            cell(lcd, tone.as_str(), x, y + 31, 42, Left, (t.text, t.bg));
+        } else {
+            cell(lcd, power(side), W - 30, y, 24, Right, (t.text, t.bg));
+            cell(lcd, by.as_str(), x, y + 12, 42, Left, (t.text, t.bg));
+            cell(lcd, tone.as_str(), W - 42, y + 12, 36, Right, (t.text, t.bg));
         }
-        let (x, y) = if TALL { (W - 49, 114) } else { (W - 48, 66) };
-        cell(lcd, reading(&v.m).as_str(), x, y, 42, Right, (t.accent, t.bg));
-        let (x, y) = if TALL { (7, 114) } else { (W - 48, 78) };
-        cell(lcd, s.as_str(), x, y, 42, if TALL { Left } else { Right }, (t.dim, t.bg));
     }
-    other(lcd, app, v, 7, table + 16, W - 14, t.bg);
+    if v.has(TITLE | LIVE) {
+        // The block's first field: filled when the other side is heard, drawn in full with dual watch on.
+        let s = title(app, &v.snap, o);
+        let c = v.glow(o, if v.dual() { t.text } else { t.dim });
+        let on = v.heard_on(o);
+        let bg = if on { c } else { t.card };
+        fill(lcd, bx + 1, by + 1, 12, row - 1, bg);
+        text(lcd, SIDES[o], bx + 5, by + row / 2 - 4, if on { t.bg } else { t.accent });
+        let (nx, nw) = (bx + 17, bw - 20);
+        back(lcd, bx + 14, by + 1, nw + 5, row - 1, t.bg);
+        name(lcd, lines(s.as_str(), if TALL { 9 } else { 8 }, 999), (nx, by + 3, nw, row - 5), 10, 2, Left, (c, t.bg));
+    }
+    let y = by + row + 2;
+    if v.has(STATUS) {
+        let (s, c) = state(app, &v.snap);
+        cell(lcd, s.as_str(), bx + 5, y, bw / 2 - 6, Left, (c, t.bg));
+        let (s, c) = volts(app, t.text);
+        cell(lcd, s.as_str(), bx + bw - 29, y, 24, Right, (c, t.bg));
+    }
+    if v.has(METER | LIVE) {
+        // Waves off the tip of the rod: the stronger, the more.
+        let c = v.glow(v.m.side as usize & 1, t.text);
+        let on = if v.m.live { v.m.level as i32 * 4 + LEVELS - 1 } else { 0 } / LEVELS;
+        for (x0, s) in [(cx - 23, -1), (cx + 4, 1)] {
+            let area = Rectangle::new(Point::new(x0, tip - 18), Size::new(20, 37));
+            let pixels = area.points().map(|p| {
+                let (dx, dy) = ((p.x - cx) * s, p.y - tip);
+                let d = dx * dx + dy * dy;
+                // Four of them, five pixels apart, and only to the sides.
+                let k = (1..5).find(|k| { let r = 3 + k * 5; d >= r * r - r && d < r * r + r });
+                match k {
+                    Some(k) if dy.abs() < dx + 1 => if k <= on { c } else { t.line },
+                    _ if s == 1 && (dy == 0 && p.x < cx + 22 || p.x == cx + 18 && dy > 0) => t.line,
+                    _ => ground(p.x, p.y, t.bg),
+                }
+            });
+            lcd.fill_contiguous(&area, pixels).ok();
+        }
+        let (x, y) = if TALL { (x, 104) } else { (12, 113) };
+        cell(lcd, reading(&v.m).as_str(), x, y, 36, Left, (t.accent, t.bg));
+    }
 }
 
 pub(super) const MENU: Menu = Menu { title: (0, 14), top: 17, row: 14, gap: 1, left: 12, right: 12, foot: 0, big: false, wheel: false, round: false, edge: (1, 1, 1, 1) };

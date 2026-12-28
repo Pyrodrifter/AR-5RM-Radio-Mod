@@ -151,11 +151,10 @@ pub mod ui {
     #[allow(unused, private_interfaces)]
     pub mod scan;
     #[cfg_attr(feature = "ui-original", path = "../../../../firmware-source/src/ui/looks/original/standby.rs")]
-    #[cfg_attr(feature = "ui-rounded", path = "../../../../firmware-source/src/ui/looks/rounded/standby.rs")]
     #[cfg_attr(feature = "ui-clean", path = "../../../../firmware-source/src/ui/looks/clean/standby.rs")]
     #[cfg_attr(feature = "ui-yetifeng", path = "../../../../firmware-source/src/ui/looks/yetifeng/standby.rs")]
     #[cfg_attr(feature = "ui-kestrel", path = "../../../../firmware-source/src/ui/looks/kestrel/standby.rs")]
-    #[cfg_attr(feature = "ui-face", path = "../../../../firmware-source/src/ui/looks/faces/standby.rs")]
+    #[cfg_attr(any(feature = "ui-face", feature = "ui-rounded"), path = "../../../../firmware-source/src/ui/looks/faces/standby.rs")]
     #[cfg_attr(not(any(feature = "ui-original", feature = "ui-rounded", feature = "ui-clean", feature = "ui-yetifeng", feature = "ui-kestrel", feature = "ui-face")), path = "../../../../firmware-source/src/ui/standby.rs")]
     #[allow(unused, private_interfaces)]
     pub mod standby;
@@ -210,9 +209,9 @@ pub mod ui {
 
         /// Draws everything again next time.
         pub fn forget(&mut self) {
-            #[cfg(feature = "ui-face")]
+            #[cfg(any(feature = "ui-face", feature = "ui-rounded"))]
             self.0.forget();
-            #[cfg(not(feature = "ui-face"))]
+            #[cfg(not(any(feature = "ui-face", feature = "ui-rounded")))]
             {
                 self.0 = standby::Cache::new();
             }
@@ -220,12 +219,12 @@ pub mod ui {
 
         /// One that has drawn nothing yet, but has heard the same.
         pub fn fresh(&mut self, draw: impl FnOnce(&mut Self)) {
-            #[cfg(feature = "ui-face")]
+            #[cfg(any(feature = "ui-face", feature = "ui-rounded"))]
             {
                 self.0.forget();
                 draw(self);
             }
-            #[cfg(not(feature = "ui-face"))]
+            #[cfg(not(any(feature = "ui-face", feature = "ui-rounded")))]
             draw(&mut HomeCache::new());
         }
     }
@@ -234,7 +233,7 @@ pub mod ui {
     where
         D: embedded_graphics::prelude::DrawTarget<Color = embedded_graphics::pixelcolor::Rgb565>,
     {
-        #[cfg(feature = "ui-face")]
+        #[cfg(any(feature = "ui-face", feature = "ui-rounded"))]
         cache.0.listen(app);
         standby::draw_standby(lcd, app, &mut cache.0);
     }

@@ -1,82 +1,189 @@
-// Nixie: the frequency in glowing tubes.
+// Nixie: a clock of glowing tubes. The name is on a brass plate, a magic eye closes as the
+// signal gets stronger, and the other side has small tubes. With dual watch on there are two
+// rows of tubes.
 
 const HIST: usize = 1;
 const TICKS: bool = false;
 const CLEARS: bool = true;
 
-fn face(lcd: &mut impl Lcd, app: &app::App, v: &View, _: &[u8; HIST]) {
+/// A frequency in six tubes of `w` by `h`, the last three `gap` further on, or below, lit by
+/// `glow` with `power` sixteenths.
+#[inline(never)]
+fn tubes(lcd: &mut impl Lcd, s: &str, (x, y, w, h): (i32, i32, i32, i32), step: (i32, i32, i32), base: bool, (glow, power): (Rgb565, i32)) {
     let t = theme::t();
-    let i = v.main();
-    let side = &v.snap.sides[i];
-    let (w, h) = if TALL { (34, 45) } else { (22, 55) };
-    // Where a tube stands: six in a row, or two rows of three.
-    let place = |k: i32| if TALL { (8 + k % 3 * 39, 15 + k / 3 * 47) } else { (5 + k * 24 + if k > 2 { 8 } else { 0 }, 16) };
-    let below = if TALL { 110 } else { 75 };
-    if v.has(BASE) {
-        for k in 0..6 {
-            let (x, y) = place(k);
+    let small = h < 30;
+    let place = |k: i32| if step.2 > 0 { (x + k % 3 * step.0, y + k / 3 * step.2) } else { (x + k * step.0 + if k > 2 { step.1 } else { 0 }, y) };
+    // From the last digit back, as a low frequency has fewer.
+    let mut digits = s.bytes().rev().filter(|&b| b != b'.');
+    for k in (0..6).rev() {
+        let (x, y) = place(k);
+        let foot = if small { 2 } else { 4 };
+        if base {
             round(lcd, x, y, w, h, t.line);
             round(lcd, x + 1, y + 1, w - 2, h - 2, t.card);
-            fill(lcd, x + 2, y + h - 4, w - 4, 4, t.line);
-            fill(lcd, x + 3, y + 7, 1, h - 20, t.card_hi);
+            fill(lcd, x + 2, y + h - foot, w - 4, foot, t.line);
         }
-        let (x, y) = if TALL { (121, 52) } else { (76, 64) };
-        fill(lcd, x, y, 4, 4, t.text);
+        let ch = digits.next().unwrap_or(b' ');
+        let (gx, gy, gw, gh) = if small { (x + 2, y + 3, w - 4, h - 7) } else { (x + 3, y + 5, w - 6, h - 12) };
+        if ch == b' ' {
+            fill(lcd, gx, gy, gw, gh, t.card);
+            continue;
+        }
+        // A white hot wire, and the light around it.
+        let far_out = if small { 4 } else { 6 };
+        let end = (far_out * 8 + 8) * (far_out * 8 + 8);
+        glyph(lcd, ch, gx, gy, gw, gh, far_out, |far, _, _| {
+            if far < 150 && !small {
+                t.text
+            } else if far < if small { 240 } else { 460 } {
+                blend(t.card, glow, power)
+            } else {
+                blend(t.card, glow, (end - far).max(0) * 5 / end * 2 * power / 32 * 2)
+            }
+        });
+    }
+}
+
+/// The tube from an old radio's front: a green disc whose shadow closes with the signal.
+#[inline(never)]
+fn eye(lcd: &mut impl Lcd, (cx, cy, r): (i32, i32, i32), level: i32, (lit, awake): (Rgb565, bool)) {
+    let t = theme::t();
+    let area = Rectangle::new(Point::new(cx - r, cy - r), Size::new(2 * r as u32, 2 * r as u32));
+    let (dark, full) = (blend(t.card, lit, 2), if awake { lit } else { blend(t.card, lit, 8) });
+    let pixels = area.points().map(|p| {
+        let (dx, dy) = (2 * (p.x - cx) + 1, 2 * (p.y - cy) + 1);
+        let far = dx * dx + dy * dy;
+        if far >= 4 * r * r {
+            t.bg
+        } else if far >= 4 * (r - 2) * (r - 2) {
+            t.line
+        } else if far < r * r * 2 / 3 {
+            t.card
+        } else if dy > 0 && dx.abs() * 10 < dy * (LEVELS + 1 - level) {
+            dark
+        } else {
+            full
+        }
+    });
+    lcd.fill_contiguous(&area, pixels).ok();
+}
+
+/// A brass plate with a screw at each end.
+fn plate(lcd: &mut impl Lcd, x: i32, y: i32, w: i32, h: i32) {
+    let t = theme::t();
+    round(lcd, x, y, w, h, t.line);
+    round(lcd, x + 1, y + 1, w - 2, h - 2, t.card_hi);
+    for x in [x + 3, x + w - 5] {
+        fill(lcd, x, y + h / 2 - 1, 2, 2, t.dim);
+    }
+}
+
+fn face(lcd: &mut impl Lcd, app: &app::App, v: &View, _: &[u8; HIST]) {
+    let t = theme::t();
+    let (i, o) = (v.main(), 1 - v.main());
+    let (s, sc) = state(app, &v.snap);
+    let (volt, vc) = volts(app, t.dim);
+    let eye_c = |k: usize| (if v.m.tx && k == i { t.alert } else { t.ok }, v.m.live && v.m.side as usize == k);
+    // What a side's tubes show: with a name, that is on the plate.
+    let plaque = |k: usize| {
+        let s = title(app, &v.snap, k);
+        if s == tuned(app, v, k) { under(v, k, &s) } else { s }
+    };
+    if v.dual() {
+        let (h, tube) = if TALL { (76, (6, 20, 17, 44)) } else { (62, (30, 18, 18, 42)) };
+        for k in 0..2 {
+            let y = k as i32 * h;
+            let (x, ty, w, th) = tube;
+            if v.has(BASE) {
+                plate(lcd, x - 1, y + 1, W - x - if TALL { 5 } else { 1 }, 14);
+            }
+            if v.has(TITLE | LIVE) {
+                let c = v.glow(k, t.accent);
+                let s = tuned(app, v, k);
+                tubes(lcd, s.as_str(), (x, y + ty, w, th), (if TALL { 19 } else { 21 }, 5, 0), v.has(BASE), (if v.m.tx && k == i { t.alert } else { t.accent }, 16));
+                cell(lcd, plaque(k).as_str(), x + 6, y + 3, if TALL { 78 } else { W - x - 50 }, Left, (if k == i { ink(&v.snap) } else { t.text }, t.card_hi));
+                if !TALL {
+                    big(lcd, SIDES[k], 4, y + 4, 18, 14, 18, 3, Mid, (if k == i { c } else { t.dim }, t.bg));
+                } else {
+                    cell(lcd, SIDES[k], W - 20, y + 3, 8, Right, (if k == i { c } else { t.dim }, t.card_hi));
+                }
+                if !TALL {
+                    cell(lcd, power(&v.snap.sides[k]), W - 36, y + 3, 24, Right, (t.dim, t.card_hi));
+                }
+            }
+            if v.has(METER | LIVE) {
+                if TALL {
+                    // No room for the eye beside six tubes: a row of small lamps under them.
+                    for q in 0..23 {
+                        fill(lcd, 7 + q * 5, y + 67, 3, 3, if q * LEVELS < v.level(k) * 23 { v.glow(k, t.dim) } else { t.card_hi });
+                    }
+                } else {
+                    eye(lcd, (13, y + 42, 12), v.level(k), eye_c(k));
+                }
+            }
+        }
+        if v.has(STATUS) {
+            let y = if TALL { H - 9 } else { H - 3 };
+            if TALL {
+                cell(lcd, s.as_str(), 6, y, 60, Left, (sc, t.bg));
+                cell(lcd, volt.as_str(), W - 30, y, 24, Right, (vc, t.bg));
+            } else {
+                // One lamp for each quarter of the battery.
+                for q in 0..4 {
+                    fill(lcd, W - 34 + q * 8, y, 6, 2, if q < app.battery_bars() as i32 { vc } else { t.card_hi });
+                }
+                let on = urgent(&v.snap);
+                fill(lcd, 30, y, 40, 2, if on { sc } else { t.bg });
+            }
+        }
+        return;
+    }
+    let side = &v.snap.sides[i];
+    // The tubes, the plate below them, the eye, and the small tubes.
+    let (tube, step, py, seen, small) = if TALL {
+        ((8, 2, 34, 45), (39, 0, 47), 97, (20, 138, 18), (47, 138, 11, 21))
+    } else {
+        ((4, 2, 23, 56), (25, 4, 0), 62, (22, 105, 20), (64, 101, 13, 25))
+    };
+    if v.has(BASE) {
+        plate(lcd, 4, py, W - 8, 18);
+        let (x, y) = if TALL { (121, 40) } else { (78, 51) };
+        fill(lcd, x, y, 3, 3, t.text);
+    }
+    if v.has(TITLE | LIVE) {
+        let s = tuned(app, v, i);
+        tubes(lcd, s.as_str(), tube, step, v.has(BASE), (if v.m.tx { t.alert } else { t.accent }, 16));
+        // The small ones, dimmer while nothing is there.
+        let s = mhz(v.snap.sides[o].hz, 3);
+        let c = if v.heard_on(o) { (t.ok, 16) } else { (t.accent, 10) };
+        tubes(lcd, s.as_str(), small, (small.2 + 1, 3, 0), v.has(BASE), c);
+    }
+    if v.has(TITLE) {
+        big(lcd, plaque(i).as_str(), 12, py + 3, W - 24, 13, 12, 2, Mid, (ink(&v.snap), t.card_hi));
+        let y = py + if TALL { 19 } else { 20 };
+        let x = if TALL { 46 } else { 50 };
+        cell(lcd, power(side), x, y, 24, Left, (t.dim, t.bg));
+        cell(lcd, shift(side), x + 27, y, 18, Left, (t.dim, t.bg));
+        cell(lcd, tone_text(side).as_str(), if TALL { W - 36 } else { x + 48 }, y, 34, if TALL { Right } else { Left }, (t.dim, t.bg));
+    }
+    if v.has(METER | LIVE) {
+        eye(lcd, seen, v.level(i), eye_c(i));
     }
     if v.has(STATUS) {
-        cell(lcd, tag(&v.snap, i).as_str(), 5, 3, 36, Left, (t.accent, t.bg));
-        let (s, c) = state(app, &v.snap);
-        cell(lcd, s.as_str(), 46, 3, 42, Left, (c, t.bg));
-        let (s, c) = volts(app, t.dim);
-        cell(lcd, s.as_str(), W - 35, 3, 30, Right, (c, t.bg));
-    }
-    let typed = v.snap.freq_input_len > 0;
-    if v.has(TITLE | LIVE) {
-        let s = if typed { title(app, &v.snap, i) } else { mhz(side.hz, 3) };
-        let glow = if v.m.tx { t.alert } else { t.accent };
-        // From the last digit back, as a low frequency has fewer.
-        let mut digits = s.as_str().bytes().rev().filter(|&b| b != b'.');
-        for k in (0..6).rev() {
-            let (x, y) = place(k);
-            let ch = digits.next().unwrap_or(b' ');
-            if ch == b' ' {
-                fill(lcd, x + 4, y + 6, w - 7, h - 13, t.card);
-                continue;
-            }
-            // A white hot wire, and the light around it.
-            glyph(lcd, ch, x + 4, y + 6, w - 7, h - 13, 6, |far, _, _| {
-                if far < 150 {
-                    t.text
-                } else if far < 460 {
-                    glow
-                } else {
-                    blend(t.card, glow, (3136 - far).max(0) * 5 / 2676 * 2)
-                }
-            });
+        // Beside the small tubes' letter.
+        let y = if TALL { 152 } else { 91 };
+        if TALL {
+            cell(lcd, s.as_str(), 46, 127, 48, Left, (sc, t.bg));
+            cell(lcd, volt.as_str(), W - 26, 127, 24, Right, (vc, t.bg));
+        } else {
+            cell(lcd, volt.as_str(), W - 28, py + 20, 24, Right, (vc, t.bg));
+            cell(lcd, s.as_str(), 64, y, 60, Left, (sc, t.bg));
         }
     }
     if v.has(TITLE) {
-        let (s, more) = (title(app, &v.snap, i), details(side));
-        // On a frequency the tubes say it all.
-        let named = !typed && s.as_str() != mhz(side.hz, 3).as_str();
-        let s = if named { s.as_str() } else if typed { "TYPING" } else { "VFO" };
-        big(lcd, s, 5, below, W - 10, 13, if TALL { 14 } else { 16 }, 2, Mid, (ink(&v.snap), t.bg));
-        if TALL {
-            cell(lcd, more.as_str(), 5, below + 17, 78, Left, (t.dim, t.bg));
-        } else {
-            cell(lcd, more.as_str(), 5, 100, 104, Left, (t.dim, t.bg));
-        }
+        let y = if TALL { 144 } else { 109 };
+        cell(lcd, SIDES[o], if TALL { 39 } else { 53 }, y, 6, Left, (t.dim, t.bg));
     }
-    if v.has(METER) {
-        let y = if TALL { below + 17 } else { 100 };
-        cell(lcd, reading(&v.m).as_str(), W - 41, y, 36, Right, (t.text, t.bg));
-        let (n, wide) = if TALL { (24, 5) } else { (25, 6) };
-        let lit = if v.m.tx { t.alert } else if v.m.live { t.accent } else { t.dim };
-        for k in 0..n {
-            fill(lcd, 5 + k * wide, if TALL { 138 } else { 94 }, wide - 2, 3, if k * LEVELS < v.m.level as i32 * n { lit } else { t.card_hi });
-        }
-    }
-    other(lcd, app, v, 5, H - if TALL { 17 } else { 15 }, W - 10, t.bg);
 }
 
 pub(super) const MENU: Menu = Menu { title: (0, 13), top: 17, row: 14, gap: 0, left: 12, right: 12, foot: 0, big: false, wheel: false, round: true, edge: (1, 1, 1, 1) };

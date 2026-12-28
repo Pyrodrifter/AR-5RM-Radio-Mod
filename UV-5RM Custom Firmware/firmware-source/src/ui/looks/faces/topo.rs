@@ -1,15 +1,19 @@
-// Topo: a hiking map. The trail to the flag fills up with the signal.
+// Topo: a hiking map, over the whole screen. Both sides are places on it with a label each, and
+// the trail between them fills up with the signal. The legend has the scale, which is the signal
+// meter, and a compass. With dual watch on both labels are the same size.
 
 const HIST: usize = 1;
 const TICKS: bool = false;
 const CLEARS: bool = false;
 
+/// From side A's place to side B's.
 const TRAIL: [(i32, i32); 7] = if TALL {
-    [(8, 105), (28, 93), (46, 98), (62, 80), (82, 82), (98, 94), (117, 86)]
+    [(20, 62), (34, 72), (30, 84), (52, 88), (68, 78), (88, 84), (106, 78)]
 } else {
-    [(6, 88), (24, 76), (46, 82), (64, 68), (84, 84), (118, 86), (146, 66)]
+    [(16, 50), (30, 61), (50, 56), (68, 66), (92, 59), (112, 67), (140, 59)]
 };
-const LAND: i32 = if TALL { 112 } else { 94 };
+/// Where the legend begins.
+const LEGEND: i32 = H - 14;
 
 /// The ground's height in contour lines.
 fn height(x: i32, y: i32) -> i32 {
@@ -17,77 +21,114 @@ fn height(x: i32, y: i32) -> i32 {
     (v + 4350) / 435
 }
 
+fn ground_at(x: i32, y: i32) -> Rgb565 {
+    let t = theme::t();
+    let h = height(x, y);
+    if h < 5 {
+        t.card
+    } else if h != height(x + 1, y) || h != height(x, y + 1) {
+        if h % 4 == 2 { t.line } else { t.card_hi }
+    } else {
+        t.bg
+    }
+}
+
+/// A label's box: in the upper left corner for A, above the legend on the right for B.
+fn label(k: usize, large: bool) -> (i32, i32, i32, i32) {
+    let (w, h) = match (TALL, large) {
+        (true, true) => (104, 46),
+        (true, false) => (78, 26),
+        (false, true) => (118, 38),
+        (false, false) => (86, 16),
+    };
+    if k == 0 { (3, 3, w, h) } else { (W - 3 - w, LEGEND - 4 - h, w, h) }
+}
+
 fn face(lcd: &mut impl Lcd, app: &app::App, v: &View, _: &[u8; HIST]) {
     let t = theme::t();
     let i = v.main();
-    let side = &v.snap.sides[i];
-    let (box_w, box_h) = if TALL { (78, 44) } else { (122, 26) };
+    let large = |k: usize| k == i || v.dual();
     if v.has(BASE) {
-        fill(lcd, 0, 0, W, 14, t.text);
-        let land = Rectangle::new(Point::new(0, 14), Size::new(W as u32, LAND as u32 - 14));
-        let pixels = land.points().map(|p| {
-            let h = height(p.x, p.y);
-            if h < 5 {
-                t.card
-            } else if h != height(p.x + 1, p.y) || h != height(p.x, p.y + 1) {
-                if h % 4 == 2 { t.line } else { t.card_hi }
+        let land = Rectangle::new(Point::new(0, 0), Size::new(W as u32, LEGEND as u32));
+        lcd.fill_contiguous(&land, land.points().map(|p| ground_at(p.x, p.y))).ok();
+        fill(lcd, 0, LEGEND, W, 1, t.text);
+        fill(lcd, 0, LEGEND + 1, W, H - LEGEND - 1, t.bg);
+        for k in 0..2 {
+            let (x, y, w, h) = label(k, large(k));
+            fill(lcd, x, y, w, h, t.text);
+            fill(lcd, x + 1, y + 1, w - 2, h - 2, t.bg);
+        }
+        // North.
+        let (x, y) = if TALL { (W - 12, 14) } else { (W - 15, 18) };
+        disc(lcd, x, y, 10, t.text);
+        disc(lcd, x, y, 9, t.bg);
+        for k in 0..7 {
+            fill(lcd, x - k / 3, y - 7 + k, 2 * (k / 3) + 1, 1, t.accent);
+            fill(lcd, x - k / 3, y + 7 - k, 2 * (k / 3) + 1, 1, t.dim);
+        }
+    }
+    for k in 0..2 {
+        let side = &v.snap.sides[k];
+        let (x, y, w, h) = label(k, large(k));
+        if v.has(TITLE | LIVE) {
+            let s = title(app, &v.snap, k);
+            let c = v.glow(k, if k == i { ink(&v.snap) } else if v.dual() { t.text } else { t.dim });
+            if large(k) {
+                let high = h - 18;
+                name(lcd, lines(s.as_str(), if TALL { 8 } else { 12 }, w - 10), (x + 5, y + 4, w - 10, high), 14, 3, Left, (c, t.bg));
+                cell(lcd, under(v, k, &s).as_str(), x + 5, y + h - 12, 42, Left, (t.accent, t.bg));
+                let mut more = tone_text(side);
+                more.write_str(" ").ok();
+                more.write_str(shift(side)).ok();
+                cell(lcd, more.as_str(), x + 53, y + h - 12, w - 57, Left, (t.dim, t.bg));
             } else {
-                t.bg
+                let y = y + (h - 14) / 2 + 2;
+                cell(lcd, s.as_str(), x + 5, y, w - 10, Left, (c, t.bg));
             }
-        });
-        lcd.fill_contiguous(&land, pixels).ok();
-        fill(lcd, 0, LAND, W, 1, t.text);
-        fill(lcd, 0, LAND + 1, W, H - LAND - 1, t.bg);
-        icons::draw_outline(lcd, Point::new(4, 17), Size::new(box_w as u32, box_h as u32), t.text);
-        // The pole of the flag at the end.
-        let (x, y) = TRAIL[6];
-        fill(lcd, x, y - 16, 1, 17, t.text);
+            // Its place on the map: a flag for the one in use, a hut for the other.
+            let (px, py) = TRAIL[if k == 0 { 0 } else { 6 }];
+            let c = v.glow(k, if k == i { t.accent } else { t.text });
+            disc(lcd, px, py, 5, t.text);
+            disc(lcd, px, py, 4, c);
+            cell(lcd, SIDES[k], px - 2, py - 4, 6, Left, (t.bg, c));
+        }
+    }
+    if v.has(METER | LIVE) {
+        // The trail starts where somebody is heard.
+        let from_b = v.m.side == 1;
+        let color = v.glow(v.m.side as usize & 1, t.dim);
+        for k in 4..33 {
+            let ((ax, ay), (bx, by), d) = (TRAIL[k / 6], TRAIL[k / 6 + 1], k as i32 % 6);
+            let at = if from_b { 36 - k as i32 } else { k as i32 };
+            let on = at * LEVELS < v.m.level as i32 * 36;
+            fill(lcd, ax + (bx - ax) * d / 6 - 1, ay + (by - ay) * d / 6 - 1, 3, 2, if on { color } else { t.text });
+        }
+        // The scale of the map, black and white in turns.
+        let (x, y, step) = if TALL { (4, LEGEND + 5, 3) } else { (4, LEGEND + 5, 5) };
+        fill(lcd, x, y - 1, step * LEVELS + 2, 6, t.text);
+        for k in 0..LEVELS {
+            let c = if k < v.m.level as i32 { color } else if k % 4 < 2 { t.text } else { t.bg };
+            fill(lcd, x + 1 + k * step, y, step, 4, c);
+        }
+        cell(lcd, reading(&v.m).as_str(), x + step * LEVELS + 4, LEGEND + 3, 30, Left, (t.text, t.bg));
     }
     if v.has(STATUS) {
-        cell(lcd, tag(&v.snap, i).as_str(), 4, 2, 36, Left, (t.bg, t.text));
-        // A colour behind what needs your attention.
+        // The battery at the end of the legend, or what needs attention.
         let (s, c) = state(app, &v.snap);
-        let on = v.snap.is_transmitting || v.snap.key_locked || v.snap.vox;
-        let len = if on { s.as_str().len() as i32 * 6 } else { 0 };
-        cell(lcd, s.as_str(), 44, 2, len, Left, (t.bg, c));
-        cell(lcd, if on { "" } else { s.as_str() }, 44 + len, 2, 42 - len, Left, (t.bg, t.text));
-        let (s, c) = volts(app, t.text);
-        cell(lcd, s.as_str(), W - 34, 2, 30, Right, (t.bg, c));
-    }
-    if v.has(TITLE) {
-        let s = title(app, &v.snap, i);
-        fill(lcd, 5, 18, box_w - 2, box_h - 2, t.bg);
-        name(lcd, lines(s.as_str(), if TALL { 5 } else { 12 }, box_w - 10), (9, 21, box_w - 10, box_h - 8), 14, 3, Left, (ink(&v.snap), t.bg));
-        let y = LAND + 4;
-        cell(lcd, mhz(side.hz, 5).as_str(), 4, y, 54, Left, (t.text, t.bg));
-        let more = details(side);
-        if TALL {
-            cell(lcd, more.as_str(), 4, y + 10, W - 8, Left, (t.dim, t.bg));
+        let (volt, vc) = volts(app, t.text);
+        let on = urgent(&v.snap);
+        let w = if TALL { 40 } else { 50 };
+        let x = W - w - 1;
+        fill(lcd, x, LEGEND + 1, w + 1, 13, if on { c } else { t.bg });
+        if on {
+            cell(lcd, s.as_str(), x + 2, LEGEND + 3, w - 4, Mid, (t.bg, c));
+        } else if TALL {
+            cell(lcd, volt.as_str(), x + 13, LEGEND + 3, 24, Right, (vc, t.bg));
         } else {
-            cell(lcd, more.as_str(), 64, y, 92, Left, (t.dim, t.bg));
+            cell(lcd, power(&v.snap.sides[i]), x, LEGEND + 3, 24, Left, (t.dim, t.bg));
+            cell(lcd, volt.as_str(), x + 26, LEGEND + 3, 24, Right, (vc, t.bg));
         }
     }
-    let color = if v.m.tx { t.alert } else if v.m.live { t.ok } else { t.accent };
-    if v.has(LIVE) {
-        let (x, y) = TRAIL[6];
-        for k in 0..5 {
-            fill(lcd, x + 1, y - 16 + k, 2 * k + 2, 1, color);
-            fill(lcd, x + 1, y - 7 - k, 2 * k + 2, 1, color);
-        }
-    }
-    if v.has(METER) {
-        for k in 0..36 {
-            let ((ax, ay), (bx, by), d) = (TRAIL[k / 6], TRAIL[k / 6 + 1], k as i32 % 6);
-            let on = k as i32 * LEVELS < v.m.level as i32 * 36;
-            fill(lcd, ax + (bx - ax) * d / 6 - 1, ay + (by - ay) * d / 6 - 1, 3, 2, if on { color } else { t.dim });
-        }
-        if TALL {
-            cell(lcd, reading(&v.m).as_str(), W - 40, LAND + 4, 36, Right, (t.text, t.bg));
-        } else {
-            cell(lcd, reading(&v.m).as_str(), 88, 2, 36, Mid, (t.bg, t.text));
-        }
-    }
-    other(lcd, app, v, 4, H - if TALL { 19 } else { 17 }, W - 8, t.bg);
 }
 
 pub(super) const MENU: Menu = Menu { title: (0, 14), top: 16, row: 14, gap: 1, left: 18, right: 9, foot: 0, big: false, wheel: false, round: false, edge: (1, 1, 1, 1) };

@@ -67,6 +67,16 @@ const STATES: &[State] = &[
         r.signal = true;
         a.pinned.rssi_raw = Some(77);
     }),
+    ("rx_other", |a, r| {
+        channel(a, 1);
+        a.pinned.watching = Some(1);
+        r.signal = true;
+        a.pinned.rssi_raw = Some(92);
+    }),
+    ("two_names", |a, _| {
+        long_name(a, 1);
+        channel(a, 1);
+    }),
     ("vfo", |a, _| vfo(a, 146_520_000)),
     ("entry", |a, _| {
         vfo(a, 146_520_000);

@@ -19,11 +19,10 @@ mod modes;
 #[cfg_attr(feature = "ui-kestrel", path = "looks/kestrel/scan.rs")]
 mod scan;
 #[cfg_attr(feature = "ui-original", path = "looks/original/standby.rs")]
-#[cfg_attr(feature = "ui-rounded", path = "looks/rounded/standby.rs")]
 #[cfg_attr(feature = "ui-clean", path = "looks/clean/standby.rs")]
 #[cfg_attr(feature = "ui-yetifeng", path = "looks/yetifeng/standby.rs")]
 #[cfg_attr(feature = "ui-kestrel", path = "looks/kestrel/standby.rs")]
-#[cfg_attr(feature = "ui-face", path = "looks/faces/standby.rs")]
+#[cfg_attr(any(feature = "ui-face", feature = "ui-rounded"), path = "looks/faces/standby.rs")]
 mod standby;
 #[cfg(any(feature = "ui-original", feature = "ui-rounded", feature = "ui-clean", feature = "ui-kestrel"))]
 #[cfg_attr(feature = "ui-original", path = "looks/original/list_style.rs")]
@@ -257,16 +256,16 @@ pub fn draw(
     let mode = app.mode();
     // A new theme repaints everything, like a mode change does.
     let index = app.settings().theme;
-    #[cfg(feature = "ui-face")]
+    #[cfg(any(feature = "ui-face", feature = "ui-rounded"))]
     state.standby.listen(app);
     if theme::load(index, &mut |addr, buf| app.storage_mut().read_raw(addr, buf))
         || state.last_mode != Some(mode)
     {
-        #[cfg(not(feature = "ui-face"))]
+        #[cfg(not(any(feature = "ui-face", feature = "ui-rounded")))]
         {
             state.standby = standby::Cache::new();
         }
-        #[cfg(feature = "ui-face")]
+        #[cfg(any(feature = "ui-face", feature = "ui-rounded"))]
         state.standby.forget();
         state.list = list::Cache::new();
         state.scan = scan::Cache::new();
