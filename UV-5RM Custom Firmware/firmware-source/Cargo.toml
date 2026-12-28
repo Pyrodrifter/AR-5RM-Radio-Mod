@@ -15,6 +15,10 @@ bench = false
 default = []
 ar5rm-nrf = []
 ar5rm-nrf-bench-full-power = ["ar5rm-nrf"]
+# UV-25 (factory ID "UV25NRF"): the AR-5RM's RF chip, clock and pins, with the knob
+# and the top side key swapped, another keypad layout and the screen upside down.
+# Found and tried on a radio by jakegarrett13-afk (UV-25-Radio-Mod, GPL-3.0).
+uv25 = ["ar5rm-nrf", "ar5rm-nrf-bench-full-power"]
 # Another UI instead of the current one; at most one (src/ui/looks).
 ui-original = []
 ui-rounded = []

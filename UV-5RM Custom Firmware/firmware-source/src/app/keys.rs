@@ -53,6 +53,15 @@ pub(super) fn dispatch(app: &mut App, syst: &mut SYST, ev: KeyEvent) {
         // A side key set to TEXT closes whichever app is open (TEXT itself,
         // usually), back to the radio.
         Mode::External(_) => {
+            // UV-25: three side keys do the work of five. In apps the top one is A/B and
+            // the middle one V/M; held, they are side keys 1 and 2.
+            #[cfg(feature = "uv25")]
+            let ev = match (ev.key, ev.kind) {
+                (KeyId::Side1, KeyEventKind::Long) => KeyEvent { kind: KeyEventKind::Single, ..ev },
+                (KeyId::Side1, _) => KeyEvent { key: KeyId::Ab, ..ev },
+                (KeyId::Vm, KeyEventKind::Long) => KeyEvent { key: KeyId::Side2, kind: KeyEventKind::Single },
+                _ => ev,
+            };
             let func = match ev.kind {
                 KeyEventKind::Single => short_function(app, ev.key),
                 KeyEventKind::Long => long_function(app, ev.key),
@@ -120,6 +129,8 @@ fn dispatch_standby(app: &mut App, syst: &mut SYST, ev: KeyEvent) {
             match ev.key {
                 KeyId::Up => app.step(syst, true),
                 KeyId::Down => app.step(syst, false),
+                // UV-25 has no A/B key: Exit does it when there is nothing to clear.
+                KeyId::Exit if cfg!(feature = "uv25") && app.input.is_empty() => app.switch_side(syst),
                 KeyId::Exit => app.input.clear(),
                 KeyId::Vm => app.toggle_vfo_channel(syst),
                 KeyId::Ab => app.switch_side(syst),
@@ -153,6 +164,9 @@ fn dispatch_standby(app: &mut App, syst: &mut SYST, ev: KeyEvent) {
             KeyId::Digit7 => app.toggle_dual_watch(syst),
             #[cfg(feature = "ar5rm-nrf")]
             KeyId::Digit9 => app.step_brightness(),
+            // UV-25: side key 2 is the middle one, held.
+            #[cfg(feature = "uv25")]
+            KeyId::Vm => keyfn::invoke(app, syst, keyfn::from_u8(app.settings.side2_long)),
             KeyId::Side1 | KeyId::Side2 | KeyId::Band | KeyId::Digit8 => {
                 let func = keyfn::from_u8(long_function(app, ev.key));
                 keyfn::invoke(app, syst, func);
@@ -204,6 +218,9 @@ fn long_function(app: &App, key: KeyId) -> u8 {
         KeyId::Digit8 => keyfn::POWER_CODE,
         KeyId::Side1 => app.settings.side1_long,
         KeyId::Side2 => app.settings.side2_long,
+        // UV-25 has no other key for the flashlight unless one is set.
+        #[cfg(feature = "uv25")]
+        KeyId::Band if app.settings.band_long == 0 => keyfn::LIGHT_CODE,
         KeyId::Band => app.settings.band_long,
         _ => 0,
     }

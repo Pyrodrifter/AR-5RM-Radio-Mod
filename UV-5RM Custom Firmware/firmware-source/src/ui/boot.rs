@@ -98,7 +98,7 @@ fn draw_header<D>(lcd: &mut D)
 where
     D: DrawTarget<Color = Rgb565>,
 {
-    const MODEL: &str = "UV-5RH";
+    const MODEL: &str = if cfg!(feature = "uv25") { "UV-25" } else { "UV-5RH" };
     const FIRMWARE: &str = "Sylph";
     fill(lcd, 0, 0, SCREEN_W, 26, HEADER_BG);
     fill(lcd, 0, 26, SCREEN_W, 2, ACCENT);
@@ -195,6 +195,18 @@ where
         FOOTER_BASELINE,
         DIM,
     );
+}
+
+/// UV-25: this radio has another RF chip than the one this firmware is for.
+#[cfg(feature = "uv25")]
+pub fn wrong_chip<D>(lcd: &mut D, chip_id: u16)
+where
+    D: DrawTarget<Color = Rgb565>,
+{
+    clear(lcd);
+    text_small(lcd, "WRONG RF CHIP", 7, 40, FG);
+    text_small(lcd, "NOT FOR THIS RADIO", 7, 56, DIM);
+    draw_footer(lcd, chip_id);
 }
 
 #[inline(never)]

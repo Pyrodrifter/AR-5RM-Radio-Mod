@@ -3,6 +3,7 @@ use super::{scan, App};
 use cortex_m::peripheral::SYST;
 
 pub(super) const POWER_CODE: u8 = 7;
+pub(super) const LIGHT_CODE: u8 = 8;
 /// TEXT's key code. Upstream uses 5, which is FM RADIO on the AR-5RM.
 pub(super) const TEXT_CODE: u8 = 12;
 
@@ -56,7 +57,7 @@ pub(super) fn from_u8(v: u8) -> KeyFunction {
         5 => KeyFunction::FmRadio,
         6 => KeyFunction::Scan,
         POWER_CODE => KeyFunction::Power,
-        8 => KeyFunction::Flashlight,
+        LIGHT_CODE => KeyFunction::Flashlight,
         // 9 => search (now app)
         10 => KeyFunction::Reverse,
         #[cfg(feature = "ar5rm-nrf")]
