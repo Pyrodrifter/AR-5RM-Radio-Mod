@@ -41,6 +41,14 @@ fn watch_git_dir() {
 }
 
 fn main() {
+    // The RF chip: FD6818 (0x4819) on the AR-5RM, FD6818B (0x4829) everywhere else.
+    println!("cargo:rustc-check-cfg=cfg(rf4819)");
+    if env::var_os("CARGO_FEATURE_AR5RM_NRF").is_some()
+        && env::var_os("CARGO_FEATURE_YP07").is_none()
+    {
+        println!("cargo:rustc-cfg=rf4819");
+    }
+
     let out = &PathBuf::from(env::var_os("OUT_DIR").unwrap());
     File::create(out.join("memory.x"))
         .unwrap()

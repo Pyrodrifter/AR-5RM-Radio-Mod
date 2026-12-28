@@ -19,6 +19,9 @@ ar5rm-nrf-bench-full-power = ["ar5rm-nrf"]
 # and the top side key swapped, another keypad layout and the screen upside down.
 # Found and tried on a radio by jakegarrett13-afk (UV-25-Radio-Mod, GPL-3.0).
 uv25 = ["ar5rm-nrf", "ar5rm-nrf-bench-full-power"]
+# The same firmware for 5RHNRFB-YP07 radios (UV-5RM, UV-5RH and some sold as AR-5RM).
+# Their RF chip is the FD6818B (ID 0x4829), so it gets the UV-5RM mod's chip setup.
+yp07 = ["ar5rm-nrf-bench-full-power"]
 # Another UI instead of the current one; at most one (src/ui/looks).
 ui-original = []
 ui-rounded = []
