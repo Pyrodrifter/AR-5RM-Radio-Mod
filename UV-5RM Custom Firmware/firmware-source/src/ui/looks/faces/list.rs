@@ -6,11 +6,11 @@ use super::standby::{menu_base, menu_row, menu_title, Inks, MENU};
 use super::{num, theme, TextBuf, SCREEN_H, SCREEN_W};
 use crate::ui::fonts::{FONT_6X10, FONT_9X18};
 use core::fmt::Write as _;
-use embedded_graphics::mono_font::MonoTextStyle;
+use crate::ui::fonts::MonoTextStyle;
 use embedded_graphics::pixelcolor::Rgb565;
 use embedded_graphics::prelude::*;
 use embedded_graphics::primitives::Rectangle;
-use embedded_graphics::text::{Baseline, Text};
+use crate::ui::fonts::{Baseline, Text};
 
 const VISIBLE_ROWS: usize = ((SCREEN_H - MENU.top - MENU.foot) / MENU.row) as usize;
 const TITLE_MAX: usize = 16;

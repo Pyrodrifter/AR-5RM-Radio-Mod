@@ -4,17 +4,19 @@
 use super::theme;
 use crate::ui::fonts::FONT_9X18;
 use embedded_graphics::geometry::Size;
-use embedded_graphics::image::ImageRaw;
-use embedded_graphics::mono_font::{mapping::StrGlyphMapping, MonoFont, MonoTextStyle};
+use crate::ui::fonts::{MonoFont, MonoTextStyle};
 use embedded_graphics::pixelcolor::Rgb565;
 use embedded_graphics::prelude::*;
-use embedded_graphics::text::Text;
+use crate::ui::fonts::Text;
 
 /// Digits taller and bolder than the 9x18 font's: '-' to '9' of X11's 10x20
 /// (public domain) without the blank rows and column.
 pub(super) const FONT_FREQ: MonoFont = MonoFont {
-    image: ImageRaw::new(include_bytes!("font_freq.raw"), 16),
-    glyph_mapping: &StrGlyphMapping::new("\0-9", 0),
+    image: include_bytes!("font_freq.raw"),
+    columns: 1,
+    first: b'-',
+    count: 13,
+    other: 0,
     character_size: Size::new(9, 15),
     baseline: 13,
     ..FONT_9X18

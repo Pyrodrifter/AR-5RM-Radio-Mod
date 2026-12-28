@@ -1,12 +1,12 @@
 //! The menu list of the older UIs and Kestrel: `../list.rs` with its looks moved to `list_style`.
 
 use core::fmt::Write as _;
-use embedded_graphics::mono_font::MonoTextStyle;
+use crate::ui::fonts::MonoTextStyle;
 use crate::ui::fonts::FONT_6X10;
 use embedded_graphics::pixelcolor::Rgb565;
 use embedded_graphics::prelude::*;
 use embedded_graphics::primitives::Rectangle;
-use embedded_graphics::text::Text;
+use crate::ui::fonts::Text;
 
 use super::list_style::{row, text_color_on, txt, MENU_FONT, RIGHT_MARGIN, TEXT_X, VALUE_X};
 pub(super) use super::list_style::title_bar;

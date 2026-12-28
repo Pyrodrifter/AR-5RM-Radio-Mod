@@ -15,11 +15,11 @@ use crate::app::{self, ChannelDisplayMode};
 use crate::device::radio::{Modulation, Power, SubAudio};
 use crate::ui::fonts::FONT_6X10;
 use core::fmt::Write as _;
-use embedded_graphics::mono_font::MonoTextStyle;
+use crate::ui::fonts::MonoTextStyle;
 use embedded_graphics::pixelcolor::Rgb565;
 use embedded_graphics::prelude::*;
 use embedded_graphics::primitives::Rectangle;
-use embedded_graphics::text::{Baseline, Text};
+use crate::ui::fonts::{Baseline, Text};
 
 /// One length for every text, so that its code is in flash once.
 type Str = TextBuf<24>;

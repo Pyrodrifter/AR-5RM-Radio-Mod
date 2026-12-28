@@ -4,12 +4,12 @@ use super::standby::draw_big_freq;
 use super::{theme, TextBuf, SCREEN_H, SCREEN_W};
 use crate::app;
 use core::fmt::Write as _;
-use embedded_graphics::mono_font::MonoTextStyle;
+use crate::ui::fonts::MonoTextStyle;
 use crate::ui::fonts::FONT_6X10;
 use embedded_graphics::pixelcolor::Rgb565;
 use embedded_graphics::prelude::*;
 use embedded_graphics::primitives::Rectangle;
-use embedded_graphics::text::Text;
+use crate::ui::fonts::Text;
 
 const HEADER_Y: i32 = 4;
 const HEADER_H: i32 = 26;

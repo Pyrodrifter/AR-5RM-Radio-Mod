@@ -7,10 +7,10 @@ use super::theme;
 use super::{TextBuf, SCREEN_H};
 use crate::app;
 use core::fmt::Write as _;
-use embedded_graphics::mono_font::MonoTextStyle;
+use crate::ui::fonts::MonoTextStyle;
 use embedded_graphics::pixelcolor::Rgb565;
 use embedded_graphics::prelude::*;
-use embedded_graphics::text::Text;
+use crate::ui::fonts::Text;
 
 fn small<D>(lcd: &mut D, s: &str, y: i32, color: Rgb565)
 where

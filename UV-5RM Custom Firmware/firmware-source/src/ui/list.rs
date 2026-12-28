@@ -1,10 +1,10 @@
 use core::fmt::Write as _;
-use embedded_graphics::mono_font::{MonoFont, MonoTextStyle};
+use crate::ui::fonts::{MonoFont, MonoTextStyle};
 use crate::ui::fonts::FONT_6X10;
 use embedded_graphics::pixelcolor::Rgb565;
 use embedded_graphics::prelude::*;
 use embedded_graphics::primitives::Rectangle;
-use embedded_graphics::text::Text;
+use crate::ui::fonts::Text;
 
 use super::icons::draw_brackets;
 use super::theme;

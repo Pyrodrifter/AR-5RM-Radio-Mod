@@ -10,7 +10,7 @@ use crate::app::{self, ChannelDisplayMode};
 use crate::device::radio::{Modulation, Power, SubAudio};
 use crate::ui::fonts::{FONT_6X10, FONT_9X18};
 use core::fmt::Write as _;
-use embedded_graphics::mono_font::ascii::FONT_5X8;
+use crate::ui::fonts::FONT_5X8;
 use embedded_graphics::pixelcolor::Rgb565;
 use embedded_graphics::prelude::*;
 
