@@ -49,7 +49,7 @@ pub(super) fn set_ptt(app: &mut App, syst: &mut SYST, pressed: bool) {
                 app.sync_watching_to_master(syst);
                 for _ in 0..8 {
                     crate::hal::delay::ms(syst, 10);
-                    app.radio.poll_squelch(syst, 4);
+                    app.radio.poll_squelch(syst, 4, false);
                 }
             }
             if app.radio.rssi_open() {

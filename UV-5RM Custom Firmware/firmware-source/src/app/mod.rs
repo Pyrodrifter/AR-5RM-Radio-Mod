@@ -589,7 +589,8 @@ impl<'a> App<'a> {
     }
 
     pub fn poll_backlight(&mut self) {
-        if self.radio.audio_is_open() {
+        // Squelch 0 and the monitor play static: that is no reason for light.
+        if self.radio.audio_is_open() && self.radio.rssi_open() {
             self.note_backlight_activity();
         }
         if self.bl_idle_ticks > 0 {
@@ -1057,7 +1058,9 @@ impl<'a> App<'a> {
         &mut self.fm_radio
     }
     pub fn poll_squelch(&mut self, syst: &mut SYST, db: u8) {
-        self.radio.poll_squelch(syst, db);
+        // With VOX on, static from the speaker would key the transmitter.
+        let real = self.mode == Mode::Scan || self.dual_standby || self.settings.vox_switch;
+        self.radio.poll_squelch(syst, db, real);
     }
 
     pub fn poll_scan(&mut self, syst: &mut SYST) {

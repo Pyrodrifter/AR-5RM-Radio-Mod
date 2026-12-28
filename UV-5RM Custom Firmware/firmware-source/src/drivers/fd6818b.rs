@@ -1449,8 +1449,9 @@ impl<'a> Fd6818<'a> {
                     (cal.th_in[level], cal.th_out[level])
                 }
             }
+            // Not in the factory tables (below 130 and 180-200 MHz).
             None => {
-                let th = cal.th_in[9].saturating_sub(cal.off_v136[0]);
+                let th = cal.th_in[level].saturating_sub(cal.off_v136[0]);
                 (th, th.saturating_sub(3))
             }
         };
@@ -1927,6 +1928,9 @@ impl<'a> Fd6818<'a> {
             self.write_reg(syst, REG_FIXED_3E, 0xA037);
             self.write_reg(syst, REG_ANTI_SPUR, 0x88EF);
             self.write_reg(syst, REG_OOB_NOISE, 0x3732);
+            // [13:11] is the wait before the squelch opens. The chip starts with
+            // 5 there, which can take a second; 0 opens in about 45 ms.
+            self.write_reg(syst, 0x4E, 0x4708);
             self.write_reg(syst, REG_DISTORTION, 0x13A0);
         }
 
