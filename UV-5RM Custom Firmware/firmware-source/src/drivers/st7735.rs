@@ -14,6 +14,9 @@ use embedded_graphics::{
 pub const WIDTH: u16 = 160;
 pub const HEIGHT: u16 = 128;
 
+/// Which way up the picture is. The UV-25's panel is mounted turned around.
+const MADCTL: u8 = if cfg!(feature = "uv25") { 0xA0 } else { 0x60 };
+
 pub struct St7735<'a> {
     gpiob: &'a pac::Gpiob,
     spi2: &'a pac::Spi2,
@@ -111,7 +114,7 @@ impl<'a> St7735<'a> {
             ],
         ); // GMCTRN1
         self.command(0xFC, &[0x8C]); // vendor extension, purpose unknown
-        self.command(0x36, &[0x60]); // MADCTL
+        self.command(0x36, &[MADCTL]);
         self.command(0x3A, &[0x05]); // COLMOD = RGB565
         delay::ms(syst, 10);
         self.command(0x29, &[]); // DISPON

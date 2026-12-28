@@ -267,6 +267,19 @@ fn main() -> ! {
     #[cfg(feature = "ar5rm-nrf")]
     if chip_id != 0x4819 {
         hal::uart::write_bytes(b"RFIC ID\r\n");
+        // Say so instead of staying dark, and let the knob switch it off.
+        #[cfg(feature = "uv25")]
+        {
+            ui::boot::wrong_chip(display.as_draw_target(), chip_id);
+            backlight.on();
+            loop {
+                delay_ms(50);
+                if board::read_power_key(&dp.gpiob) {
+                    board::set_power_latch(&dp.gpiof, false);
+                }
+            }
+        }
+        #[cfg(not(feature = "uv25"))]
         loop {
             cortex_m::asm::wfi();
         }

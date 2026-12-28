@@ -335,6 +335,8 @@ pub struct Radio<'a> {
     gpiob: &'a pac::Gpiob,
     adc: adc::Adc<'a>,
     ptt_debouncer: debounce::Debouncer,
+    #[cfg(feature = "uv25")]
+    ptt_filter: debounce::PressFilter,
     cfg: ChannelConfig,
 
     sql_level: u8,
@@ -387,6 +389,8 @@ impl<'a> Radio<'a> {
             gpiob,
             adc: adc::Adc::new(adc_regs),
             ptt_debouncer: debounce::Debouncer::new(board::read_ptt(gpioa)),
+            #[cfg(feature = "uv25")]
+            ptt_filter: debounce::PressFilter::new(),
             cfg,
             sql_level: 3,
             tail_elimination: true,
@@ -491,7 +495,10 @@ impl<'a> Radio<'a> {
     /// Poll the hardware PTT line. Returns `Some(true)` on press,
     /// `Some(false)` on release, `None` when steady.
     pub fn poll_ptt(&mut self) -> Option<bool> {
-        self.ptt_debouncer.sample(board::read_ptt(self.gpioa))
+        let edge = self.ptt_debouncer.sample(board::read_ptt(self.gpioa));
+        #[cfg(feature = "uv25")]
+        let edge = self.ptt_filter.step(edge, crate::hal::uptime::now32());
+        edge
     }
 
     /// PTT shares PA10 with the cable's data line and the headset jack, so it
@@ -511,6 +518,8 @@ impl<'a> Radio<'a> {
     #[cfg(feature = "ar5rm-nrf")]
     pub fn rearm_ptt(&mut self) {
         self.ptt_debouncer = debounce::Debouncer::new(false);
+        #[cfg(feature = "uv25")]
+        self.ptt_filter.bounced(crate::hal::uptime::now32());
     }
 
     /// Raw PTT state, for power-on latch timing.

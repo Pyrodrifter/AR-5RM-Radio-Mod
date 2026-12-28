@@ -59,6 +59,19 @@ impl KeyId {
     }
 }
 
+/// UV-25: menu, up, down and exit are the top row. The middle side key is V/M, the bottom
+/// one Band, the top one (PB0) Side1. There is no A/B key: see `app::keys`.
+#[cfg(feature = "uv25")]
+#[rustfmt::skip]
+const KEY_TABLE: [[Option<KeyId>; 4]; 5] = [
+    [None,                None,                Some(KeyId::Vm),     Some(KeyId::Band)],
+    [Some(KeyId::Menu),   Some(KeyId::Digit1), Some(KeyId::Digit4), Some(KeyId::Digit7)],
+    [Some(KeyId::Up),     Some(KeyId::Digit2), Some(KeyId::Digit5), Some(KeyId::Digit8)],
+    [Some(KeyId::Down),   Some(KeyId::Digit3), Some(KeyId::Digit6), Some(KeyId::Digit9)],
+    [Some(KeyId::Exit),   Some(KeyId::Asterisk), Some(KeyId::Digit0), Some(KeyId::Pound)],
+];
+
+#[cfg(not(feature = "uv25"))]
 #[rustfmt::skip]
 const KEY_TABLE: [[Option<KeyId>; 4]; 5] = [
     [Some(KeyId::Ab),     Some(KeyId::Vm),     Some(KeyId::Band),   Some(KeyId::Side1)],
@@ -146,7 +159,7 @@ impl<'a> Keypad<'a> {
 
     fn scan(&mut self, syst: &mut SYST) -> Option<KeyId> {
         if board::read_side_key2(self.gpioa) {
-            return Some(KeyId::Side2);
+            return Some(if cfg!(feature = "uv25") { KeyId::Side1 } else { KeyId::Side2 });
         }
         for phase in 0..5u8 {
             board::set_keypad_row(self.gpiob, phase);

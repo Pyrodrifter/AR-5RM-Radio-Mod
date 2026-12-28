@@ -538,8 +538,11 @@ const DEVIATION_VALUE: u16 = 0x3516;
 #[cfg(not(feature = "ar5rm-nrf"))]
 const MIC_SENS_VALUE: u16 = 0xE97F;
 /// AR-5RM: BK4819-class REG_7D, mic sensitivity in bits 4:0.
-#[cfg(feature = "ar5rm-nrf")]
+#[cfg(all(feature = "ar5rm-nrf", not(feature = "uv25")))]
 const MIC_SENS_VALUE: u16 = 0xE920;
+/// UV-25: Baofeng's own value, which is also the level that was tried on a radio.
+#[cfg(feature = "uv25")]
+const MIC_SENS_VALUE: u16 = 0xE952;
 const DAC_GAIN: u16 = 15;
 
 pub struct Fd6818<'a> {
@@ -1214,6 +1217,8 @@ impl<'a> Fd6818<'a> {
         // else keeps the calibrated level, as before.
         let gain = if (1..=128).contains(&self.mic_gain_setting) {
             ((self.mic_gain_setting - 1) >> 2) as u16
+        } else if cfg!(feature = "uv25") {
+            MIC_SENS_VALUE & 0x1F
         } else {
             (self.mic_mod_depth % 32) as u16
         };

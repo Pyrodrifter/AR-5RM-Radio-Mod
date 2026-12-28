@@ -2,6 +2,7 @@ use at32f421_pac as pac;
 
 const COL_MASK: u32 = 0x0F00; // PB8-11
 const ROW_MASK: u32 = 0x0078; // PB3-6
+#[cfg(not(feature = "uv25"))]
 const SIDE2_BIT: u32 = 1 << 15; // PA15
 
 /// PB8-11 push-pull output (idle high = no column selected). PB3-6 input
@@ -63,11 +64,26 @@ pub fn read_keypad_column(gpiob: &pac::Gpiob) -> Option<u8> {
     }
 }
 
+#[cfg(not(feature = "uv25"))]
 pub fn init_side_key2_pin(gpioa: &pac::Gpioa) {
     gpioa.cfgr().modify(|_, w| unsafe { w.iomc15().bits(0b00) });
     gpioa.pull().modify(|_, w| unsafe { w.pull15().bits(0b01) });
 }
 
+#[cfg(not(feature = "uv25"))]
 pub fn read_side_key2(gpioa: &pac::Gpioa) -> bool {
     gpioa.idt().read().bits() & SIDE2_BIT == 0
+}
+
+/// UV-25: the top side key, PB0, low while pressed. PA15 is its power knob.
+#[cfg(feature = "uv25")]
+pub fn init_side_key2_pin(_gpioa: &pac::Gpioa) {
+    let gpiob = unsafe { &*pac::Gpiob::ptr() };
+    gpiob.cfgr().modify(|_, w| unsafe { w.iomc0().bits(0b00) });
+    gpiob.pull().modify(|_, w| unsafe { w.pull0().bits(0b01) });
+}
+
+#[cfg(feature = "uv25")]
+pub fn read_side_key2(_gpioa: &pac::Gpioa) -> bool {
+    unsafe { &*pac::Gpiob::ptr() }.idt().read().bits() & 1 == 0
 }

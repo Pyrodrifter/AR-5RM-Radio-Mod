@@ -44,7 +44,7 @@ pub fn ptt_down() -> bool {
 /// can't while an app sends. Read many times over, so that a spike doesn't count.
 #[cfg(target_os = "none")]
 fn switched_off() -> bool {
-    let (port, pin) = if cfg!(uv21r) { (0x4800_0010, 15) } else { (0x4800_0410, 0) };
+    let (port, pin) = if cfg!(any(uv21r, uv25)) { (0x4800_0010, 15) } else { (0x4800_0410, 0) };
     (0..200).all(|_| unsafe { (port as *const u32).read_volatile() } >> pin & 1 != 0)
 }
 #[cfg(not(target_os = "none"))]
