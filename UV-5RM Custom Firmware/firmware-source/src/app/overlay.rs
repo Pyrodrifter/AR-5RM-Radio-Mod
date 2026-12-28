@@ -6,13 +6,13 @@ use bf5rh_abi::{
     ARENA_SIZE, BUILD_HASH, HANDOFF_SIZE, MAGIC,
 };
 use cortex_m::peripheral::{SCB, SYST};
-use embedded_graphics::mono_font::ascii::FONT_5X8;
+use crate::ui::fonts::FONT_5X8;
 use crate::ui::fonts::FONT_6X10;
-use embedded_graphics::mono_font::{MonoFont, MonoTextStyleBuilder};
+use crate::ui::fonts::{MonoFont, MonoTextStyle};
 use embedded_graphics::pixelcolor::{raw::RawU16, Rgb565};
 use embedded_graphics::prelude::*;
-use embedded_graphics::primitives::{Circle, Line, PrimitiveStyle, Rectangle};
-use embedded_graphics::text::Text;
+use embedded_graphics::primitives::Rectangle;
+use crate::ui::fonts::Text;
 
 use super::convert::{
     modulation_from_raw, power_from_raw, power_to_raw, subaudio_from_code,
@@ -393,6 +393,8 @@ fn leave_app(app: &mut App, syst: &mut SYST) {
     // left their fixed AGC gain in place on the main screen until a restart,
     // where strong signals 12.5 kHz away came through (GitHub #14).
     app.radio_mut().set_agc_fix(syst, None);
+    let level = app.settings.sql_level;
+    app.radio_mut().set_sql_level(syst, level);
     app.load_signal_profile(syst);
     app.sync_watching_to_master(syst);
     app.reset_key_idle();
@@ -569,13 +571,31 @@ extern "C" fn api_draw_line(x0: i16, y0: i16, x1: i16, y1: i16, rgb565: u16) {
     }
     let lcd = unsafe { &mut *lcd_ptr };
     let color = Rgb565::from(RawU16::new(rgb565));
-    Line::new(
-        Point::new(x0 as i32, y0 as i32),
-        Point::new(x1 as i32, y1 as i32),
-    )
-    .into_styled(PrimitiveStyle::with_stroke(color, 1))
-    .draw(lcd)
-    .ok();
+    lcd.draw_iter(line_points(x0 as i32, y0 as i32, x1 as i32, y1 as i32).map(|p| Pixel(p, color))).ok();
+}
+
+/// The same points as embedded-graphics' one-pixel line, which takes 1 KB more.
+fn line_points(x0: i32, y0: i32, x1: i32, y1: i32) -> impl Iterator<Item = Point> {
+    let (dx, dy) = ((x1 - x0).abs(), (y1 - y0).abs());
+    let (sx, sy) = (if x1 >= x0 { 1 } else { -1 }, if y1 >= y0 { 1 } else { -1 });
+    let steep = dy >= dx;
+    let (major, minor) = if steep { (dy, dx) } else { (dx, dy) };
+    let (mut p, mut error) = (Point::new(x0, y0), 0);
+    (0..=major).map(move |_| {
+        let at = p;
+        error += 2 * minor;
+        let turn = error > major;
+        if turn {
+            error -= 2 * major;
+        }
+        if turn || !steep {
+            p.x += sx;
+        }
+        if turn || steep {
+            p.y += sy;
+        }
+        at
+    })
 }
 
 #[inline(never)]
@@ -592,17 +612,20 @@ extern "C" fn api_draw_circle(
     }
     let lcd = unsafe { &mut *lcd_ptr };
     let color = Rgb565::from(RawU16::new(rgb565));
-    let style = if filled {
-        PrimitiveStyle::with_fill(color)
-    } else {
-        PrimitiveStyle::with_stroke(color, 1)
-    };
+    lcd.draw_iter(circle_points(x as i32, y as i32, r as i32, filled).map(|p| Pixel(p, color))).ok();
+}
 
-    let d = 2 * r as u32;
-    Circle::new(Point::new(x as i32 - r as i32, y as i32 - r as i32), d)
-        .into_styled(style)
-        .draw(lcd)
-        .ok();
+/// The same points as embedded-graphics' circle of 2 r, filled or one pixel wide.
+fn circle_points(x: i32, y: i32, r: i32, filled: bool) -> impl Iterator<Item = Point> {
+    let d = 2 * r;
+    // Its circles of up to 4 are squares without their corners.
+    let within = |far: i32, d: i32| far < if d <= 4 { d * d - d / 2 } else { d * d };
+    (0..d * d).filter_map(move |at| {
+        let (px, py) = (at % d, at / d);
+        let (a, b) = (2 * px + 1 - d, 2 * py + 1 - d);
+        let far = a * a + b * b;
+        (within(far, d) && (filled || !within(far, d - 2))).then(|| Point::new(x - r + px, y - r + py))
+    })
 }
 
 fn draw_text_with_font(
@@ -610,15 +633,11 @@ fn draw_text_with_font(
     s: &str,
     x: i16,
     y: i16,
-    font: &MonoFont<'_>,
+    font: &MonoFont,
     fg: Rgb565,
     bg: Rgb565,
 ) -> u16 {
-    let style = MonoTextStyleBuilder::new()
-        .font(font)
-        .text_color(fg)
-        .background_color(bg)
-        .build();
+    let style = MonoTextStyle { background_color: Some(bg), ..MonoTextStyle::new(font, fg) };
     let baseline_y = y as i32 + font.baseline as i32;
     Text::new(s, Point::new(x as i32, baseline_y), style)
         .draw(lcd)
@@ -1309,12 +1328,7 @@ extern "C" fn api_save_master_vfo(freq_hz: u32, subaudio_code: u16) {
     let app = app_ref();
     let sub = subaudio_from_code(subaudio_code);
     let m = app.master_index();
-    let s = &mut app.sides[m];
-    s.vfo_chan = ChVfoMode::Vfo;
-    s.rx_freq_hz = freq_hz;
-    s.cfg.subaudio_rx = sub;
-    s.cfg.subaudio_tx = sub;
-    s.refresh_cfg_freqs();
+    app.sides[m].tune_vfo(freq_hz, sub);
     app.save_vfo();
 }
 

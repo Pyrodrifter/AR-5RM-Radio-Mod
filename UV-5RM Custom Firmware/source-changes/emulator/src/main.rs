@@ -19,14 +19,11 @@ mod device {
 }
 
 use bf5rh_abi::{Api, AppEntryFn, AppEvent, AppResult, ListRow, HANDOFF_SIZE};
-use ui::fonts::{FONT_6X10, FONT_9X18};
-use embedded_graphics::mono_font::ascii::FONT_5X8;
-use embedded_graphics::mono_font::{MonoFont, MonoTextStyleBuilder};
+use ui::fonts::{MonoFont, MonoTextStyle, Text, FONT_5X8, FONT_6X10, FONT_9X18};
 use embedded_graphics::pixelcolor::raw::RawU16;
 use embedded_graphics::pixelcolor::Rgb565;
 use embedded_graphics::prelude::*;
 use embedded_graphics::primitives::{Circle, Line, PrimitiveStyle, Rectangle};
-use embedded_graphics::text::Text;
 use minifb::{Key, MouseButton, MouseMode, Scale, ScaleMode, Window, WindowOptions};
 use skin::{Action, Skin};
 use std::path::{Path, PathBuf};
@@ -428,16 +425,15 @@ extern "C" fn api_draw_text(x: i16, y: i16, t: *const u8, len: u16, fg: u16, bg:
     }
     let bytes = unsafe { std::slice::from_raw_parts(t, len as usize) };
     let s = std::str::from_utf8(bytes).unwrap_or("");
-    let f: &MonoFont<'_> = match font {
+    let f: &MonoFont = match font {
         2 => &FONT_9X18,
         1 => &FONT_6X10,
         _ => &FONT_5X8,
     };
-    let style = MonoTextStyleBuilder::new()
-        .font(f)
-        .text_color(Rgb565::from(RawU16::new(fg)))
-        .background_color(Rgb565::from(RawU16::new(bg)))
-        .build();
+    let style = MonoTextStyle {
+        background_color: Some(Rgb565::from(RawU16::new(bg))),
+        ..MonoTextStyle::new(f, Rgb565::from(RawU16::new(fg)))
+    };
     Text::new(s, Point::new(x as i32, y as i32 + f.baseline as i32), style).draw(emu()).ok();
     (x as i32 + f.character_size.width as i32 * s.chars().count() as i32) as u16
 }
@@ -1459,7 +1455,7 @@ fn rgb(p: u16) -> (u8, u8, u8) {
 
 fn draw_message(lines: &[&str]) {
     clear_screen();
-    let style = MonoTextStyleBuilder::new().font(&FONT_6X10).text_color(Rgb565::WHITE).build();
+    let style = MonoTextStyle::new(&FONT_6X10, Rgb565::WHITE);
     for (i, l) in lines.iter().enumerate() {
         Text::new(l, Point::new(4, 14 + 12 * i as i32), style).draw(emu()).ok();
     }

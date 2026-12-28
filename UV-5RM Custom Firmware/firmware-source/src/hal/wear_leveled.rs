@@ -1,4 +1,5 @@
 use crate::drivers::norflash::{NorFlash, SECTOR_SIZE};
+use crate::flash_map::addr::RMW_SCRATCH_ADDR;
 
 pub(crate) fn crc16_xmodem(data: &[u8]) -> u16 {
     crc16_update(0, data)
@@ -118,7 +119,31 @@ impl Region {
     #[inline(never)]
     fn load(&self, flash: &mut NorFlash, payload: &mut [u8]) -> bool {
         let index = self.find_free_slot(flash);
-        index < self.max_slots() && self.read_slot(flash, index, payload)
+        if index < self.max_slots() && self.read_slot(flash, index, payload) {
+            return true;
+        }
+        // The power went off while `save` started the sector afresh.
+        let mut owner = [0u8; 2];
+        flash.read_bytes(RMW_SCRATCH_ADDR + 14, &mut owner);
+        let saved = owner == [0xFF, self.id()] && self.copy().read_slot(flash, 0, payload);
+        if saved {
+            self.start_afresh(flash, payload);
+        }
+        saved
+    }
+
+    fn id(&self) -> u8 {
+        (self.base_addr / SECTOR_SIZE) as u8
+    }
+
+    /// Where `save` keeps the record while this sector is erased.
+    fn copy(&self) -> Region {
+        Region { base_addr: RMW_SCRATCH_ADDR, ..*self }
+    }
+
+    fn start_afresh(&self, flash: &mut NorFlash, payload: &[u8]) {
+        flash.erase_sector(self.base_addr);
+        self.write_slot(flash, 0, payload);
     }
 
     #[inline(never)]
@@ -137,13 +162,18 @@ impl Region {
             matches!(index.checked_add(1), Some(next) if next < max_slots);
         if has_room {
             self.write_slot(flash, index + 1, payload);
-
-            let marker_byte = index / 8;
-            let bit = (index % 8) as usize;
-            flash.write_bytes(self.base_addr + marker_byte, &[CLEAR_MASK[bit]]);
-        } else {
-            flash.erase_sector(self.base_addr);
-            self.write_slot(flash, 0, payload);
+            // It comes out wrong where a power cut stopped an earlier save.
+            if self.read_slot(flash, index + 1, previous) && previous == payload {
+                let marker_byte = index / 8;
+                let bit = (index % 8) as usize;
+                flash.write_bytes(self.base_addr + marker_byte, &[CLEAR_MASK[bit]]);
+                return;
+            }
         }
+        // A copy first, with its owner written last: `load` finds it if the
+        // power goes off before the sector has its record again.
+        self.copy().start_afresh(flash, payload);
+        flash.write_bytes(RMW_SCRATCH_ADDR + 15, &[self.id()]);
+        self.start_afresh(flash, payload);
     }
 }

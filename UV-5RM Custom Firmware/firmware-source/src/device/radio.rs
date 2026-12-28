@@ -826,7 +826,10 @@ impl<'a> Radio<'a> {
         &mut self,
         syst: &mut SYST,
         debounce_ticks: u8,
+        real_only: bool,
     ) -> bool {
+        // Squelch 0 plays everything, unless the caller needs a real signal.
+        let always = self.monitor || (self.sql_level == 0 && !real_only);
         let am = cfg!(feature = "ar5rm-nrf")
             && self.cfg.modulation == Modulation::Am;
         if self.am_riding {
@@ -835,7 +838,7 @@ impl<'a> Radio<'a> {
         if !am
             && self.audio_open
             && self.fd6818.tail_detected(syst)
-            && !self.monitor
+            && !always
         {
             self.audio_open = false;
             self.sq_debounce = 0;
@@ -878,8 +881,7 @@ impl<'a> Radio<'a> {
                 self.fd6818.subaudio_matched(syst)
             }
         };
-        let open = self.monitor
-            || ((rssi_open || (am && self.sql_level == 0)) && tone_ok);
+        let open = self.monitor || ((rssi_open || always) && tone_ok);
         if open != self.audio_open {
             self.sq_debounce += 1;
             if self.sq_debounce >= hold(self.audio_open) {

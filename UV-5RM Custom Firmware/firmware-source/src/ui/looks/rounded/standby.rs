@@ -12,11 +12,11 @@ use super::{freq_text, icons, num, TextBuf, SCREEN_H, SCREEN_W};
 use crate::app::{self, ChannelDisplayMode};
 use crate::device::radio::{Modulation, Power, SubAudio};
 use core::fmt::Write as _;
-use embedded_graphics::mono_font::{ascii::FONT_5X8, MonoFont, MonoTextStyle};
+use crate::ui::fonts::{FONT_5X8, MonoFont, MonoTextStyle};
 use embedded_graphics::pixelcolor::Rgb565;
 use embedded_graphics::prelude::*;
 use embedded_graphics::primitives::Rectangle;
-use embedded_graphics::text::{Baseline, Text};
+use crate::ui::fonts::{Baseline, Text};
 
 const STATUS_H: i32 = 14;
 const CARD_X: i32 = 2;

@@ -4,10 +4,10 @@ use super::list::{draw_value, fill, ListSource, ROW_HEIGHT, TITLE_HEIGHT};
 use super::theme;
 use super::{SCREEN_H, SCREEN_W};
 use crate::ui::fonts::FONT_6X10;
-use embedded_graphics::mono_font::{MonoFont, MonoTextStyle};
+use crate::ui::fonts::{MonoFont, MonoTextStyle};
 use embedded_graphics::pixelcolor::Rgb565;
 use embedded_graphics::prelude::*;
-use embedded_graphics::text::Text;
+use crate::ui::fonts::Text;
 
 const PANEL_X: i32 = 2;
 const PANEL_W: i32 = SCREEN_W - 2 * PANEL_X;

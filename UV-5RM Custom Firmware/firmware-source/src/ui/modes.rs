@@ -5,10 +5,10 @@ use super::standby::{panel, text};
 use super::{TextBuf, SCREEN_H};
 use crate::app::{self, modes_table};
 use core::fmt::Write as _;
-use embedded_graphics::mono_font::MonoTextStyle;
+use crate::ui::fonts::MonoTextStyle;
 use embedded_graphics::pixelcolor::Rgb565;
 use embedded_graphics::prelude::*;
-use embedded_graphics::text::Text;
+use crate::ui::fonts::Text;
 
 
 struct ModeSource<'a, 'b> {

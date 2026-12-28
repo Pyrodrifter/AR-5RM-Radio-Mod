@@ -4,11 +4,11 @@ use crate::flash_map::{self, Settings};
 use core::fmt::Write as _;
 use embedded_graphics::draw_target::DrawTarget;
 use crate::ui::fonts::FONT_6X10;
-use embedded_graphics::mono_font::MonoTextStyle;
+use crate::ui::fonts::MonoTextStyle;
 use embedded_graphics::pixelcolor::{raw::RawU16, Rgb565};
 use embedded_graphics::prelude::*;
 use embedded_graphics::primitives::Rectangle;
-use embedded_graphics::text::Text;
+use crate::ui::fonts::Text;
 
 const BG: Rgb565 = Rgb565::BLACK;
 const FG: Rgb565 = Rgb565::WHITE;

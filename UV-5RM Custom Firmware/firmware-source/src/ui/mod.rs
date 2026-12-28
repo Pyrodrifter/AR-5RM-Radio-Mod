@@ -225,8 +225,8 @@ where
 {
     use core::fmt::Write;
     use crate::ui::fonts::FONT_6X10;
-    use embedded_graphics::mono_font::MonoTextStyle;
-    use embedded_graphics::text::Text;
+    use crate::ui::fonts::MonoTextStyle;
+    use crate::ui::fonts::Text;
 
     let (used, free) = crate::hal::stackprobe::high_water();
     let mut t: TextBuf<16> = TextBuf::new();

@@ -473,7 +473,7 @@ fn main() -> ! {
         let running_app = matches!(app.mode(), app::Mode::External(_));
 
         if fast_tick % 2 == 0 {
-            let rx_active = app.rssi_open() || app.audio_open();
+            let rx_active = app.rssi_open() || (app.audio_open() && app.settings().sql_level != 0);
             if !app.is_transmitting()
                 && (!running_app || app::overlay::app_holds_rx())
             {

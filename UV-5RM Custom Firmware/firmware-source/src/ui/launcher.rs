@@ -1,10 +1,10 @@
 use super::list::{draw_list, Cache, ListSource};
 use crate::app;
-use embedded_graphics::mono_font::ascii::FONT_5X8;
-use embedded_graphics::mono_font::{MonoTextStyle, MonoTextStyleBuilder};
+use crate::ui::fonts::FONT_5X8;
+use crate::ui::fonts::MonoTextStyle;
 use embedded_graphics::pixelcolor::Rgb565;
 use embedded_graphics::prelude::*;
-use embedded_graphics::text::Text;
+use crate::ui::fonts::Text;
 
 struct LauncherSource<'a, 'b>(&'a mut app::App<'b>);
 
@@ -42,10 +42,7 @@ where
     let err = crate::app::overlay::take_load_err();
     if err != 0 {
         use core::fmt::Write;
-        let style: MonoTextStyle<'_, Rgb565> = MonoTextStyleBuilder::new()
-            .font(&FONT_5X8)
-            .text_color(Rgb565::RED)
-            .build();
+        let style = MonoTextStyle::new(&FONT_5X8, Rgb565::RED);
         let mut buf: crate::ui::TextBuf<16> = crate::ui::TextBuf::new();
         let _ = buf.write_str("LDERR ");
         super::num(&mut buf, err as u32, 1);

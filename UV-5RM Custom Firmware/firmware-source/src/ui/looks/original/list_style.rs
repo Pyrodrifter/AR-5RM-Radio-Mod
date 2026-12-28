@@ -5,10 +5,10 @@ use super::list::{fill, ListSource, ROW_HEIGHT, TITLE_HEIGHT};
 use super::theme;
 use super::{backdrop, SCREEN_H, SCREEN_W};
 use crate::ui::fonts::FONT_6X10;
-use embedded_graphics::mono_font::{MonoFont, MonoTextStyle};
+use crate::ui::fonts::{MonoFont, MonoTextStyle};
 use embedded_graphics::pixelcolor::Rgb565;
 use embedded_graphics::prelude::*;
-use embedded_graphics::text::Text;
+use crate::ui::fonts::Text;
 
 pub(super) const RIGHT_MARGIN: i32 = 4;
 pub(super) const TEXT_X: i32 = 4;

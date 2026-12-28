@@ -6,7 +6,7 @@ use super::list::{draw_value, fill, ListSource, ROW_HEIGHT, TITLE_HEIGHT, VISIBL
 use super::theme;
 use super::{SCREEN_H, SCREEN_W};
 use crate::ui::fonts::FONT_6X10;
-use embedded_graphics::mono_font::{ascii::FONT_5X8, MonoFont};
+use crate::ui::fonts::{FONT_5X8, MonoFont};
 use embedded_graphics::pixelcolor::Rgb565;
 use embedded_graphics::prelude::*;
 

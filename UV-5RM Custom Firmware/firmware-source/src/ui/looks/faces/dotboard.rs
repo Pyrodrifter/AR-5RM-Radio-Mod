@@ -1,7 +1,5 @@
 // Dotboard: the sign on the front of a bus. Its lines are the small letters, a lamp a pixel.
 
-use embedded_graphics::image::GetPixel;
-
 const HIST: usize = 1;
 const TICKS: bool = false;
 const CLEARS: bool = true;
@@ -19,9 +17,7 @@ fn lamps(lcd: &mut impl Lcd, s: &str, y: i32, ink: Rgb565) {
         let gap = x % pitch == pitch - 1 || y % pitch == pitch - 1;
         let (x, y) = (x / pitch - left, y / pitch - top);
         let b = if x >= 0 && (0..10).contains(&y) { s.as_bytes().get(x as usize / 6).copied().unwrap_or(b' ') } else { b' ' };
-        let k = b.wrapping_sub(b' ') as i32;
-        let lit = FONT_6X10.image.pixel(Point::new(k % 16 * 6 + x.max(0) % 6, k / 16 * 10 + y.clamp(0, 9)));
-        if lit == Some(embedded_graphics::pixelcolor::BinaryColor::On) {
+        if FONT_6X10.lit(b, x.max(0) % 6, y.clamp(0, 9)) {
             if gap && pitch == 3 { t.bg } else { ink }
         } else if gap {
             t.bg

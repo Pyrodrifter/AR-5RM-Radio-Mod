@@ -12,11 +12,11 @@ use crate::app::{self, ChannelDisplayMode};
 use crate::device::radio::{Modulation, Power, SubAudio};
 use core::convert::Infallible;
 use core::fmt::Write as _;
-use embedded_graphics::mono_font::{MonoFont, MonoTextStyle};
+use crate::ui::fonts::{MonoFont, MonoTextStyle};
 use crate::ui::fonts::FONT_6X10;
 use embedded_graphics::pixelcolor::Rgb565;
 use embedded_graphics::prelude::*;
-use embedded_graphics::text::{Baseline, Text};
+use crate::ui::fonts::{Baseline, Text};
 
 // The grid. Everything stands between two margins, 8 pixels in from the
 // screen's edges, and rows of text, bars and symbols are all 7 pixels tall, so
