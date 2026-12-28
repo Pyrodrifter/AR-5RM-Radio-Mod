@@ -42,8 +42,8 @@ OWN = {"original": "ORIGINAL RED", "rounded": "CLASSIC RED", "clean": "CLEAN BLU
        "nixie": "NIXIE", "stencil": "STENCIL", "topo": "TOPO", "duplex": "DUPLEX", "terminal": "TERMINAL",
        "poster": "POSTER", "metro": "METRO", "blueprint": "BLUEPRINT",
        "quartz": "QUARTZ", "carousel": "CAROUSEL", "quest": "QUEST", "boarding": "BOARDING", "outrun": "OUTRUN", "comic": "COMIC", "cassette": "CASSETTE", "dusk": "DUSK"}
-# The home screens in src/ui/looks/faces. Their letters have smooth edges, so they use many more mixes (see `smooth`).
-FACES = [*OWN][6:]
+# The home screens in src/ui/looks/faces, Pebble's too. Their letters have smooth edges, so they use many more mixes (see `smooth`).
+FACES = ["rounded", *[*OWN][6:]]
 
 
 def pack(rgb):

@@ -47,6 +47,8 @@ pub struct Pinned {
     pub rssi_raw: Option<u16>,
     pub dtmf: Option<&'static [u8]>,
     pub notice: bool,
+    /// The side being heard with dual watch on, if it isn't the one in use.
+    pub watching: Option<usize>,
     pub range_err: bool,
     pub range_typed: &'static str,
 }
@@ -190,6 +192,7 @@ impl App<'_> {
                 rssi_raw: None,
                 dtmf: None,
                 notice: false,
+                watching: None,
                 range_err: false,
                 range_typed: "",
             },
@@ -573,7 +576,7 @@ impl App<'_> {
         self.settings.vox_switch
     }
     pub fn watching_index(&self) -> usize {
-        self.master
+        self.pinned.watching.unwrap_or(self.master)
     }
 
     // ---- what ui/scan.rs and ui/modes.rs read ----

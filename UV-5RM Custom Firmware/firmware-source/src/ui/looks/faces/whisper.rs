@@ -1,4 +1,5 @@
-// Whisper: the name, thin letters, one line for the signal, and little else.
+// Whisper: next to nothing. The name low on the screen, the other side high above it, the
+// signal a line up the right edge and the battery one along the top. No bar, no labels.
 
 const HIST: usize = 1;
 const TICKS: bool = false;
@@ -6,29 +7,41 @@ const CLEARS: bool = true;
 
 fn face(lcd: &mut impl Lcd, app: &app::App, v: &View, _: &[u8; HIST]) {
     let t = theme::t();
-    let (i, w) = (v.main(), W - 20);
-    let (name_y, name_h, line) = if TALL { (30, 72, 126) } else { (26, 46, 96) };
-    let lit = if v.m.tx { t.alert } else if v.m.live { t.ok } else { t.dim };
+    let (i, o, w) = (v.main(), 1 - v.main(), W - 28);
+    let (name_y, name_h, line) = if TALL { (74, 60, 142) } else { (56, 44, 110) };
     if v.has(STATUS) {
+        let bars = app.battery_bars() as i32;
+        let on = (W - 20) * bars.min(4) / 4;
+        fill(lcd, 10, 5, on, 1, if bars < 2 { t.alert } else { t.dim });
+        fill(lcd, 10 + on, 5, W - 20 - on, 1, t.bg);
+        // Only what you would want to know.
         let (s, c) = state(app, &v.snap);
-        cell(lcd, SIDES[i], 10, 9, 8, Left, (t.dim, t.bg));
-        fill(lcd, 20, 12, 5, 5, if v.m.live { lit } else { t.bg });
-        cell(lcd, s.as_str(), 30, 9, 48, Left, (c, t.bg));
-        let (s, c) = volts(app, t.dim);
-        cell(lcd, s.as_str(), W - 40, 9, 30, Right, (c, t.bg));
+        cell(lcd, if urgent(&v.snap) { s.as_str() } else { "" }, W - 60, line, 42, Right, (c, t.bg));
+    }
+    if v.has(TITLE | LIVE) {
+        let s = title(app, &v.snap, o);
+        let c = v.glow(o, if v.dual() { t.text } else { t.dim });
+        if v.dual() {
+            big(lcd, s.as_str(), 10, 16, w, 13, if TALL { 24 } else { 20 }, 2, Left, (c, t.bg));
+        } else {
+            cell(lcd, s.as_str(), 10, 16, w, Left, (c, t.bg));
+        }
     }
     if v.has(TITLE) {
         let s = title(app, &v.snap, i);
         name(lcd, lines(s.as_str(), if TALL { 6 } else { 9 }, w), (10, name_y, w, name_h), 18, 2, Left, (ink(&v.snap), t.bg));
-        cell(lcd, mhz(v.snap.sides[i].hz, 5).as_str(), 10, line - 16, 60, Left, (t.dim, t.bg));
-        cell(lcd, shift(&v.snap.sides[i]), W - 30, line - 16, 20, Right, (t.dim, t.bg));
+        let mut s = Str::new();
+        s.write_str(SIDES[i]).ok();
+        s.write_str(" ").ok();
+        s.write_str(mhz(v.snap.sides[i].hz, 3).as_str()).ok();
+        cell(lcd, s.as_str(), 10, line, 54, Left, (t.dim, t.bg));
     }
-    if v.has(METER) {
-        let on = w * v.m.level as i32 / LEVELS;
-        fill(lcd, 10, line, on, 2, lit);
-        fill(lcd, 10 + on, line, w - on, 2, t.card_hi);
+    if v.has(METER | LIVE) {
+        let h = H - 24;
+        let on = h * v.m.level as i32 / LEVELS;
+        fill(lcd, W - 11, 14, 2, h - on, t.card);
+        fill(lcd, W - 11, 14 + h - on, 2, on, v.glow(v.m.side as usize & 1, t.dim));
     }
-    other(lcd, app, v, 10, H - if TALL { 24 } else { 21 }, w, t.bg);
 }
 
 pub(super) const MENU: Menu = Menu { title: (0, 20), top: 22, row: 14, gap: 1, left: 19, right: 9, foot: 0, big: false, wheel: false, round: false, edge: (0, 0, 0, 1) };

@@ -1,4 +1,6 @@
-// Cockpit: everything at once, with a graph of the signal over the last two minutes.
+// Cockpit: an aircraft's display. The radio panel on top has the active frequency and the
+// standby one, a tape on each side the signal and the battery, and below is a graph of the
+// signal over the last two minutes. With dual watch on both radios are active.
 
 const HIST: usize = W as usize - 4;
 const TICKS: bool = true;
@@ -8,75 +10,98 @@ fn face(lcd: &mut impl Lcd, app: &app::App, v: &View, hist: &[u8; HIST]) {
     let t = theme::t();
     let i = v.main();
     let side = &v.snap.sides[i];
-    let (graph, graph_h) = if TALL { (108, 34) } else { (91, 20) };
+    let half = W / 2 - 6;
+    // The part with the tapes, the horizon in it, and the graph.
+    let (top, sky, foot, graph) = if TALL { (30, 66, 110, 124) } else { (28, 58, 91, 104) };
+    let (left, mid) = (30, W - 60);
     if v.has(BASE) {
-        fill(lcd, 0, 0, W, 11, t.card);
-        fill(lcd, 0, H - 16, W, 16, t.card);
+        for x in [0, W - half] {
+            fill(lcd, x, 0, half, 26, t.card);
+        }
+        fill(lcd, left, sky, mid, 1, t.text);
+        fill(lcd, left, sky + 1, mid, foot - sky - 1, t.card);
+        // The scales.
+        for (at, s) in [(12, "40"), (8, "9"), (4, "5"), (0, "1")] {
+            let y = foot - 12 - at * (foot - top - 12) / LEVELS;
+            cell(lcd, s, 2, y, 12, Right, (t.dim, t.bg));
+            fill(lcd, 16, y + 5, 3, 1, t.dim);
+        }
+        for (at, s) in [(10, "8"), (3, "7")] {
+            let y = foot - 12 - at * (foot - top - 12) / LEVELS;
+            text(lcd, s, W - 12, y, t.dim);
+            fill(lcd, W - 18, y + 5, 3, 1, t.dim);
+        }
     }
-    if v.has(STATUS) {
-        cell(lcd, tag(&v.snap, i).as_str(), 2, 1, 36, Left, (t.accent, t.card));
-        let (s, c) = state(app, &v.snap);
-        cell(lcd, s.as_str(), 38, 1, 48, Left, (c, t.card));
-        let (s, c) = volts(app, t.ok);
-        cell(lcd, s.as_str(), W - 32, 1, 30, Right, (c, t.card));
-    }
-    if v.has(TITLE) {
-        let typed = v.snap.freq_input_len > 0;
-        let s = title(app, &v.snap, i);
-        let hz = mhz(side.hz, 3);
-        cell(lcd, if typed { "TYPING" } else { s.as_str() }, 2, 13, W - 48, Left, (t.accent, t.bg));
-        big(lcd, if typed { s.as_str() } else { hz.as_str() }, 2, 25, W - 4, 20, 21, 2, Left, (if typed { t.warn } else { t.text }, t.bg));
-        let (mut rx, mut tx): (Str, Str) = (Str::new(), Str::new());
-        rx.write_str("R").ok();
-        tone(&mut rx, side.rx_tone);
-        tx.write_str("T").ok();
-        tone(&mut tx, side.tx_tone);
-        for (s, tone) in [(&mut rx, side.rx_tone), (&mut tx, side.tx_tone)] {
-            if tone == SubAudio::None {
-                s.write_str(" --").ok();
+    if v.has(TITLE | LIVE) {
+        for (x, k) in [(0, i), (W - half, 1 - i)] {
+            let on = k == i || v.dual();
+            let c = v.glow(k, if on { if k == i { ink(&v.snap) } else { t.text } } else { t.dim });
+            cell(lcd, tag(&v.snap, k).as_str(), x + 2, 1, 30, Left, (if on { t.accent } else { t.dim }, t.card));
+            cell(lcd, if on { "ACT" } else if TALL { "SBY" } else { "STBY" }, x + half - if TALL { 19 } else { 25 }, 1, if TALL { 18 } else { 24 }, Right, (c, t.card));
+            big(lcd, tuned(app, v, k).as_str(), x + 3, 12, half - 6, 9, 12, 2, Left, (c, t.card));
+        }
+        // An arrow each way, or with both active a link.
+        for k in 0..4 {
+            if v.dual() {
+                fill(lcd, W / 2 - 1 - k, 10 + k, 2 * k + 2, 1, t.accent);
+                fill(lcd, W / 2 - 1 - k, 16 - k, 2 * k + 2, 1, t.accent);
+            } else {
+                fill(lcd, W / 2 - 4 + k, 8 - k, 1, 2 * k + 1, t.dim);
+                fill(lcd, W / 2 + 3 - k, 18 - k, 1, 2 * k + 1, t.dim);
             }
         }
-        let (send, by) = (mhz(side.tx_hz, 3), shift_by(side));
-        let mode = match side.modulation {
-            Modulation::Fm => if side.wide { "FM W" } else { "FM N" },
-            Modulation::Am => "AM",
-            Modulation::Usb => "USB",
-            _ => "CW",
-        };
-        let cells = [
-            (send.as_str(), t.alert), (if by.as_str().is_empty() { "SIMPLEX" } else { by.as_str() }, t.text), (power(side), t.warn),
-            (rx.as_str(), t.text), (tx.as_str(), t.text), (mode, t.text),
-        ];
-        // In two columns, the tones side by side.
-        let order = if TALL { [0, 1, 3, 4, 2, 5] } else { [0, 1, 2, 3, 4, 5] };
-        let columns = if TALL { 2 } else { 3 };
-        let w = W / columns;
-        for (k, at) in order.into_iter().enumerate() {
-            let (s, c) = cells[at];
-            let (x, y) = (k as i32 % columns * w + 1, 59 + k as i32 / columns * 15);
-            fill(lcd, x, y, w - 2, 14, t.card);
-            text(lcd, s, x + 4, y + 2, c);
-        }
     }
-    if v.has(METER) {
-        cell(lcd, reading(&v.m).as_str(), W - 44, 13, 42, Right, (t.dim, t.bg));
-        let w = (W - 4) / LEVELS;
-        for k in 0..LEVELS {
-            let lit = if !v.m.live { t.dim } else if k >= 9 || v.m.tx { t.alert } else { t.ok };
-            fill(lcd, 2 + k * w, 49, w - 1, 7, if k < v.m.level as i32 { lit } else { t.card_hi });
+    if v.has(TITLE) {
+        let s = title(app, &v.snap, i);
+        name(lcd, lines(s.as_str(), if TALL { 6 } else { 8 }, if TALL { 60 } else { mid }), (left, top, mid, sky - top - 2), 14, 2, Mid, (ink(&v.snap), t.bg));
+        let y = if TALL { [sky + 13, sky + 23, sky + 33] } else { [sky + 12, sky + 22, 0] };
+        let by = shift_by(side);
+        cell(lcd, mhz(side.tx_hz, 3).as_str(), left + 2, y[0], mid - 4, Left, (t.alert, t.card));
+        if TALL {
+            cell(lcd, by.as_str(), left + 2, y[1], mid - 4, Left, (t.text, t.card));
+        } else {
+            cell(lcd, by.as_str(), left + 48, y[0], mid - 50, Right, (t.text, t.card));
         }
+        let y = if TALL { y[2] } else { y[1] };
+        cell(lcd, tone_text(side).as_str(), left + 2, y, 36, Left, (t.warn, t.card));
+        cell(lcd, mode(side), left + 38, y, mid - 40, Right, (t.text, t.card));
+    }
+    if v.has(TITLE | STATUS) {
+        let (s, c) = state(app, &v.snap);
+        cell(lcd, s.as_str(), left + 2, sky + 2, mid - 28, Left, (c, t.card));
+        cell(lcd, power(side), W - left - 26, sky + 2, 24, Right, (t.warn, t.card));
+    }
+    if v.has(STATUS) {
+        let (s, c) = volts(app, t.ok);
+        cell(lcd, s.as_str(), W - 26, foot + 1, 24, Right, (c, t.bg));
+        // From 6.6 to 8.4 V.
+        let on = (app.battery_voltage_cv() as i32 - 660) * LEVELS / 180;
+        tape(lcd, W - 27, top, foot, on, c);
+    }
+    if v.has(METER | LIVE) {
+        cell(lcd, reading(&v.m).as_str(), 2, foot + 1, 36, Left, (t.text, t.bg));
+        tape(lcd, 21, top, foot, v.m.level as i32, v.glow(v.m.side as usize & 1, t.dim));
     }
     // Only this second's column and the cursor ahead of it, except the first time.
-    let now = v.now as usize % HIST;
+    let (now, high) = (v.now as usize % HIST, H - graph - 1);
     for x in 0..HIST {
         if v.has(BASE) || x == now {
-            let h = hist[x] as i32 * graph_h / LEVELS;
-            fill(lcd, 2 + x as i32, graph, 1, graph_h - h, t.card);
-            fill(lcd, 2 + x as i32, graph + graph_h - h, 1, h, t.ok);
+            let h = hist[x] as i32 * high / LEVELS;
+            fill(lcd, 2 + x as i32, graph, 1, high - h, t.card);
+            fill(lcd, 2 + x as i32, graph + high - h, 1, h, t.ok);
         }
     }
-    fill(lcd, 2 + ((now + 1) % HIST) as i32, graph, 1, graph_h, t.accent);
-    other(lcd, app, v, 2, H - 15, W - 4, t.card);
+    fill(lcd, 2 + ((now + 1) % HIST) as i32, graph, 1, high, t.accent);
+}
+
+/// One of the two tapes, in as many steps as the signal has.
+#[inline(never)]
+fn tape(lcd: &mut impl Lcd, x: i32, top: i32, foot: i32, on: i32, c: Rgb565) {
+    let t = theme::t();
+    for k in 0..LEVELS {
+        let (a, b) = (foot - k * (foot - top) / LEVELS, foot - (k + 1) * (foot - top) / LEVELS);
+        fill(lcd, x, b + 1, 6, a - b - 1, if k < on { c } else { t.card_hi });
+    }
 }
 
 pub(super) const MENU: Menu = Menu { title: (0, 13), top: 15, row: 14, gap: 1, left: 22, right: 5, foot: 0, big: false, wheel: false, round: false, edge: (3, 0, 0, 0) };
