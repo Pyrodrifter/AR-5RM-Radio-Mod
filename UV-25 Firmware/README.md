@@ -17,7 +17,7 @@ If the radio chip isn't the one this is for, the screen says `WRONG RF CHIP` and
 ## Installing
 
 1. Open [BaoForge on its website](https://pyrodrifter.github.io/Radio-Mod-CPS/app/) in Chrome or Edge, and choose **UV-25 with 30 UIs (test)** at the top. You don't need
-   Python. The BaoForge file and Windows app don't have it yet: they are still version 0.3.4.
+   Python. The BaoForge file and Windows app have it since version 0.4.0.
 2. Back up the factory radio first, with **Back up factory radio** on the Firmware page. Keep that file.
 3. Pick a UI there and select **Continue to step 3**. Turn the radio off, hold **both side buttons below PTT** and turn it on. The screen stays dark. Flash it.
 4. When the normal screen shows, install SETTINGS and the other apps you want.

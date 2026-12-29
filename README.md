@@ -26,7 +26,7 @@
 
 <div align="center">
 <img src="docs/screenshots/looks.gif" width="860" alt="All 30 home screens in a grid, changing through their four color schemes">
-<br><sub>Every UI has its own menus and four color schemes. Only Reticle has been tried on a real AR-5RM.<br>25 of them got new screens after v0.3.1. <a href="https://pyrodrifter.github.io/Radio-Mod-CPS/app/">BaoForge on the web</a> has them, but the release doesn't yet</sub>
+<br><sub>Every UI has its own menus and four color schemes. Only Reticle has been tried on a real AR-5RM.<br>25 of them got new screens after v0.3.1. <a href="https://pyrodrifter.github.io/Radio-Mod-CPS/app/">BaoForge</a> has them, the files in that release don't</sub>
 <br><br>
 <img src="docs/screenshots/startup-animations-3d-5.gif" width="760" alt="Art startup animations: Fuji, Pop art, Zen, Jellyfish, Golden tree, Deco, Circles, Lanterns, Whale and Soft clock">
 <br><sub>10 of the 44 startup animations. There are 22 pictures too, or use your own</sub>
@@ -69,7 +69,7 @@ You need a Baofeng programming cable and a PC. Everything is done with **BaoForg
 includes this firmware, all 30 UIs and the apps, and you can start from the factory firmware.
 
 1. **Open it:** [run BaoForge on its website](https://pyrodrifter.github.io/Radio-Mod-CPS/app/) in Chrome or Edge. Nothing to install, and always the newest version.
-   There's also a [file that works offline](https://github.com/Pyrodrifter/Radio-Mod-CPS/releases/latest/download/BaoForge.html) and a [Windows app](https://github.com/Pyrodrifter/Radio-Mod-CPS/releases/latest). Those are still version 0.3.4, with older screens and fewer choices.
+   There's also a [file that works offline](https://github.com/Pyrodrifter/Radio-Mod-CPS/releases/latest/download/BaoForge.html) and a [Windows app](https://github.com/Pyrodrifter/Radio-Mod-CPS/releases/latest).
 2. **Choose AR-5RM** at the top.
 3. **Follow the [setup steps](https://github.com/Pyrodrifter/Radio-Mod-CPS#set-up-your-radio):** back up, choose a look, flash and add the apps.
 
