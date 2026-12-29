@@ -1,3 +1,6 @@
+> Building the AR-5RM version is described in [Building from source](../../docs/BUILDING.md). The UV-25 and YP07 versions are
+> the same source with the `uv25` or `yp07` feature. The rest of this page is the original project's.
+
 # bf5rh-fw
 
 > [!WARNING]

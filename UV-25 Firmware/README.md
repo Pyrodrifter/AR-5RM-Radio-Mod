@@ -1,6 +1,6 @@
 # AR-5RM Radio Mod for the UV-25 (test version)
 
-> **Nobody has run this on a real UV-25 yet.** It has only been tested in a simulator. There is no known way back to the
+> **So far this has run on one real UV-25.** Everything else was tested in a simulator. There is no known way back to the
 > factory firmware, and a bad flash can brick the radio. Flash it at your own risk.
 
 All 30 UIs, the themes, app folders and startup art of the AR-5RM firmware, for the UV-25. How the UV-25 is wired comes from
@@ -16,10 +16,12 @@ If the radio chip isn't the one this is for, the screen says `WRONG RF CHIP` and
 
 ## Installing
 
-1. Open a BaoForge that lists **UV-25 with 30 UIs (test)** in Chrome or Edge, and choose it at the top. You don't need Python.
+1. Open [BaoForge on its website](https://pyrodrifter.github.io/Radio-Mod-CPS/app/) in Chrome or Edge, and choose **UV-25 with 30 UIs (test)** at the top. You don't need
+   Python. The BaoForge file and Windows app don't have it yet: they are still version 0.3.4.
 2. Back up the factory radio first, with **Back up factory radio** on the Firmware page. Keep that file.
-3. Pick a UI there. Turn the radio off, hold **both side buttons below PTT** and turn it on. The screen stays dark. Flash it.
+3. Pick a UI there and select **Continue to step 3**. Turn the radio off, hold **both side buttons below PTT** and turn it on. The screen stays dark. Flash it.
 4. When the normal screen shows, install SETTINGS and the other apps you want.
+5. Transmit is on from the first start, so fit an antenna or a dummy load before you press PTT.
 
 SSTV, MORSE, DIGITAL and SERIAL need the versions in `Apps`, which BaoForge installs by itself. The AR-5RM's own would stop
 sending at once. All other apps are the same files as on the AR-5RM.
@@ -38,7 +40,7 @@ has no key on this radio.
 
 PTT works after about a tenth of a second, so that plugging in a headset doesn't transmit.
 
-## What was checked, all in a simulator
+## What was checked in a simulator
 
 - The radio chip is set up like UV-25 Radio Mod does it, for FM and transmit on VHF and UHF. Five settings follow the AR-5RM
   firmware instead, for squelch, airband audio and automatic frequency control.

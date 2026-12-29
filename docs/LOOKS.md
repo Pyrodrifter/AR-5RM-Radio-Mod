@@ -2,7 +2,8 @@
 
 [Back to the README](../README.md)
 
-All of these are in the [CPS](https://github.com/Pyrodrifter/Radio-Mod-CPS).
+All of these are in [BaoForge](https://pyrodrifter.github.io/Radio-Mod-CPS/app/), the CPS. The pictures show the newest screens: 25 of the UIs got new ones after
+v0.3.1. BaoForge on the web has them. The release, the BaoForge file and the Windows app still have the older ones.
 
 ## UIs
 
@@ -10,7 +11,7 @@ All of these are in the [CPS](https://github.com/Pyrodrifter/Radio-Mod-CPS).
 <img src="screenshots/ui/colors.png" width="860" alt="The Reticle, Glacier, Pebble, Original, Yetifeng and Kestrel home screens in five themes">
 </div>
 
-On an AR-5RM, **Apps & firmware** in the CPS has 30 UIs to flash. Of the six above, Reticle, Glacier and Pebble are
+On an AR-5RM, the **Firmware** page has 30 UIs to flash. Of the six above, Reticle, Glacier and Pebble are
 this project's. The others were redrawn for the AR-5RM from other projects:
 
 - **Original**, by [jakegarrett13-afk](https://github.com/jakegarrett13-afk/UV-5RM-Radio-Mod)
@@ -30,32 +31,32 @@ real AR-5RM. The others have been checked in the emulator.
 <img src="screenshots/uis-new-3.png" width="860" alt="The Quartz, Carousel, Quest, Boarding, Outrun, Comic, Cassette and Dusk home screens">
 </div>
 
-| UI | For |
+| UI | What it shows |
 |---|---|
-| **Whisper** | People who want almost nothing on the screen |
-| **Beacon** | Weak eyes and bright sun. The whole screen turns green when you hear someone, red when you talk |
-| **Cockpit** | Seeing everything at once, with a graph of the last two and a half minutes of signal |
-| **Halo** | A ring around the channel number that fills up with the signal |
-| **Rescue** | Work in the field: how long since you last heard someone, the signal in one word, and the battery |
-| **Starship** | A console from a starship's bridge |
-| **Dotboard** | The amber dots of a train platform |
-| **Mochi** | A cat that wakes up when it hears someone |
-| **Nixie** | The frequency in glowing glass tubes |
-| **Stencil** | Letters sprayed on a field crate, with hazard stripes for signal |
-| **Topo** | A hiking map, with a trail that fills up with the signal |
-| **Duplex** | Both sides at the same size, on a card each |
-| **Terminal** | An old computer that types what the radio does |
-| **Poster** | One huge channel number, readable from across the room |
-| **Metro** | A train line, with your channel as the big stop |
-| **Blueprint** | A technical drawing, with the signal as a wave |
-| **Quartz** | A quartz watch, with the frequency in LCD segments |
-| **Carousel** | A wheel that shows the channels before and after yours |
-| **Quest** | A pocket adventure game, with a hero who hears the radio |
-| **Boarding** | A boarding pass, from the frequency you transmit on to the one you receive |
-| **Outrun** | A sun going down behind a neon grid |
-| **Comic** | A comic book panel, with the signal as a sound effect |
-| **Cassette** | A mixtape with your channel on the label. The reels turn while someone talks |
-| **Dusk** | Hills and a moon at nightfall. The stronger the signal, the more stars |
+| **Whisper** | Almost nothing on the screen: the channel in thin letters, the other side high above it, and a hairline up the edge for the signal |
+| **Beacon** | For weak eyes and bright sun: the channel as large as it fits, one word for what is going on, and two big tiles for A and B. The screen turns green when you hear someone and red when you talk |
+| **Cockpit** | An aircraft's radio panel: the active and the standby frequency on top, all the details below, and a graph of the last two minutes of signal |
+| **Halo** | Your channel inside a ring that fills up with the signal, with small rings for the other side and the battery. Dual watch makes it two rings of the same size |
+| **Rescue** | For work in the field: a row for each side, with how long since you last heard someone and the signal in one word |
+| **Starship** | A console from a starship's bridge: one side above, the other below, and between them a colored bar for each of the last seconds |
+| **Dotboard** | The sign on a bus, in amber dots: the channel is the line and the other side the next stop. Dual watch makes it a departure board |
+| **Mochi** | A cat that sleeps while it's quiet and wakes up when it hears someone, with a kitten for the other side. Dual watch brings a second cat. Hearts for signal |
+| **Nixie** | The frequency in glowing glass tubes, with a magic eye for the signal and small tubes for the other side. Dual watch lights two full rows |
+| **Stencil** | A field crate: the channel and its frequency sprayed on, the other side on a warning placard, and hazard stripes for signal |
+| **Topo** | A hiking map with both sides as places on it. The trail between them fills up with the signal |
+| **Duplex** | Two radios in one: both sides always at the same size, each on a card with its own meter. The one in use is filled: green when you hear someone, red when you talk |
+| **Terminal** | An old computer that keeps a log of who was heard and for how long. Dual watch splits its screen in two |
+| **Poster** | One huge channel number in front of a circle that grows with the signal, and the other side printed up the edge. Dual watch folds the sheet in two |
+| **Metro** | A train station: your channel on the sign, a line that lights up with the signal, and the other side as its last stop. Dual watch puts up two signs |
+| **Blueprint** | A technical drawing of an antenna cut for your channel, with its length in millimeters. The other side is in the title block |
+| **Quartz** | A digital watch with three windows: a dial for the signal, a small one for the other side and a large one for your channel. Dual watch makes it two equal ones |
+| **Carousel** | A wheel of channels on the left edge: the two before and after yours are always in view. The other side is on a tab |
+| **Quest** | A pocket role-playing game: the channel is the enemy, its signal its health, and your battery is yours. Dual watch brings a second enemy |
+| **Boarding** | A boarding pass from where you transmit to where you receive, with the signal as the bar code and the other side on the stub. Dual watch gives you two passes |
+| **Outrun** | An 80s sunset. The sun rises as the station gets stronger, and the car ahead has the other side on its plate |
+| **Comic** | A page from a comic: your channel, the noise it makes, and meanwhile, the other side. Dual watch gives both a panel of the same size |
+| **Cassette** | A mixtape: the tape on the reels is the battery, they turn while somebody talks, and the other side is on the spine. Dual watch makes it two tapes |
+| **Dusk** | A lake under a moon that gets as full as the signal is strong, with the other side on a boat. With dual watch the sky is A's and the lake B's |
 
 Each has a theme of its own to go with it, and works in any other. Their menus and scan screens match. A home screen
 background picture isn't shown. They have only run in the emulator, not on an AR-5RM yet.
@@ -65,10 +66,15 @@ background picture isn't shown. They have only run in the emulator, not on an AR
 <br><sub>The mode menu in each of them, in the same order as above</sub>
 </p>
 
+<p align="center">
+<img src="screenshots/uis-dual.png" alt="The home screen of the 24 newer UIs with dual watch on, in the same order as the table above">
+<br><sub>With dual watch on, most show both sides at the same size</sub>
+</p>
+
 ## Themes
 
 Every UI has four color schemes of its own, one for each theme place on the radio. The fourth is a light one for daylight.
-In BaoForge, open **Apps & firmware**, press a color under a UI to see it, and choose **Use its four colors**. Then open
+In BaoForge, open **Firmware**, press a color under a UI to see it, and choose **Use its four colors**. Then open
 **Appearance** and choose **Write and verify**. On the radio, switch between them under **THEME** in SETTINGS, or with a key
 set to **Day or night theme**. You can also mix: any of the 136 themes works with any UI, and you can make your own.
 

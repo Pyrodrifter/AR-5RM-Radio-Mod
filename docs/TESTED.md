@@ -16,7 +16,8 @@ What has run on a real radio, and what hasn't.
 | **Simulated only, not released yet** | Fixes in the source since v0.3.1: PTT after a visit to an airband channel, the other side's frequency overwritten when saving, busy lock with dual watch, apps sending on a receive-only channel, scanning through 560-740 MHz, the clock during long tasks, and leftovers on the Boarding screen |
 | **Simulated only, not released yet** | In the UI files since v0.3.1: home screens of their own for 25 UIs, a squelch that opens faster and levels that work outside the factory tables. The app PROBE, which is only in the source |
 | **Flashed on real AR-5RMs (v0.21 and v0.22), not released yet** | Reticle with nine bug fixes, among them narrow channels that were sent wide, side keys under key lock, busy lock and VOX with battery save, and settings lost in a power cut; and a battery icon that doesn't flicker. Flashing worked; using it on the air isn't reported yet |
-| **Simulated only: other radios** | The [YP07](../YP07%20Firmware) and [UV-25](../UV-25%20Firmware) test versions |
+| **On one real UV-25, not released yet** | The [UV-25 test version](../UV-25%20Firmware) has run on it |
+| **Simulated only: other radios** | The [YP07 test version](../YP07%20Firmware) |
 | **Not tried on a radio at all** | SIGNAL, DIGITAL and SERIAL |
-| **Simulated radios only** | The apps marked 🧪, the CPS's **Flash firmware** and **Back up factory radio** buttons, and its writes other than installing apps |
+| **Simulated radios only** | The apps marked 🧪, the CPS's **Flash firmware** and **Back up factory radio** buttons, its writes other than installing apps, and going back to Baofeng's firmware |
 | **Not measured** | **Transmit power.** Check it into a dummy load before using it on the air |

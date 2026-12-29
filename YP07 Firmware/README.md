@@ -17,12 +17,12 @@ nothing in the radio's memory, so you can go back to flash mode and flash the ri
 
 ## Installing
 
-1. Open [BaoForge](https://github.com/Pyrodrifter/Radio-Mod-CPS) v0.3.3 or newer in Chrome or Edge, and choose
+1. Open [BaoForge on its website](https://pyrodrifter.github.io/Radio-Mod-CPS/app/) in Chrome or Edge, and choose
    **AR-5RM YP07 (test)** at the top.
-2. Back up the factory radio first, on the Apps & firmware page.
+2. Back up the factory radio first, with **Back up factory radio** on the Firmware page. Keep that file.
 3. Pick a UI there, or open a .BF file from this folder, and follow the flashing steps.
 4. Install SETTINGS and the other apps you want.
-5. To transmit, set `TXINH` to `OFF` in the radio's SETTINGS.
+5. Transmit is on from the first start, so fit an antenna or a dummy load before you press PTT.
 
 Coming from Kestrel? Empty its app slots 10 to 16 first. This firmware keeps its channels and settings there.
 

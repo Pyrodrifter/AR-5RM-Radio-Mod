@@ -16,8 +16,9 @@ Radios that look identical can have different chips. Check the hardware identifi
 | `5RHNRF` v0.21 or v0.22, on an AR-5RM | [Install on AR-5RM NRF](#install-on-ar-5rm-nrf) |
 | `5RHNRF` v0.17, on an AR-5RM | A user reports that receive and transmit work. We haven't tested it ourselves. [Install on AR-5RM NRF](#install-on-ar-5rm-nrf) |
 | `5RHNRF` on a UV-5RM PLUS | Use the [PLUS firmware](https://github.com/jakegarrett13-afk/UV-5RM-PLUS-Radio-Mod), not this one |
+| `5RHNRF` on a UV-5RM or UV-5RH | Don't use this firmware. BaoForge offers [Beowulf](https://github.com/Pyrodrifter/Radio-Mod-CPS/blob/main/docs/GUIDE.md#beowulf) and Baofeng's own firmware for it |
 | `5RHNRFB-YP07` | [Legacy UV-5RM installation](#legacy-uv-5rm-installation), or the [YP07 test version](../YP07%20Firmware) of this firmware, which nobody has run on a real radio yet |
-| `UV25NRF` | Use the [UV-25 firmware](https://github.com/jakegarrett13-afk/UV-25-Radio-Mod) |
+| `UV25NRF` | Use the [UV-25 firmware](https://github.com/jakegarrett13-afk/UV-25-Radio-Mod), or the [UV-25 test version](../UV-25%20Firmware) of this firmware, which has run on one real UV-25 |
 | `UV21NRF` | Use the [UV-21R firmware](https://github.com/Pyrodrifter/UV-21R-Radio-Mod) |
 | Other identifiers | See [Supported radios](https://github.com/Pyrodrifter/Radio-Mod-CPS/blob/main/docs/GUIDE.md#supported-radios-and-firmware). Anything not listed is unverified. |
 
@@ -38,14 +39,14 @@ the stock channel and contact tables there. The firmware uses the private copy
 for edits, settings, FM presets, and the skull artwork. The artwork can be
 uploaded with `cps_tool.py COM7 logo skull_logo.rgb565`. The full build displays
 it on startup and plays the configured tune when boot sound is enabled.
-TX starts inhibited on every boot and requires a valid low-power calibration
-byte. A short press of the upper side key opens FM with the default assignment
+TX is on from the first start and requires a valid low-power calibration byte.
+Up to v0.2.1 it was inhibited on every boot. A short press of the upper side key opens FM with the default assignment
 and the FM app installed.
 
 ## What you need
 
 - A Baofeng programming cable.
-- For the CPS: Chrome or Edge, or the Windows app.
+- For the CPS: Chrome or Edge, to [run BaoForge on its website](https://pyrodrifter.github.io/Radio-Mod-CPS/app/). Or its Windows app.
 
 The command-line tools below also need:
 
@@ -74,7 +75,8 @@ The [setup steps](https://github.com/Pyrodrifter/Radio-Mod-CPS#set-up-your-radio
 > [!NOTE]
 > The **Flash firmware** button doesn't depend on the firmware in the radio, because it talks to the bootloader. It has
 > flashed a real UV-21R, but not a real AR-5RM yet. The command-line steps below have. **Back up factory radio** has only been
-> tested against simulated radios. If it fails, use the two `radio_read.py` commands below.
+> tested against simulated radios. If it fails, use the two `radio_read.py` commands below. BaoForge also offers Baofeng's factory
+> firmware V0.22, to go back to. Nobody has tried that on a real radio yet.
 
 The apps in this repository match the baseline firmware. On the two older files they
 always use the Night Ops colors.
