@@ -2,8 +2,8 @@
 
 [Back to the README](../README.md)
 
-All of these are in [BaoForge](https://pyrodrifter.github.io/Radio-Mod-CPS/app/), the CPS. The pictures show the newest screens: 25 of the UIs got new ones after
-v0.3.1. BaoForge has them since version 0.4.0. The files in the v0.3.1 release still have the older ones.
+All of these are in [BaoForge](https://pyrodrifter.github.io/Radio-Mod-CPS/app/), the CPS. 25 of the UIs have
+new screens since v0.4.0, and the pictures show those.
 
 ## UIs
 

@@ -1,13 +1,13 @@
 {
   "format": "ar-5rm-updates-v1",
-  "version": "0.3.1",
-  "date": "2026-12-24",
-  "notes": "Cleaner airband audio and faster scanning, in the baseline and all 30 UIs. SSTV and MORSE now transmit on Low power, as they say.",
+  "version": "0.4.0",
+  "date": "2026-12-29",
+  "notes": "New home screens for 25 UIs, 16 bug fixes and a faster squelch, in the standard firmware and all 30 UIs. Three new apps: SIGNAL, DIGITAL and SERIAL. These files have only run in a simulator, so save a backup first.",
   "firmware": {
     "name": "AR-5RM NRF baseline",
     "path": "AR-5RM Firmware/AR-5RM_NRF_BASELINE.BF",
-    "size": 61068,
-    "sha256": "11cd0425dfe0f5b278ffe9c0c1b2d935a4785439329f4aefc97e21efe615f940"
+    "size": 57340,
+    "sha256": "917e0c064b81c4de8b7783991aff7ab1314f787a572443edd9b5ac7b642c8e7f"
   },
   "apps": [
     {
@@ -57,6 +57,12 @@
       "path": "UV-5RM Custom Firmware/apps/chanmgr.app",
       "size": 7808,
       "sha256": "6405addacc7ba4d0a91ad7ab0f7b0b0790f5efef8acbfdb8a8645dd0f949de0f"
+    },
+    {
+      "name": "DIGITAL",
+      "path": "UV-5RM Custom Firmware/apps/digital.app",
+      "size": 21248,
+      "sha256": "c588b7c4d004fe87283d0034ecf8346c3f7264fcdf67fdd24468bcacc2b650ea"
     },
     {
       "name": "FIELD KIT",
@@ -109,8 +115,8 @@
     {
       "name": "MORSE",
       "path": "UV-5RM Custom Firmware/apps/morse.app",
-      "size": 10940,
-      "sha256": "370dda7ac22ad27a94355e9105990516ec30c4d31d737cd087842be8498d5231"
+      "size": 10956,
+      "sha256": "4be72372f09c1f286d78b2a0ced65a9c0ff2fba69ba2488cb857aeadad4d849a"
     },
     {
       "name": "PUZZLES",
@@ -173,10 +179,22 @@
       "sha256": "4370c388b551bdfa0106506d105895f8dc88a3d594e050902512548d91f979a0"
     },
     {
+      "name": "SERIAL",
+      "path": "UV-5RM Custom Firmware/apps/serial.app",
+      "size": 12948,
+      "sha256": "d87b522b4ed514879af3da65088ec617c9ad4a5d2d6ad2685e7e9b61f5b435a6"
+    },
+    {
       "name": "SETTINGS",
       "path": "UV-5RM Custom Firmware/apps/settings.app",
       "size": 23404,
       "sha256": "1c5c2f57d14396f086268701a303a0c5fe4bd3f93fd1bd69ee2204b178e2b97b"
+    },
+    {
+      "name": "SIGNAL",
+      "path": "UV-5RM Custom Firmware/apps/signal.app",
+      "size": 5924,
+      "sha256": "7190d01eabf6d7d55267b1aa444a3541d303420178a8082c4885bf861e224bfa"
     },
     {
       "name": "SIGNAL GRAPH",
@@ -193,8 +211,8 @@
     {
       "name": "SSTV",
       "path": "UV-5RM Custom Firmware/apps/sstv.app",
-      "size": 6148,
-      "sha256": "ca49922ba36f0c516cdb0dabca9f690293b69f87f3a38094159dc4123af16ca4"
+      "size": 6172,
+      "sha256": "7c7d75c6297ec5217d281bb09270892c5d1d12b6aba3a2767a3f39ae80157768"
     },
     {
       "name": "TEXT",

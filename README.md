@@ -26,7 +26,7 @@
 
 <div align="center">
 <img src="docs/screenshots/looks.gif" width="860" alt="All 30 home screens in a grid, changing through their four color schemes">
-<br><sub>Every UI has its own menus and four color schemes. Only Reticle has been tried on a real AR-5RM.<br>25 of them got new screens after v0.3.1. <a href="https://pyrodrifter.github.io/Radio-Mod-CPS/app/">BaoForge</a> has them, the files in that release don't</sub>
+<br><sub>Every UI has its own menus and four color schemes. Only Reticle has been tried on a real AR-5RM.<br>25 of them have new screens since v0.4.0</sub>
 <br><br>
 <img src="docs/screenshots/startup-animations-3d-5.gif" width="760" alt="Art startup animations: Fuji, Pop art, Zen, Jellyfish, Golden tree, Deco, Circles, Lanterns, Whale and Soft clock">
 <br><sub>10 of the 44 startup animations. There are 22 pictures too, or use your own</sub>
